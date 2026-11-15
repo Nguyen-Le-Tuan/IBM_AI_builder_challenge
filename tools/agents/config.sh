@@ -6,7 +6,7 @@ REPO_SLUG="Nguyen-Le-Tuan/IBM_AI_builder_challenge"
 BASE_BRANCH="dev"            # agents integrate here; only humans move dev into main
 TEAM_LOGINS="Nguyen-Le-Tuan Anh-08 brian-chin22 thehonoured1"
 REVIEWER_LOGINS="Anh-08"     # the only account that runs reviewer_loop.sh, so the only one whose agent merges (D-013)
-BOARD_ISSUE=""               # number of the pinned AGENT BOARD issue; setup_repo.sh prints it
+BOARD_ISSUE="1"               # number of the pinned AGENT BOARD issue; setup_repo.sh prints it
 
 # Lanes: CODE|human|GitHub login|tool|comma-separated path prefixes   (PROPOSED)
 # A path belongs to the lane with the longest matching prefix, so D1 owns extension/src/card/
