@@ -224,3 +224,7 @@ data/r1/cache/
 .venv-tools/
 data/external/
 data/sources/cache/
+
+# Agent workflow (tools/agents): dependencies and review scratch files
+node_modules/
+.review/

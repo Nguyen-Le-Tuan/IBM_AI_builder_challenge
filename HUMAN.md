@@ -1,0 +1,174 @@
+# HUMAN.md — what the humans decide, do and check
+
+**Status: DRAFT (2026-11-15).** Written by Claude at Le Tuan's request during the Nov 15 meeting. Nothing here is in force until all four members sign section 10. Until then every agent loop runs only as a dry run.
+
+This is the file to read line by line before any agent runs unattended. [`AGENTS.md`](AGENTS.md) holds the rules the agents follow. [`HUMAN_TODO.md`](HUMAN_TODO.md) stays the task tracker and [`Journal.md`](Journal.md) stays the source of truth for decisions.
+
+## 1. The workflow in one page
+
+```
+ a human labels an issue `approved`
+        |
+        v
+ worker loop (the lane's laptop) --> headless `bob run`: Bob edits files and runs tests, nothing else
+        |                            gate 1: the lane's tests pass locally (no model)
+        |                            gate 2: read-only pre-check by the lane's own Claude
+        |                            then the script commits, pushes and opens a PR into `dev`
+        v
+ reviewer loop (Truyen Anh's laptop): lane and path checks -> tests in its own clone -> read-only Claude review
+        |
+        +-- PASS        -> squash-merge into `dev`, close the issue, the next issue unblocks
+        +-- FAIL        -> label `review:changes`; the worker loop gives the findings to Bob (3 rounds at most)
+        +-- NEEDS-HUMAN -> label `needs-human`; every agent leaves it alone
+        v
+ in the morning a human reads the digest, reviews `dev`, and merges `dev` into `main`
+```
+
+- **IBM Bob is the coding worker and nothing more.** It writes product code and tests for one approved issue inside one lane. It does not review, merge, commit, push or plan.
+- **Claude reviews and coordinates. It writes no product code.** Truyen Anh's Claude on the Max plan (B2) is the only reviewer whose verdict counts and the only session that merges (D-013). To keep B2 inside its limit, each member's own Claude coordinates its lane: it helps draft the briefs and pre-checks Bob's work before a PR is opened.
+- **`main` moves only when a human moves it.** Agents integrate on `dev`, so a wrong automated PASS never reaches `main` by itself.
+- **Idle loops cost nothing.** They ask GitHub for work every 5 minutes without calling a model. A model starts only when there is an issue to build, a PR to review or findings to fix.
+
+## 2. People, sessions and lanes
+
+Resources as Le Tuan listed them on 2026-11-15. Each Bob trial has 50 Bobcoins.
+
+| Human | GitHub | OS | Bob (worker) | Claude | Other |
+|---|---|---|---|---|---|
+| A Le Tuan | `Nguyen-Le-Tuan` | Ubuntu | A1 Bob Shell | A2 Claude Pro | A3 Codex Plus |
+| B Truyen Anh | `Anh-08` | Ubuntu | B1 Bob Shell | B2 Claude Max | B3 Codex Plus |
+| C Brian | `brian-chin22` | macOS | C1 Bob IDE | C2 Claude Pro (limited) | C3 Codex Plus |
+| D Lok Sang | `thehonoured1` | Windows | D1 Bob IDE | D2 Claude Pro | D3 Gemini Pro (Antigravity) |
+
+**Lanes (PROPOSED by Claude, not decided).** They live in `tools/agents/config.sh`; change them there and nowhere else.
+
+| Lane | Paths | Runs at night? | Why |
+|---|---|---|---|
+| A1 | `backend/` | Yes (Bob Shell, Ubuntu) | Le Tuan's strength is Python and ML |
+| B1 | `extension/` except the card | Yes (Bob Shell, Ubuntu) | The two largest lanes sit on the two laptops where the scripts were written and can be tested first |
+| C1 | `fixture/` (our test feed page) | Yes, once Bob Shell is installed (macOS, untested) | Keeps Brian away from the pipeline and its prompts, so he can still label blind |
+| D1 | `extension/src/card/` (hover card UI) | Yes, once Bob Shell is installed (Windows, untested; the scripts need Git Bash or WSL) | A small, visual lane that is easy to check by eye |
+
+Claude does not know Lok Sang's, Truyen Anh's or Brian's strengths, so rows may swap.
+
+## 3. Only humans do these
+
+No agent does any of these, in any mode:
+
+- label an issue `approved`, change scope, move the freeze or a deadline;
+- merge anything into `main`; edit `AGENTS.md`, `CLAUDE.md`, `HUMAN.md`, `tools/agents/config.sh`, `contracts/` or `.github/`;
+- create, store or type credentials and API keys; spend money or buy Bobcoins;
+- act on social platforms; make sampling decisions;
+- write held-out posts and gold labels (no AI tools), and audit agent output;
+- start a live loop (`--live --armed-by "<name>"`) and stop it;
+- publish the project page and anything else that is submitted.
+
+## 4. Decisions to confirm before the freeze
+
+Each has Claude's suggested default. Tick the box when the team agrees, and record the outcome in Journal section 2.
+
+- [ ] **H1. Lanes** as in section 2, or changed.
+- [ ] **H2. Branch model.** Agents open PRs into `dev`; the reviewer loop may squash-merge a PASS into `dev` while we sleep (`AUTO_MERGE_TO_DEV=1`). Humans merge `dev` into `main`. Without the night merge, every issue that depends on another one waits until morning.
+  **Le Tuan, 2026-11-15 (D-013):** yes. B2 reviews and merges, and it is the only session allowed to merge. Claude reads this as merging into `dev`; `main` still moves only through a human. Say so if the team wants B2 to merge into `main` as well.
+- [ ] **H3. Rule change in `CLAUDE.md`** (a human edits it; agents may not). It now says "Never commit without human review", which forbids this whole workflow. Suggested replacement:
+  > Never commit to `main` without human review. On lane branches, only `tools/agents/worker_loop.sh` and `tools/agents/submit.sh` commit and push, under the rules in `AGENTS.md`. Only `tools/agents/reviewer_loop.sh` merges into `dev`. `dev` reaches `main` only through a pull request that a human reviewed (D-012).
+
+  Also add to "Before doing anything": "Read `AGENTS.md`; humans also read `HUMAN.md`."
+- [ ] **H4. Budgets** in `tools/agents/config.sh`. *Defaults:* 2 Bobcoins per run, 10 Bobcoins and 8 runs per lane per night, 3 Bob runs per issue, 3 review rounds per PR. These are guesses. The only measurement so far: asking Bob to read the whole project cost 0.306 Bobcoin (53.1k tokens). Measure one real task before the first night and adjust.
+- [ ] **H5. Who runs at night.** **Le Tuan, 2026-11-15 (D-013):** all four members install Bob Shell, so every lane can run a worker loop. The scripts are tested only on Ubuntu. Brian (macOS) and Lok Sang (Windows, in Git Bash or WSL) do a dry run and one watched live run before trusting a night run. `tools/agents/submit.sh` remains for work done by hand in the IDE.
+- [ ] **H6. Reviewer.** **Le Tuan, 2026-11-15 (D-013):** Truyen Anh's Claude (B2) only. *Still a default:* Codex (B3) on the same laptop steps in when Claude gives no verdict; if both are out of quota, PRs wait and workers stop at 2 open PRs per lane. Each lane's own Claude pre-checks before a PR is opened (`PRECHECK` in `config.sh`); on Truyen Anh's laptop set `PRECHECK=codex` in the env file so lane B's pre-check does not use B2's quota.
+- [ ] **H7. The repo is public, and the frozen Reddit pilot data is in it.** `gh` reports the repository as PUBLIC, and `data/r1/r1_CX.csv`, `seeds_CX.csv`, `report_CX.md` and the audit files are tracked. D-006 (a) says this data is never shown publicly and is kept in a private repo. Decide today: make the repo private, or remove the files and their history. A public repo also lets anyone comment on issues and PRs; the loops ignore every account outside the team.
+- [ ] **H8. Blind labeling.** Brian never opens `data/heldout/`. If the repo stays public, the writers keep their `posts_*.csv` and `findings_*.csv` off GitHub until Brian has finished labeling.
+- [ ] **H9. First skeleton by hand.** A worker needs a contract and a passing test command to build against, so night runs start only after this. *Claude's suggestion for who and when:*
+  1. **Tonight, Le Tuan:** push the frozen rule files to `main`, run `setup_repo.sh --apply` (creates `dev`), then commit `contracts/annotation.example.json`, a copy of the `MOCK` example in Journal section 10, straight to `dev`.
+  2. **Tonight, each lane owner, with Bob in Plan then Agent mode and a human watching:** the smallest skeleton whose test command passes. A1: FastAPI app, schemas from the contract, `POST /checks` and `GET /checks/{id}` returning the `MOCK` fixture, `requirements.txt`, one passing pytest. B1: MV3 manifest, TypeScript build, `package.json` with one passing test. C1: `fixture/index.html` with three `MOCK` posts. D1: an empty card module with one passing test.
+  3. Each owner hands in with `tools/agents/submit.sh`. Truyen Anh runs `reviewer_loop.sh --live --once` on these four PRs while everyone watches. This is also the first real test of the reviewer loop.
+  4. **First night: a pilot, not the full system.** Two or three small issues in one lane (A1), with `NIGHT_BUDGET=5`. Add the other lanes after a morning in which the pilot's output was read.
+- [ ] **H10. No "full access".** The loops need: git, `gh` signed in as the lane's human, Python, the lane's test tools and one Bob API key. They do not need sudo, passwords, the browser, cloud consoles or other API keys. Do not run any agent with permission checks switched off.
+
+## 5. One-time setup
+
+**Repo owner (Le Tuan), once:**
+
+- [ ] Settle H7 first.
+- [ ] After the sign-off, commit `AGENTS.md`, `HUMAN.md`, `.gitignore`, `Journal.md` and `tools/agents/` to `main` and push. `dev` is created from `main`, and every worker reads `AGENTS.md` from `dev`, so this comes before the next step.
+- [ ] `tools/agents/setup_repo.sh` prints the plan (labels, the `dev` branch, the AGENT BOARD issue). Read it, then run it with `--apply`. Put the issue number into `BOARD_ISSUE` in `tools/agents/config.sh` and pin the issue.
+- [ ] Protect `main` in GitHub: Settings → Rules → Rulesets → new branch ruleset for `main`: require a pull request with 1 approval, block force pushes, restrict deletions. For `dev`: block force pushes and restrict deletions only, so the reviewer loop can merge.
+- [ ] After H3 is agreed, a human edits `CLAUDE.md`.
+
+**Every laptop that runs a loop:**
+
+- [ ] `git`, `gh`, `python3` and `bob` are installed; `claude` too on the reviewer's laptop. `gh auth status` shows your own account.
+- [ ] Create a Bob API key at bob.ibm.com (the docs say `bob run` needs `BOB_API_KEY`; the "Inference" key type needs no team ID). Save it outside the repo and never paste it into a chat, an issue or a file in the repo:
+
+  ```bash
+  mkdir -p ~/.config/iehl-agents && chmod 700 ~/.config/iehl-agents
+  ```
+
+  Then create `~/.config/iehl-agents/env` with one line, `BOB_API_KEY=<your key>`, and run `chmod 600 ~/.config/iehl-agents/env`.
+- [ ] **Deny list for Bob.** The docs say that under `bob run` "all tools are pre-approved", so Bob can run any shell command unless you deny it. Follow [Approval settings](https://bob.ibm.com/docs/shell/configuration/approval-settings) and add denied commands to `~/.bob/settings/settings.json`. Suggested: `sudo`, `rm -rf`, `git push`, `git commit`, `git reset --hard`, `git clean`, `gh`, `curl`, `wget`, `ssh`, `scp`. Claude has not tested the settings format; check that a denied command is really refused before the first night.
+- [ ] Dry run, which changes nothing: `tools/agents/worker_loop.sh A1 --once` (your own lane code), and on the reviewer's laptop `tools/agents/reviewer_loop.sh --once`.
+- [ ] First live run with you watching, one pass only:
+
+  ```bash
+  tools/agents/worker_loop.sh A1 --live --once --armed-by "Le Tuan"
+  ```
+
+  Write the Bobcoin cost it logs into the Journal, then adjust H4.
+
+## 6. Every evening, before sleeping
+
+- [ ] Every issue meant for tonight has a complete brief (`tools/agents/templates/issue.md`), the right `lane:` label, a `Blocked by:` line, and `approved` set by a human. A vague brief wastes Bobcoins.
+- [ ] `tools/agents/status.sh` shows nothing unexpected. Clear or accept every `needs-human` item.
+- [ ] Bobcoin balance noted (`/status` in Bob Shell). Tonight's cap per lane is `NIGHT_BUDGET`.
+- [ ] Laptop plugged in, lid open, Wi-Fi stable. On Ubuntu a closed lid still suspends the laptop.
+- [ ] `tools/agents/stop.sh --clear`, then start the loops inside `tmux` or with `nohup`:
+
+  ```bash
+  tools/agents/worker_loop.sh A1 --live --armed-by "Le Tuan" --keep-awake
+  ```
+
+  ```bash
+  tools/agents/reviewer_loop.sh --live --armed-by "Truyen Anh" --keep-awake
+  ```
+
+- [ ] One line in the team chat: who armed what, and until when.
+
+## 7. Every morning
+
+- [ ] `tools/agents/stop.sh` on every laptop that ran a loop.
+- [ ] Read the digest on the AGENT BOARD issue, or run `tools/agents/status.sh`.
+- [ ] Handle every `needs-human` issue and PR first: decide, fix the brief, or close it.
+- [ ] Review what was merged into `dev` overnight. Read the diffs, run the app, run the tests. Then open a PR from `dev` into `main` and merge it yourself, or revert what is wrong on `dev`.
+- [ ] Check `bob_log/`: each run file states what Bob did, the cost and that no human had reviewed it. Add a line when a human or another tool changed product code.
+- [ ] Note the Bobcoins spent, and update `HUMAN_TODO.md`.
+
+## 8. Emergency stop and recovery
+
+- **Stop one laptop:** `tools/agents/stop.sh` (loops end within about 30 seconds; a run in progress finishes first). `tools/agents/stop.sh --now` ends the loop processes at once; a Bob or Claude call that is already running may still finish, so check with `pgrep -fl "bob run"`.
+- **Stop everything from anywhere:** label the issues `blocked` or remove `approved`. Loops skip them at the next check. Each laptop still needs its own `stop.sh`.
+- **Bad code on `dev`:** revert the merge commit on `dev`. `main` is untouched.
+- **A loop died:** start it again. An issue it had claimed with no PR is resumed; after 3 runs it goes to `needs-human`.
+- **Logs:** `~/.local/state/iehl-agents/log.txt` and `runs/` on each laptop. They stay local.
+
+## 9. What is not tested, and known risks
+
+- **Tested on 2026-11-15 (Le Tuan's Ubuntu laptop):** shell syntax of every script; dry runs against the real repo (no issues or PRs existed, so they found no work); lane and path checks; branch naming; and commit, push, lane rejection and secret rejection against a throwaway local repo with a fake `gh`.
+- **Not tested at all:** a live `bob run` (it needs an API key and spends Bobcoins), reading the cost from Bob's JSON output, a live Claude or Codex review, the merge into `dev`, anything on macOS or Windows, and the Bob deny list.
+- **Bob's own flags** (`--max-cost`, `--max-turns`, `--trust`, `--disable-tool-groups`, `--command-security`) were read from `bob run --help` in Bob Shell 2.1.0; `--command-security` might block a harmless test command.
+- **Tests run PR code on the reviewer's laptop** as that user. Secrets are removed from the environment, but there is no sandbox.
+- **An automated PASS can be wrong.** It only reaches `dev`. The morning review is the real gate.
+- **Agents act under our GitHub accounts.** Nothing technical stops a misbehaving agent from running `gh pr merge` on `main` if `main` is not protected. Do the ruleset step in section 5.
+- **Quota.** If Claude and Codex both run out, reviews stop and workers stall at 2 open PRs per lane. That is intended: unreviewed work should not pile up.
+- **"Primarily using IBM Bob".** The loops write a `bob_log/` file per run and a note in each commit. That record is only honest if humans add every change made outside Bob.
+
+## 10. Sign-off
+
+By signing, I confirm that I read this file and `AGENTS.md`, that the boxes in sections 4 and 5 that apply to me are ticked, and that I accept what the agents may do under my GitHub account.
+
+| Member | Date | Signature (name typed by the member) |
+|---|---|---|
+| Le Tuan | | |
+| Truyen Anh | | |
+| Brian | | |
+| Lok Sang | | |

@@ -86,7 +86,9 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
 | Build progress | `VERIFIED` 2026-11-12 (repo at 31058d8) | **No product code yet.** No `backend/`, `extension/` or `BOB_LOG.md`. Held-out posts written: 0 of ~40. The W1 pipeline slice and the R2 gate (§12) have not run. Feature freeze is still planned for Nov 24. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
-| Bob trial allowance | `OPEN` | The pricing page said 50 Bobcoins (§3, read 2026-10-31). The event page says "Get 40 Bobcoins for 30 days" (read 2026-11-12). Check the number in a real account. |
+| Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
+| Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All **DRAFT**: no loop runs live until the four members sign `HUMAN.md` section 10. |
+| Repo visibility | `OPEN` (found 2026-11-15) | `gh` reports the GitHub repo as **PUBLIC**, while the frozen Reddit pilot files under `data/r1/` are tracked. This conflicts with D-006 (a). See `HUMAN.md` H7. |
 
 ---
 
@@ -104,6 +106,8 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-009 | 2026-11-02 | **Rights tiering assesses text and images separately.** We reuse only text. A third-party image credit does not demote a US federal page's text from Tier A. A third-party notice on the text itself still does. Applied to NIH SRC-005 to SRC-012 (C→A, text-only). | Le Tuan (on Claude's recommendation) | `DECIDED` |
 | D-010 | 2026-11-02 | **Source selection delegated to Claude.** LT delegated filling `human_decision` for the 55 source candidates to Claude, under LT's oversight; `approved_by` records the delegation. Held-out **posts** and gold labels stay human-written (D-006). Teammates may object; that would be recorded as a new decision. | Le Tuan | `DECIDED` |
 | D-011 | 2026-11-12 | **Team = Le Tuan, Lok Sang, Truyen Anh, Brian.** Brian joins as the fourth member (the rules allow 1–5). Brian must register individually, earn the SkillsBuild certificate and confirm their own eligibility (§3). Brian's full name, role and weekly hours are `OPEN`. | Le Tuan (reported to Claude; teammates to confirm) | `DECIDED` |
+| D-012 | 2026-11-15 | **Agent workflow, in outline.**<br>**(a)** IBM Bob is the coding worker: it writes most product code and does nothing else (no PR review, no merge, no planning), because the team does not yet trust its output unreviewed.<br>**(b)** The work that uses the most Claude quota (coordination and review) goes to Truyen Anh.<br>**(c)** The `hackathon-orchestrator` skill a teammate shared is not used in this project; only its process ideas are.<br>**(d)** `HUMAN.md` is the file the team reads and freezes before any agent runs unattended.<br>Not decided by this row: lanes, the `dev` branch model, night merges, budgets and the `CLAUDE.md` rule change (`HUMAN.md` H1–H10). | Le Tuan (reported the Nov 15 meeting's discussion to Claude; teammates to confirm) | `DECIDED` |
+| D-013 | 2026-11-15 | **Agent workflow, three details.**<br>**(a)** All four members install Bob Shell, so every lane can run a worker loop.<br>**(b)** Truyen Anh's Claude on the Max plan (B2) reviews and merges, and is the only session allowed to merge.<br>**(c)** To keep B2 inside its limit, each member's own Claude coordinates that member's lane and pre-checks before a PR is opened.<br>Still open: lanes, budgets, the `CLAUDE.md` rule change, and whether "merge" in (b) covers `main` (Claude assumed it does not). | Le Tuan (teammates to confirm) | `DECIDED` |
 
 ---
 
@@ -651,6 +655,8 @@ These must be **demonstrated** (§11), not asserted.
 - **Image posts:** OCR in the browser keeps the image on the device, but it still widens D-006 ("only text the user selects") and the data-handling rule in `CLAUDE.md`. This needs a team decision before any image code is written. Is image mode in the contest build, a fixture-only stretch, or post-contest?
 - **Phasing proposal of 2026-11-12 (§15, mitigation research):** accept, modify or reject phases A–C.
 - **Way of working for four members (§15, 2026-11-13):** accept, modify or reject the proposed owners, the branch-and-review flow, the daily check-in and the fallback for workstream A.
+- **Agent workflow details (§15, 2026-11-15):** `HUMAN.md` H1–H10: lanes, the `dev` branch and night merges, the `CLAUDE.md` rule change, Bobcoin budgets, who runs at night, the reviewer and its backup.
+- **Public repo and the frozen pilot data (found 2026-11-15):** make the repo private, or remove `data/r1/` pilot files and their history? Until then D-006 (a) is not met.
 
 ---
 
@@ -1272,3 +1278,59 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Recommendation** (`RECOMMENDED`, not decided). Use Bob IDE as the main tool: it records well for the "how you used IBM Bob" section, and rollback, `/review` and the Bobcoin display are documented there. Test Bob Shell briefly for `/export` as a source for `BOB_LOG.md`.
 
 **Plan updates.** `docs/research/ibm_bob.md`: addendum added. §1–§14 unchanged.
+
+### 2026-11-15 — Le Tuan (+ Claude) — Online meeting, pitch page, and the agent workflow draft (D-012)
+
+**Input.** Le Tuan chaired the Nov 15 meeting, which moved from Silverman Library to the team's Discord server. During the meeting Le Tuan asked Claude for a status explanation, a pitch page, an agenda, a review of a skill a teammate shared, and then a first version of the team's agent workflow.
+
+**Created earlier in the session.**
+- `docs/pitch/inline-evidence-pitch.html`: a pitch page with an animated concept demo. All demo content is fictional and marked `MOCK`; no R1 number is on it. Not product code.
+- A meeting agenda as a private Claude doc (not in the repo). The roll call and the six decisions in `docs/meetings/2026-11-15_silverman_worksession.md` were not recorded here: Claude was not told their outcomes.
+
+**Skill review.** A teammate shared `hackathon-orchestrator.skill` (34 files). Claude unpacked it into a temporary folder and ran nothing. It read `SKILL.md`, three of seven reference files, the `AGENTS.md` and autopilot templates and the Codex rules, and scanned the scripts for risky patterns; it did not read every line. Nothing harmful was found. Used as designed, it has Claude Code and Codex write most of the code, which conflicts with "developed primarily using IBM Bob".
+
+**Recorded as decided: D-012** (outline only; see §2).
+
+**Facts used** (`VERIFIED` 2026-11-15 on Le Tuan's laptop unless noted):
+- Bob Shell 2.1.0. `bob run --help` lists headless options `--format json`, `--mode`, `--max-cost`, `--max-turns`, `--trust`, `--disable-tool-groups`, `--command-security`, `--resume`.
+- From the Bob docs, read by a research agent and not re-opened by Claude: under `bob run` "all tools are pre-approved"; `bob run` needs `BOB_API_KEY`; deny lists live in `~/.bob/settings/settings.json`; JSON output carries `stats.session_costs`; Bob Shell loads the workspace `AGENTS.md`.
+- Claude Code 2.1.325 accepts `--permission-mode dontAsk` and `--allowedTools`; its help lists no `--max-turns`.
+- `gh` reports the repo as **PUBLIC** with all four members as collaborators. The frozen pilot files under `data/r1/` are tracked. This conflicts with D-006 (a).
+- Reported by Le Tuan: 50 Bobcoins per member; one "read the whole project" prompt cost 0.306 Bobcoin.
+
+**Created** (all `RECOMMENDED` drafts; nothing is committed):
+- `AGENTS.md`, rewritten: roles, hard rules, the worker procedure for Bob, the review procedure, labels, budgets. The old five-line file pointed Codex at `CLAUDE.md`; that pointer is kept.
+- `HUMAN.md`: the workflow in one page, what only humans do, ten decisions to confirm (H1–H10), setup, evening and morning checklists, emergency stop, what is untested, and a sign-off table.
+- `tools/agents/`: `config.sh` (lanes, budgets, protected paths), `lib.sh`, `worker_loop.sh`, `reviewer_loop.sh`, `submit.sh`, `status.sh`, `stop.sh`, `setup_repo.sh`, `prompts/worker.md`, `prompts/reviewer.md`, `templates/issue.md`.
+
+**Design choices Claude made** (`RECOMMENDED`):
+- Agents integrate on a `dev` branch. Only humans move `dev` into `main`.
+- Scripts, not models, do every privileged step: commit, push, open the PR, post the verdict, merge into `dev`. Bob only edits files and runs tests. The reviewing model has read-only tools.
+- Every loop is a dry run unless started with `--live --armed-by "<name>"`.
+- Caps everywhere: Bobcoins per run and per night, runs per night, Bob runs per issue, review rounds per PR, open PRs per lane. A cap ends in `needs-human`, never in a retry.
+- Only comments and issues from the four team accounts are read, because the repo is public.
+- Claude did not edit `CLAUDE.md`. Its rule "Never commit without human review" forbids this workflow; `HUMAN.md` H3 gives a replacement for a human to apply.
+
+**Tested:** shell syntax; dry runs against the real repo (no issues or PRs existed); lane and path checks; branch naming; commit, push, lane rejection and secret rejection against a throwaway local repo with a fake `gh`.
+**Not tested:** a live `bob run`, cost parsing, a live Claude or Codex review, the merge into `dev`, macOS and Windows, the Bob deny list.
+
+**Plan updates.** §1: Bob trial allowance row updated; rows added for the agent workflow and repo visibility. §2: D-012 added. §14: two open questions added. `CLAUDE.md`, `HUMAN_TODO.md` and §3–§13 unchanged.
+
+### 2026-11-15 — Le Tuan (+ Claude) — Agent workflow: reviewer, night lanes and pre-check (D-013)
+
+**Input.** After reading the first draft, Le Tuan answered three of Claude's questions during the meeting.
+
+**Recorded as decided: D-013** (see §2). Claude's reading of "the only one allowed to merge": the reviewer loop under Truyen Anh's account is the only agent that merges, and it merges into `dev`. `main` still moves only through a human. `HUMAN.md` H2 asks the team to confirm this reading.
+
+**Changed** (all still drafts until `HUMAN.md` section 10 is signed):
+- `AGENTS.md`: B2 is the reviewer and the only merger; A2, C2, D2 (B3 for lane B) are lane coordinators that pre-check before a PR is opened.
+- `tools/agents/worker_loop.sh`: two gates before a PR is opened. Gate 1 runs the lane's tests locally, without a model. Gate 2 is a read-only pre-check by the lane's own model (`PRECHECK`). A failure goes back to Bob; no verdict does not block.
+- `tools/agents/config.sh`: all four lanes marked Bob Shell; test commands install their dependencies first; `MAX_ATTEMPTS` 3 → 4; `PRECHECK` added.
+- `.gitignore`: `node_modules/` and `.review/` added.
+- `HUMAN.md`: H2, H5 and H6 carry Le Tuan's answers; H9 now holds Claude's suggestion (`RECOMMENDED`) for who builds the first skeleton and when, and for a one-lane pilot on the first night.
+
+**Not tested:** the two new gates were only syntax-checked and dry-run. Nothing has run live yet.
+
+**Plan updates.** §2: D-013 added. §1 and §3–§14 unchanged.
+
+**Review and commit (added the same day).** Le Tuan reported that the team reviewed these files on a shared screen and asked Claude to commit them. At commit time the `HUMAN.md` sign-off table and the H1–H10 boxes were still empty, and `CLAUDE.md` was unchanged, so the files stay drafts and every loop stays a dry run. Claude committed on the branch `agent-workflow` and did not push; a human moves it to `main`.
