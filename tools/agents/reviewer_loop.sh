@@ -42,7 +42,7 @@ RC="$STATE_DIR/review-clone"
 log "reviewer started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, auto-merge=$AUTO_MERGE_TO_DEV)"
 
 refresh_clone() { # SHA -> the clone sits at that commit, with nothing left over from the last review
-  if [ ! -d "$RC/.git" ]; then git clone --quiet "https://github.com/$REPO_SLUG.git" "$RC" || return 1; fi
+  if [ ! -d "$RC/.git" ]; then gh repo clone "$REPO_SLUG" "$RC" -- --quiet || return 1; fi   # gh supplies the credentials (private repo)
   git -C "$RC" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' || return 1
   git -C "$RC" checkout --quiet --force --detach "$1" || return 1
   case "$RC" in */review-clone) git -C "$RC" clean -fdq ;; esac

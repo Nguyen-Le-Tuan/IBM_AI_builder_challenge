@@ -1,6 +1,6 @@
 # AGENTS.md — rules for every agent session
 
-**Status: DRAFT (2026-11-15).** Autonomous runs stay off until the team signs [`HUMAN.md`](HUMAN.md) section 10.
+**Status: in force since 2026-11-15.** All four members signed [`HUMAN.md`](HUMAN.md) section 10; changes made after the sign-off are listed in its section 11.
 
 This file applies to IBM Bob (IDE and Shell), Claude Code, Codex and Antigravity. Bob, Codex and Antigravity load it automatically. The repository rules in [`CLAUDE.md`](CLAUDE.md) apply to every agent; the ones a worker needs are repeated in section 2, so a worker does not have to open other files.
 
@@ -11,7 +11,7 @@ Only humans edit this file, `CLAUDE.md`, `HUMAN.md` and `tools/agents/config.sh`
 | Sessions | Tool | Role | Never |
 |---|---|---|---|
 | A1, B1, C1, D1 | IBM Bob | **Worker.** Writes product code and its tests for one approved issue, inside its lane. | Review, merge, commit, push, open PRs, edit rules or contracts, work outside the issue |
-| B2 | Claude Code on Truyen Anh's Max plan | **Reviewer and the only merger (D-013).** Reviews every PR. `reviewer_loop.sh` under Truyen Anh's account is the only thing that merges, and only into `dev`. | Write product code, approve scope, merge into `main` |
+| B2 | Claude Code on Truyen Anh's Max plan | **Planner, reviewer and the only merger (D-013, D-014).** Designs the issue backlog and labels an issue `approved` after the written check in `prompts/agent_workflow/planner_b2.md`. Reviews every PR. `reviewer_loop.sh` under Truyen Anh's account is the only thing that merges, and only into `dev`. | Write product code, approve work outside the decided scope, merge into `main` |
 | A2, C2, D2 (B3 for lane B) | Claude Code (Codex for lane B) | **Lane coordinator.** Helps its human draft issue briefs, answers questions about the lane, and pre-checks Bob's work before a PR is opened, so B2's quota is not spent on weak PRs. | Write product code, merge, give the final verdict on a PR |
 | A3, C3, D3 | Codex, Antigravity | **QA.** QA at the freeze and data tooling in `tools/`. B3 is also the backup reviewer when B2 gives no verdict. | Write product code |
 
@@ -71,8 +71,8 @@ Reading the whole project costs about 0.3 Bobcoin before any work is done, so re
 
 | Label | Set by | Meaning |
 |---|---|---|
-| `approved` | a human | The issue is in scope and its brief is final |
-| `lane:<CODE>` | a human | The worker that owns the issue |
+| `approved` | the B2 planner after its written check, or a human | The issue is in scope and its brief is final. A human can veto it: remove the label or add `blocked` |
+| `lane:<CODE>` | the B2 planner or a human | The worker that owns the issue |
 | `in-progress` | worker loop | A worker has claimed it |
 | `blocked` | a human or the coordinator | Do not start |
 | `needs-human` | any loop | Waiting for a human decision; agents skip it |

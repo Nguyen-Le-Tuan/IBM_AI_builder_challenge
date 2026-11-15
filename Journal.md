@@ -87,8 +87,8 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Build progress | `VERIFIED` 2026-11-12 (repo at 31058d8) | **No product code yet.** No `backend/`, `extension/` or `BOB_LOG.md`. Held-out posts written: 0 of ~40. The W1 pipeline slice and the R2 gate (§12) have not run. Feature freeze is still planned for Nov 24. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
 | Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
-| Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All **DRAFT**: no loop runs live until the four members sign `HUMAN.md` section 10. |
-| Repo visibility | `OPEN` (found 2026-11-15) | `gh` reports the GitHub repo as **PUBLIC**, while the frozen Reddit pilot files under `data/r1/` are tracked. This conflicts with D-006 (a). See `HUMAN.md` H7. |
+| Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
+| Repo visibility | `DECIDED` 2026-11-15 (D-015) | The GitHub repo is **private** again (`VERIFIED` with `gh` after the change). It was public until 2026-11-15 with the frozen Reddit pilot files under `data/r1/` tracked, which did not meet D-006 (a). History was not rewritten. |
 
 ---
 
@@ -108,6 +108,8 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-011 | 2026-11-12 | **Team = Le Tuan, Lok Sang, Truyen Anh, Brian.** Brian joins as the fourth member (the rules allow 1–5). Brian must register individually, earn the SkillsBuild certificate and confirm their own eligibility (§3). Brian's full name, role and weekly hours are `OPEN`. | Le Tuan (reported to Claude; teammates to confirm) | `DECIDED` |
 | D-012 | 2026-11-15 | **Agent workflow, in outline.**<br>**(a)** IBM Bob is the coding worker: it writes most product code and does nothing else (no PR review, no merge, no planning), because the team does not yet trust its output unreviewed.<br>**(b)** The work that uses the most Claude quota (coordination and review) goes to Truyen Anh.<br>**(c)** The `hackathon-orchestrator` skill a teammate shared is not used in this project; only its process ideas are.<br>**(d)** `HUMAN.md` is the file the team reads and freezes before any agent runs unattended.<br>Not decided by this row: lanes, the `dev` branch model, night merges, budgets and the `CLAUDE.md` rule change (`HUMAN.md` H1–H10). | Le Tuan (reported the Nov 15 meeting's discussion to Claude; teammates to confirm) | `DECIDED` |
 | D-013 | 2026-11-15 | **Agent workflow, three details.**<br>**(a)** All four members install Bob Shell, so every lane can run a worker loop.<br>**(b)** Truyen Anh's Claude on the Max plan (B2) reviews and merges, and is the only session allowed to merge.<br>**(c)** To keep B2 inside its limit, each member's own Claude coordinates that member's lane and pre-checks before a PR is opened.<br>Still open: lanes, budgets, the `CLAUDE.md` rule change, and whether "merge" in (b) covers `main` (Claude assumed it does not). | Le Tuan (teammates to confirm) | `DECIDED` |
+| D-014 | 2026-11-15 | **The B2 planner designs and approves issues.** The team does not approve issues by hand. Truyen Anh's Claude (B2) writes the backlog, checks each issue against a written checklist and labels it `approved`, inside the scope that §2 and §8–§10 fix. Any member can veto by removing the label or adding `blocked`. This replaces the "a human labels `approved`" rule in the signed `HUMAN.md`; see its section 11. | Le Tuan (teammates to confirm) | `DECIDED` |
+| D-015 | 2026-11-15 | **The repo is private.** Le Tuan left the handling of the public pilot data to Claude, which changed the repo's visibility to private and rewrote no history. This restores D-006 (a) from now on; it does not undo the time the files were public. | Le Tuan (delegated to Claude) | `DECIDED` |
 
 ---
 
@@ -1334,3 +1336,23 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Plan updates.** §2: D-013 added. §1 and §3–§14 unchanged.
 
 **Review and commit (added the same day).** Le Tuan reported that the team reviewed these files on a shared screen and asked Claude to commit them. At commit time the `HUMAN.md` sign-off table and the H1–H10 boxes were still empty, and `CLAUDE.md` was unchanged, so the files stay drafts and every loop stays a dry run. Claude committed on the branch `agent-workflow` and did not push; a human moves it to `main`.
+
+### 2026-11-15 — Le Tuan (+ Claude) — Sign-off, planner approval (D-014) and private repo (D-015)
+
+**Input.** Le Tuan reported that all four members signed `HUMAN.md`, and asked for: the launch messages for each member, a prompt for Truyen Anh's Claude to design and approve every issue, and the tidiest handling of the Reddit pilot data, at Claude's choice.
+
+**Recorded as decided:** D-014 and D-015 (see §2).
+
+**Done by Claude.**
+- **Repo visibility.** `gh repo edit --visibility private`; `gh` then reported `PRIVATE` with all four collaborators still listed. No history was rewritten and no file was removed. Before the change the repo had 0 forks and 3 stars.
+- **Rules.** `AGENTS.md` and `HUMAN.md` now say that the B2 planner labels `approved`; `HUMAN.md` section 11 lists every change made after the sign-off and states what D-014 removes: a human no longer sees the scope before Bobcoins are spent.
+- **Prompts** (`prompts/agent_workflow/`): `planner_b2.md` (scope fence, backlog shape, a nine-point approval check run in a fresh subagent, limits, a `BACKLOG PLAN` issue as memory) and `lane_coordinator.md`.
+- **`contracts/annotation.example.json`**: the §10 `MOCK` example, copied by script without changes, with a README.
+- **`tools/agents/preflight.sh`**: read-only checks that end in GO or NO-GO. The reviewer loop now clones with `gh`.
+
+**State at this point** (`VERIFIED` on Le Tuan's laptop with `preflight.sh A1`): NO-GO. The `dev` branch and the workflow labels do not exist yet, there is no env file with `BOB_API_KEY`, Bob has no deny list, and `CLAUDE.md` still says "Never commit without human review" (`HUMAN.md` H3; a human edits it). The H1–H10 boxes are unticked apart from H7. The meeting's six decisions (owners, D-008, LLM provider and budget, scope changes) were not reported to Claude and are not in §2, so the planner treats them as open.
+
+**Not tested:** nothing has run live. The planner prompt has not been run.
+
+**Plan updates.** §1: two rows updated. §2: D-014 and D-015 added. §3–§14 unchanged.
+

@@ -1,13 +1,13 @@
 # HUMAN.md — what the humans decide, do and check
 
-**Status: DRAFT (2026-11-15).** Written by Claude at Le Tuan's request during the Nov 15 meeting. Nothing here is in force until all four members sign section 10. Until then every agent loop runs only as a dry run.
+**Status: in force since 2026-11-15.** Written by Claude at Le Tuan's request during the Nov 15 meeting and signed by all four members (section 10). Changes made after the sign-off are listed in section 11.
 
 This is the file to read line by line before any agent runs unattended. [`AGENTS.md`](AGENTS.md) holds the rules the agents follow. [`HUMAN_TODO.md`](HUMAN_TODO.md) stays the task tracker and [`Journal.md`](Journal.md) stays the source of truth for decisions.
 
 ## 1. The workflow in one page
 
 ```
- a human labels an issue `approved`
+ the B2 planner writes an issue, checks it, and labels it `approved` (D-014); a human can veto with `blocked`
         |
         v
  worker loop (the lane's laptop) --> headless `bob run`: Bob edits files and runs tests, nothing else
@@ -55,7 +55,7 @@ Claude does not know Lok Sang's, Truyen Anh's or Brian's strengths, so rows may 
 
 No agent does any of these, in any mode:
 
-- label an issue `approved`, change scope, move the freeze or a deadline;
+- change scope, move the freeze or a deadline (labeling an issue `approved` inside the decided scope is delegated to the B2 planner, D-014; any member can veto by removing the label or adding `blocked`);
 - merge anything into `main`; edit `AGENTS.md`, `CLAUDE.md`, `HUMAN.md`, `tools/agents/config.sh`, `contracts/` or `.github/`;
 - create, store or type credentials and API keys; spend money or buy Bobcoins;
 - act on social platforms; make sampling decisions;
@@ -77,10 +77,10 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 - [ ] **H4. Budgets** in `tools/agents/config.sh`. *Defaults:* 2 Bobcoins per run, 10 Bobcoins and 8 runs per lane per night, 3 Bob runs per issue, 3 review rounds per PR. These are guesses. The only measurement so far: asking Bob to read the whole project cost 0.306 Bobcoin (53.1k tokens). Measure one real task before the first night and adjust.
 - [ ] **H5. Who runs at night.** **Le Tuan, 2026-11-15 (D-013):** all four members install Bob Shell, so every lane can run a worker loop. The scripts are tested only on Ubuntu. Brian (macOS) and Lok Sang (Windows, in Git Bash or WSL) do a dry run and one watched live run before trusting a night run. `tools/agents/submit.sh` remains for work done by hand in the IDE.
 - [ ] **H6. Reviewer.** **Le Tuan, 2026-11-15 (D-013):** Truyen Anh's Claude (B2) only. *Still a default:* Codex (B3) on the same laptop steps in when Claude gives no verdict; if both are out of quota, PRs wait and workers stop at 2 open PRs per lane. Each lane's own Claude pre-checks before a PR is opened (`PRECHECK` in `config.sh`); on Truyen Anh's laptop set `PRECHECK=codex` in the env file so lane B's pre-check does not use B2's quota.
-- [ ] **H7. The repo is public, and the frozen Reddit pilot data is in it.** `gh` reports the repository as PUBLIC, and `data/r1/r1_CX.csv`, `seeds_CX.csv`, `report_CX.md` and the audit files are tracked. D-006 (a) says this data is never shown publicly and is kept in a private repo. Decide today: make the repo private, or remove the files and their history. A public repo also lets anyone comment on issues and PRs; the loops ignore every account outside the team.
+- [x] **H7. Resolved 2026-11-15 (D-015): the repo is now private.** Le Tuan delegated the choice to Claude, which changed the visibility and rewrote no history. Rulesets on a private repo may need a paid GitHub plan; if GitHub refuses the ruleset in section 5, `main` is protected only by these rules. Before the change: the repo was public, and the frozen Reddit pilot data is in it. `gh` reports the repository as PUBLIC, and `data/r1/r1_CX.csv`, `seeds_CX.csv`, `report_CX.md` and the audit files are tracked. D-006 (a) says this data is never shown publicly and is kept in a private repo. Decide today: make the repo private, or remove the files and their history. A public repo also lets anyone comment on issues and PRs; the loops ignore every account outside the team.
 - [ ] **H8. Blind labeling.** Brian never opens `data/heldout/`. If the repo stays public, the writers keep their `posts_*.csv` and `findings_*.csv` off GitHub until Brian has finished labeling.
 - [ ] **H9. First skeleton by hand.** A worker needs a contract and a passing test command to build against, so night runs start only after this. *Claude's suggestion for who and when:*
-  1. **Tonight, Le Tuan:** push the frozen rule files to `main`, run `setup_repo.sh --apply` (creates `dev`), then commit `contracts/annotation.example.json`, a copy of the `MOCK` example in Journal section 10, straight to `dev`.
+  1. **Tonight, Le Tuan:** push the frozen rule files to `main`, run `setup_repo.sh --apply` (creates `dev`), which copies `main` including `contracts/annotation.example.json` (the `MOCK` example of Journal section 10, added on 2026-11-15).
   2. **Tonight, each lane owner, with Bob in Plan then Agent mode and a human watching:** the smallest skeleton whose test command passes. A1: FastAPI app, schemas from the contract, `POST /checks` and `GET /checks/{id}` returning the `MOCK` fixture, `requirements.txt`, one passing pytest. B1: MV3 manifest, TypeScript build, `package.json` with one passing test. C1: `fixture/index.html` with three `MOCK` posts. D1: an empty card module with one passing test.
   3. Each owner hands in with `tools/agents/submit.sh`. Truyen Anh runs `reviewer_loop.sh --live --once` on these four PRs while everyone watches. This is also the first real test of the reviewer loop.
   4. **First night: a pilot, not the full system.** Two or three small issues in one lane (A1), with `NIGHT_BUDGET=5`. Add the other lanes after a morning in which the pilot's output was read.
@@ -107,6 +107,7 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 
   Then create `~/.config/iehl-agents/env` with one line, `BOB_API_KEY=<your key>`, and run `chmod 600 ~/.config/iehl-agents/env`.
 - [ ] **Deny list for Bob.** The docs say that under `bob run` "all tools are pre-approved", so Bob can run any shell command unless you deny it. Follow [Approval settings](https://bob.ibm.com/docs/shell/configuration/approval-settings) and add denied commands to `~/.bob/settings/settings.json`. Suggested: `sudo`, `rm -rf`, `git push`, `git commit`, `git reset --hard`, `git clean`, `gh`, `curl`, `wget`, `ssh`, `scp`. Claude has not tested the settings format; check that a denied command is really refused before the first night.
+- [ ] `tools/agents/preflight.sh A1` (your own lane code; add `--reviewer` on Truyen Anh's laptop) ends with GO.
 - [ ] Dry run, which changes nothing: `tools/agents/worker_loop.sh A1 --once` (your own lane code), and on the reviewer's laptop `tools/agents/reviewer_loop.sh --once`.
 - [ ] First live run with you watching, one pass only:
 
@@ -118,7 +119,7 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 
 ## 6. Every evening, before sleeping
 
-- [ ] Every issue meant for tonight has a complete brief (`tools/agents/templates/issue.md`), the right `lane:` label, a `Blocked by:` line, and `approved` set by a human. A vague brief wastes Bobcoins.
+- [ ] Skim the issues the B2 planner approved for tonight (`gh issue list --label approved`). Add `blocked` to any you do not want built. A vague brief wastes Bobcoins.
 - [ ] `tools/agents/status.sh` shows nothing unexpected. Clear or accept every `needs-human` item.
 - [ ] Bobcoin balance noted (`/status` in Bob Shell). Tonight's cap per lane is `NIGHT_BUDGET`.
 - [ ] Laptop plugged in, lid open, Wi-Fi stable. On Ubuntu a closed lid still suspends the laptop.
@@ -168,7 +169,20 @@ By signing, I confirm that I read this file and `AGENTS.md`, that the boxes in s
 
 | Member | Date | Signature (name typed by the member) |
 |---|---|---|
-| Le Tuan | | |
-| Truyen Anh | | |
-| Brian | | |
-| Lok Sang | | |
+| Le Tuan | Nov 15| Le Tuan|
+| Truyen Anh |Nov 15 | Truyen Anh|
+| Brian | Nov 15| Brian|
+| Lok Sang | Nov 15| Lok Sang|
+
+## 11. Changes after the sign-off
+
+The members signed the text as it stood during the Nov 15 meeting. These changes came afterwards, at Le Tuan's request. A member who disagrees says so in the team chat, and the outcome goes into Journal section 2.
+
+| Date | Change | Decision |
+|---|---|---|
+| 2026-11-15 | **Issues are designed and approved by the B2 planner, not by hand.** Sections 1, 3 and 6 were edited to match. The planner's check and limits are in `prompts/agent_workflow/planner_b2.md`. What is left to the humans on scope: Journal section 2, the veto (`blocked`), and the morning review of `dev`. | D-014 |
+| 2026-11-15 | The repo was made private (H7). | D-015 |
+| 2026-11-15 | Added `tools/agents/preflight.sh`, `contracts/` with the `MOCK` contract, and `prompts/agent_workflow/`. The reviewer loop now clones with `gh`, because the repo is private. | — |
+
+**What D-014 removes.** Until now a human approved every issue, so a human saw the scope before any Bobcoin was spent. With D-014 the first time a human sees the work is the morning review of `dev`. The caps in `config.sh` and the planner's limits bound the cost of a bad plan; they do not make the plan good.
+

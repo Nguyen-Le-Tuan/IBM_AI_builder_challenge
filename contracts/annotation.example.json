@@ -1,0 +1,83 @@
+{
+  "check_id": "chk_01",
+  "status": "complete",
+  "post": {
+    "platform": "fixture",
+    "post_id": "p7",
+    "created_at": "2026-11-10T14:02:00Z"
+  },
+  "sources": [
+    {
+      "doc_id": "d1",
+      "url": "https://news.example/coffee-study",
+      "kind": "news_article",
+      "published_at": "2026-11-08",
+      "retrieved_at": "2026-11-10T14:02:05Z"
+    },
+    {
+      "doc_id": "d2",
+      "url": "https://journal.example/abs/123",
+      "kind": "paper_abstract",
+      "published_at": "2026-10-29"
+    }
+  ],
+  "provenance": [
+    {
+      "from": "post",
+      "to": "d1",
+      "basis": "post_link"
+    },
+    {
+      "from": "d1",
+      "to": "d2",
+      "basis": "hyperlink",
+      "anchor_text": "published in Journal Example"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "c1",
+      "post_quote": "Coffee prevents Alzheimer's",
+      "span": {
+        "start": 0,
+        "end": 27
+      },
+      "verdict": "not_established",
+      "relative_to": [
+        "d2"
+      ],
+      "findings": [
+        {
+          "type": "causality_strengthened",
+          "color": "changed",
+          "post_quote": "prevents",
+          "post_span": {
+            "start": 7,
+            "end": 15
+          },
+          "source_doc": "d2",
+          "source_quote": "was associated with a lower incidence of",
+          "source_quote_verified": true,
+          "explanation": "Observational association reported; the post states causation."
+        },
+        {
+          "type": "population_omitted",
+          "color": "changed",
+          "anchor_reason": "omission",
+          "post_span": {
+            "start": 16,
+            "end": 27
+          },
+          "source_doc": "d2",
+          "source_quote": "in aged mice",
+          "source_quote_verified": true,
+          "lost_at_hop": "d1→post",
+          "context_note": "Study population: mice."
+        }
+      ]
+    }
+  ],
+  "trace": {
+    "prompt_version": "compare-v1"
+  }
+}
