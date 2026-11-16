@@ -237,7 +237,7 @@ do_work() {
   if [ "$PRECHECK" != none ]; then
     mkdir -p "$wt/.review"
     grep -qx '.review/' "$(git -C "$wt" rev-parse --git-common-dir)/info/exclude" 2>/dev/null || echo '.review/' >> "$(git -C "$wt" rev-parse --git-common-dir)/info/exclude"
-    git -C "$wt" add -A && git -C "$wt" diff --cached "origin/$BASE_BRANCH" > "$wt/.review/pr.diff"; git -C "$wt" reset -q
+    git -C "$wt" add -A && git -C "$wt" diff --cached "$(git -C "$wt" merge-base HEAD "origin/$BASE_BRANCH")" > "$wt/.review/pr.diff"; git -C "$wt" reset -q
     gh issue view "$W_ISSUE" --json title,body --jq '"# \(.title)\n\n\(.body)"' > "$wt/.review/issue.md"
     { echo "Command: $tcmd"; echo "Exit code: $trc"; echo "--- last 120 lines ---"; tail -120 "$run_dir/tests.txt"; } > "$wt/.review/tests.txt"
     { echo "Lane pre-check before the PR is opened. Issue #$W_ISSUE: $W_TITLE"; echo "Lane: $CODE ($(lane_human "$CODE")), paths: $(lane_paths "$CODE")"; echo "Tests exit code: $trc"; } > "$wt/.review/facts.txt"

@@ -44,7 +44,9 @@ clean_env() {
 clean_run() { # SECONDS CMD...
   local s="$1" args=() v; shift
   for v in $SECRET_ENV_VARS; do args+=(-u "$v"); done
-  run_with_timeout "$s" env "${args[@]}" "$@"
+  # PYTHONPATH and PYTHONHOME are dropped too: on a laptop with ROS, PYTHONPATH made pytest load a ROS plugin
+  # inside the lane's venv and abort with exit 3 before any test ran (reviewer's laptop, PR #9, 2026-11-16).
+  run_with_timeout "$s" env "${args[@]}" -u PYTHONPATH -u PYTHONHOME "$@"
 }
 
 # Guard for the Bob worker. Under `bob run` every tool call is pre-approved, and the deniedCommands list in Bob's
