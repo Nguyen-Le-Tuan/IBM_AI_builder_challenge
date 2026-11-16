@@ -224,7 +224,7 @@ do_work() {
   # Gate 1, no model: the lane's tests must pass here before a PR is opened, so the reviewer (B2) is not
   # spent on work that does not even run. A failure goes back to Bob on the next pass.
   tcmd="$(lane_test_cmd "$CODE")"
-  ( cd "$wt" && clean_env run_with_timeout "$TEST_TIMEOUT" bash -c "$tcmd" ) > "$run_dir/tests.txt" 2>&1; trc=$?
+  ( cd "$wt" && clean_run "$TEST_TIMEOUT" bash -c "$tcmd" ) > "$run_dir/tests.txt" 2>&1; trc=$?
   if [ "$trc" != 0 ]; then
     log "$CODE #$W_ISSUE: local tests failed (exit $trc); the findings go back to Bob"
     { echo "The lane's tests failed after your last run. Command: $tcmd (exit $trc). End of the output:"; tail -60 "$run_dir/tests.txt"; } > "$pending"

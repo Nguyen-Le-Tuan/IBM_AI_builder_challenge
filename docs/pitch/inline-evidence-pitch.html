@@ -1,0 +1,701 @@
+<title>Inline Evidence Highlights Pitch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one navy title band, then a single 1080px column. The animated feed mock is the only large object;
+   everything else is quiet text in two-column rows. The five label colours mean one thing only (the product's
+   five states) and are never used for decoration or status tags. Flat fills, no gradients (Journal section 4). */
+:root{
+  --bg:#F4F6F8; --surface:#FFFFFF; --surface-2:#F9FAFB; --ink:#1F2937; --muted:#566070; --line:#E1E5EA;
+  --band:#1F2A44; --on-band:#FFFFFF; --on-band-muted:#C4CDDD; --link:#3B5BDB; --sel:#C5D6FB;
+  --mint-f:#D5F2E1; --mint-b:#8FD1A9; --mint-t:#1F6B45;
+  --amber-f:#FCEBC0; --amber-b:#E8C468; --amber-t:#8A5A00;
+  --coral-f:#FAD7CF; --coral-b:#EE9A8C; --coral-t:#9B3B2E;
+  --lav-f:#E6E0F8; --lav-b:#B9AEE9; --lav-t:#5B4A9E;
+  --slate-f:#E5E9EE; --slate-b:#B7C0CB; --slate-t:#475569;
+  --shadow:0 1px 2px rgba(17,24,39,.06),0 10px 28px rgba(17,24,39,.08);
+  --display:"Space Grotesk","Segoe UI",system-ui,sans-serif;
+  --body:"Inter","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"DejaVu Sans Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121826; --surface:#1B2334; --surface-2:#222C40; --ink:#E6EAF2; --muted:#A6B0C2; --line:#323D54;
+    --band:#1B2334; --on-band:#FFFFFF; --on-band-muted:#B5BFD1; --link:#93AAFF; --sel:#2F4A8A;
+    --mint-f:#1D4534; --mint-b:#3E8C64; --mint-t:#BDEBD0;
+    --amber-f:#4A3A12; --amber-b:#A8842B; --amber-t:#F6DB96;
+    --coral-f:#4F261F; --coral-b:#B5584A; --coral-t:#F7C3B8;
+    --lav-f:#332B58; --lav-b:#7466BD; --lav-t:#D5CCF7;
+    --slate-f:#2A3344; --slate-b:#57647A; --slate-t:#C5CEDB;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121826; --surface:#1B2334; --surface-2:#222C40; --ink:#E6EAF2; --muted:#A6B0C2; --line:#323D54;
+  --band:#1B2334; --on-band:#FFFFFF; --on-band-muted:#B5BFD1; --link:#93AAFF; --sel:#2F4A8A;
+  --mint-f:#1D4534; --mint-b:#3E8C64; --mint-t:#BDEBD0;
+  --amber-f:#4A3A12; --amber-b:#A8842B; --amber-t:#F6DB96;
+  --coral-f:#4F261F; --coral-b:#B5584A; --coral-t:#F7C3B8;
+  --lav-f:#332B58; --lav-b:#7466BD; --lav-t:#D5CCF7;
+  --slate-f:#2A3344; --slate-b:#57647A; --slate-t:#C5CEDB;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--body);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin-inline:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(1.9rem,4.2vw,2.9rem);font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.55rem;font-weight:600}
+h3{font-size:1.05rem;font-weight:600}
+p{margin:0}
+a{color:var(--link)}
+.eyebrow{font:500 .74rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tag{display:inline-block;font:500 .74rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap;vertical-align:middle;background:var(--surface)}
+.ico{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.t-mint{--f:var(--mint-f);--b:var(--mint-b);--t:var(--mint-t)}
+.t-amber{--f:var(--amber-f);--b:var(--amber-b);--t:var(--amber-t)}
+.t-coral{--f:var(--coral-f);--b:var(--coral-b);--t:var(--coral-t)}
+.t-lav{--f:var(--lav-f);--b:var(--lav-b);--t:var(--lav-t)}
+.t-slate{--f:var(--slate-f);--b:var(--slate-b);--t:var(--slate-t)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--b);background:var(--f);color:var(--t);font-weight:600;font-size:.82rem;line-height:1.4}
+mark.hl{background:var(--f);color:inherit;box-shadow:inset 0 -2px 0 var(--b);border-radius:3px;padding:1px 3px}
+
+/* Title band */
+.band{background:var(--band);color:var(--on-band);border-bottom:1px solid var(--line)}
+.band .wrap{padding-block:22px 34px;display:flex;flex-direction:column;gap:26px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand svg{width:40px;height:40px;border-radius:10px;flex:none}
+.brand b{font:600 1.05rem var(--display)}
+.brand span{color:var(--on-band-muted);font-size:.86rem}
+.brand .sp{flex:1}
+.hero{display:flex;flex-direction:column;gap:14px;max-width:46rem}
+.hero .eyebrow{color:var(--on-band-muted)}
+.hero p{color:var(--on-band-muted);font-size:1.08rem;max-width:40rem}
+.hero p b{color:var(--on-band);font-weight:600}
+
+main{display:flex;flex-direction:column;gap:56px;padding-block:36px 64px}
+section>.wrap{display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-direction:column;gap:6px}
+.head p{color:var(--muted);max-width:44rem}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.cols>div{display:flex;flex-direction:column;gap:12px;min-width:0}
+ul.plain{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:8px}
+ul.plain li::marker{color:var(--muted)}
+.note{color:var(--muted);font-size:.9rem}
+
+/* Demo */
+.mockbar{display:flex;gap:10px;align-items:flex-start;border:1px dashed var(--slate-b);border-radius:10px;padding:10px 14px;font-size:.92rem;color:var(--muted);background:var(--surface)}
+.browser{border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.dots{display:flex;gap:6px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.url{flex:1;min-width:0;font:500 .78rem var(--mono);color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stage{position:relative;height:590px;overflow:hidden;background:var(--bg)}
+.feed{position:relative;max-width:620px;margin:0 auto;padding:18px 14px;display:flex;flex-direction:column;gap:14px;transition:transform .9s cubic-bezier(.4,0,.2,1)}
+.post{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.phead{display:flex;align-items:center;gap:10px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:600 .85rem var(--display);background:var(--slate-f);color:var(--slate-t);flex:none}
+.phead b{display:block;font-size:.95rem;line-height:1.3}
+.phead span{display:block;font-size:.8rem;color:var(--muted);line-height:1.3}
+.ptext{font-size:1.18rem;line-height:1.55}
+.ptext.sel .w{background:var(--sel);transition:background-color 0s linear calc(var(--i,0) * 45ms)}
+.ph{border-radius:3px;transition:background-color .35s ease,box-shadow .35s ease}
+.ph.on{background:var(--f);box-shadow:inset 0 -2px 0 var(--b)}
+.ph.hot{outline:2px solid var(--b);outline-offset:1px}
+.linkcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--surface-2)}
+.linkcard small{font:500 .72rem var(--mono);color:var(--muted)}
+.linkcard span{font-weight:600;font-size:.93rem}
+.status{display:flex;flex-direction:column;gap:8px}
+.steps,.result{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.step{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;display:inline-flex;align-items:center;gap:6px}
+.step::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--line)}
+.step.act{color:var(--ink);border-color:var(--link)}
+.step.act::before{background:var(--link);animation:pulse .7s ease-in-out infinite alternate}
+.step.done{color:var(--ink)}
+.step.done::before{background:var(--mint-b)}
+@keyframes pulse{from{transform:scale(.7)}to{transform:scale(1.25)}}
+.rnote{font-size:.8rem;color:var(--muted)}
+.busy{font-size:.84rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.busy::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--link);animation:pulse .7s ease-in-out infinite alternate}
+
+.prov{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.prov h4{margin:0;font:500 .72rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.chain{display:flex;flex-direction:column;gap:6px}
+.pnode,.plink{opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease}
+.pnode.in,.plink.in{opacity:1;transform:none}
+.pnode{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--surface-2);display:grid;grid-template-columns:4.6rem minmax(0,1fr);gap:10px;align-items:baseline;min-width:0}
+.pnode small{font:500 .74rem var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.pnode q{font-size:.84rem;line-height:1.35;quotes:"\201C" "\201D"}
+.plink{display:flex;align-items:center;gap:8px;padding-left:calc(4.6rem + 20px)}
+.plink i{font-style:normal;color:var(--muted);font-size:1.1rem;line-height:1}
+.plink span{font-size:.72rem;line-height:1.3;font-weight:600;color:var(--amber-t);background:var(--amber-f);border:1px solid var(--amber-b);border-radius:8px;padding:3px 6px}
+
+.checkbtn{position:absolute;left:0;top:0;z-index:4;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:999px;background:var(--band);color:var(--on-band);font:600 .88rem var(--body);padding:8px 14px;box-shadow:var(--shadow);opacity:0;transform:translateY(4px) scale(.96);transition:opacity .2s,transform .2s;pointer-events:none}
+:root[data-theme="dark"] .checkbtn{outline:1px solid var(--line)}
+.checkbtn.show{opacity:1;transform:none}
+.checkbtn.press{transform:scale(.92)}
+.hcard{position:absolute;left:0;top:0;z-index:5;width:min(360px,calc(100% - 20px));background:var(--surface);border:1.5px solid var(--b);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(-4px);transition:opacity .22s,transform .22s}
+.hcard.show{opacity:1;transform:none}
+.hcard::before{content:"";position:absolute;top:-7px;left:calc(var(--cx,40px) - 6px);width:12px;height:12px;background:var(--surface);border-left:1.5px solid var(--b);border-top:1.5px solid var(--b);transform:rotate(45deg)}
+.hc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--t)}
+.hc-head b{font:600 .95rem var(--display)}
+.hc-head code{font:500 .7rem var(--mono);color:var(--muted)}
+.hc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hc-pair div{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface-2);display:flex;flex-direction:column;gap:2px}
+.hc-pair small{font:500 .74rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hc-pair q{font-size:.92rem;line-height:1.35;font-weight:500;quotes:"\201C" "\201D"}
+.hc-exp{font-size:.88rem;line-height:1.45}
+.hc-foot{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.76rem;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.hc-foot .ok{color:var(--mint-t);font-weight:600}
+.hc-foot .open{margin-left:auto;color:var(--link);font-weight:600}
+.cursor{position:absolute;left:0;top:0;width:22px;height:22px;z-index:6;pointer-events:none;transition:transform .7s cubic-bezier(.4,0,.2,1),opacity .3s}
+.cursor path{fill:#111827;stroke:#FFFFFF;stroke-width:1.4}
+
+.ctl{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid var(--line);background:var(--surface-2)}
+.ctl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl button{font:500 .84rem var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+.ctl button:hover{border-color:var(--muted)}
+.ctl button:focus-visible,.checkbtn:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.ctl button[aria-current="true"]{background:var(--band);color:var(--on-band);border-color:var(--band)}
+.ctl .main{font-weight:600;min-width:86px}
+.cap{font-size:1.02rem;min-height:3.2em;max-width:60rem}
+.cap b{font-family:var(--display);font-weight:600}
+
+/* Five states */
+.states{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.state{border:1px solid var(--b);background:var(--f);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.state .lab{display:flex;align-items:center;gap:7px;color:var(--t);font:600 1rem var(--display)}
+.state p{font-size:.88rem;line-height:1.45}
+.state .ex{font-size:.82rem;color:var(--t);border-top:1px solid var(--b);padding-top:8px;margin-top:auto}
+
+/* Pipeline */
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;counter-reset:st}
+.pipe li{list-style:none;counter-increment:st;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.pipe li::before{content:counter(st);font:500 .72rem var(--mono);color:var(--muted)}
+.pipe code{font:500 .78rem var(--mono);overflow-wrap:anywhere}
+.pipe span{font-size:.8rem;color:var(--muted);line-height:1.4}
+ol.pipe{margin:0;padding:0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem}
+.flow b{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 10px;font-weight:600}
+.flow i{font-style:normal;color:var(--muted)}
+
+/* Tables and lists of facts */
+.rows{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.rows>div{display:grid;grid-template-columns:8.5rem minmax(0,1fr) auto;gap:12px;padding:10px 14px;border-top:1px solid var(--line);align-items:baseline}
+.rows>div:first-child{border-top:0}
+.rows time,.rows .k{font:500 .82rem var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.rows .now{background:var(--surface-2);font-weight:600}
+.dec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;counter-reset:d;margin:0;padding:0}
+.dec li{list-style:none;counter-increment:d;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;min-width:0}
+.dec li::before{content:counter(d);grid-row:span 3;font:600 1.5rem var(--display);color:var(--muted);line-height:1}
+.dec h3{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.dec h3 small{font:500 .74rem var(--mono);color:var(--muted)}
+.dec p{font-size:.9rem;color:var(--muted)}
+.dec p b{color:var(--ink);font-weight:500}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+footer .wrap{padding-block:20px 28px}
+
+@media (max-width:900px){
+  .states{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pipe{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:680px){
+  .cols,.dec{grid-template-columns:minmax(0,1fr)}
+  .states{grid-template-columns:minmax(0,1fr)}
+  .pipe{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stage{height:820px}
+  .ptext{font-size:1.05rem}
+  .plink{padding-left:10px}
+  .rows>div{grid-template-columns:minmax(0,1fr)}
+  .rows>div{gap:2px}
+}
+@media (prefers-reduced-motion: reduce){
+  .feed,.cursor,.ph,.pnode,.plink,.hcard,.checkbtn{transition:none}
+  .step.act::before,.busy::before{animation:none}
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-match" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.5"/></symbol>
+  <symbol id="i-changed" viewBox="0 0 16 16"><path d="M3 6h10M3 10h10M10.5 2.8l-5 10.4"/></symbol>
+  <symbol id="i-contra" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+  <symbol id="i-time" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.8V8l2.2 1.4"/></symbol>
+  <symbol id="i-none" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><path d="M5.4 8h5.2"/></symbol>
+</svg>
+
+<header class="band">
+  <div class="wrap">
+    <div class="brand">
+      <svg viewBox="0 0 512 512" role="img" aria-label="Inline Evidence Highlights logo">
+        <rect width="512" height="512" fill="#2B3A5E"/>
+        <rect x="96" y="120" width="320" height="244" rx="40" fill="#FFFFFF"/>
+        <rect x="140" y="170" width="232" height="24" rx="12" fill="#D9DEE6"/>
+        <rect x="132" y="214" width="160" height="40" rx="10" fill="#F4C95D"/>
+        <rect x="148" y="226" width="128" height="16" rx="8" fill="#C4A04A"/>
+        <rect x="306" y="222" width="66" height="24" rx="12" fill="#D9DEE6"/>
+        <rect x="140" y="274" width="150" height="24" rx="12" fill="#D9DEE6"/>
+        <circle cx="370" cy="356" r="78" fill="#2B3A5E"/>
+        <circle cx="370" cy="356" r="64" fill="#8E7CDB"/>
+        <rect x="336" y="334" width="68" height="13" rx="6.5" fill="#FFFFFF"/>
+        <rect x="336" y="365" width="68" height="13" rx="6.5" fill="#FFFFFF"/>
+        <rect x="363" y="314" width="14" height="84" rx="7" fill="#FFFFFF" transform="rotate(28 370 356)"/>
+      </svg>
+      <b>Inline Evidence Highlights</b>
+      <span class="sp"></span>
+      <span>IBM AI Builders Challenge, North America 2026 &middot; Team pitch, Nov 15</span>
+    </div>
+    <div class="hero">
+      <span class="eyebrow">Browser extension for health and science posts</span>
+      <h1>See exactly where a post drifts from the source it cites.</h1>
+      <p>Select a post and click <b>Check</b>. The phrases that differ from the linked source light up. Hover one to read <b>the post's words next to the source's words</b>, and judge for yourself.</p>
+      <p>Team: Le Tuan &middot; Lok Sang &middot; Truyen Anh &middot; Brian</p>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="demo">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Concept demo</span>
+      <h2>What one check should look like</h2>
+    </div>
+    <div class="mockbar"><span class="tag">MOCK</span><span>This is a concept animation of the finished product. Nothing shown here is built yet. The posts, the article and the study are fictional and are not real results.</span></div>
+
+    <div class="browser">
+      <div class="bar">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span class="url">feed.example &middot; our own test feed, not a real platform</span>
+        <span class="tag">MOCK</span>
+      </div>
+      <div class="stage" id="stage">
+        <div class="feed" id="feed">
+          <article class="post" id="p1">
+            <div class="phead"><span class="av">DH</span><div><b>Daily Health Tips</b><span>Sample account &middot; Nov 10, 2026</span></div></div>
+            <p class="ptext" id="ptext"><span class="w">Coffee </span><span class="ph t-amber" id="ph-prev"><span class="w">prevents</span></span><span class="w"> </span><span class="ph t-amber" id="ph-alz"><span class="w">Alzheimer's</span></span><span class="w">, </span><span class="ph t-lav" id="ph-new"><span class="w">new </span><span class="w">study</span></span><span class="w"> shows. </span><span class="w">Time </span><span class="w">for </span><span class="w">a </span><span class="w">second </span><span class="w">cup.</span></p>
+            <div class="linkcard"><small>news.example</small><span>Coffee linked to lower Alzheimer's risk, study finds</span></div>
+            <div class="status">
+              <div class="steps" id="steps1" hidden>
+                <span class="step">Reading the linked page</span><span class="step">3 claims found</span><span class="step">Comparing with the source</span><span class="step">Verifying quotes word for word</span>
+              </div>
+              <div class="result" id="res1" hidden>
+                <span class="pill t-amber"><svg class="ico"><use href="#i-changed"/></svg>2 changed from source</span>
+                <span class="pill t-lav"><svg class="ico"><use href="#i-time"/></svg>1 time mismatch</span>
+                <span class="rnote">Compared with the linked article and the study it links to</span>
+              </div>
+            </div>
+            <div class="prov" id="prov" hidden>
+              <h4>Where the wording changed</h4>
+              <div class="chain">
+                <div class="pnode"><small>Post</small><q>Coffee prevents Alzheimer's</q></div>
+                <div class="plink"><i>&darr;</i><span>&ldquo;linked to&rdquo; became &ldquo;prevents&rdquo;</span></div>
+                <div class="pnode"><small>Article</small><q>Coffee linked to lower Alzheimer's risk</q></div>
+                <div class="plink"><i>&darr;</i><span>&ldquo;in aged mice&rdquo; dropped here</span></div>
+                <div class="pnode"><small>Study, 2021</small><q>associated with a lower incidence of Alzheimer's-like pathology in aged mice</q></div>
+              </div>
+              <span class="rnote">Built only from links we can observe: the post's link, then the article's link to the study.</span>
+            </div>
+          </article>
+
+          <article class="post" id="p2">
+            <div class="phead"><span class="av">WN</span><div><b>Wellness Notes</b><span>Sample account &middot; Nov 9, 2026</span></div></div>
+            <p class="ptext" id="ptext2"><span class="w">In </span><span class="ph t-mint"><span class="w">a small trial</span></span><span class="w">, adults who walked 30 minutes a day </span><span class="ph t-mint"><span class="w">reported better sleep</span></span><span class="w">. Early result, not proof.</span></p>
+            <div class="linkcard"><small>health.example</small><span>Small trial links daily walking to better self-reported sleep</span></div>
+            <div class="status">
+              <div class="busy" id="busy2" hidden>Checking against the linked page</div>
+              <div class="result" id="res2" hidden><span class="pill t-mint"><svg class="ico"><use href="#i-match"/></svg>Matches the linked page</span><span class="rnote">2 phrases checked</span></div>
+            </div>
+          </article>
+
+          <article class="post" id="p3">
+            <div class="phead"><span class="av">LX</span><div><b>Longevity X</b><span>Sample account &middot; Nov 8, 2026</span></div></div>
+            <p class="ptext"><span class="w">Scientists confirm a daily supplement reverses aging.</span></p>
+            <div class="linkcard"><small>journal.example &middot; subscription required</small><span>Full text not available</span></div>
+            <div class="status">
+              <div class="busy" id="busy3" hidden>Checking against the linked page</div>
+              <div class="result" id="res3" hidden><span class="pill t-slate"><svg class="ico"><use href="#i-none"/></svg>Source unavailable. Not judged.</span><span class="rnote">We could not read the source, so we make no claim.</span></div>
+            </div>
+          </article>
+        </div>
+
+        <button class="checkbtn" id="checkbtn" tabindex="-1" aria-hidden="true"><svg class="ico"><use href="#i-match"/></svg>Check</button>
+        <div class="hcard" id="hcard" hidden></div>
+        <svg class="cursor" id="cursor" viewBox="0 0 22 22" aria-hidden="true"><path d="M3 2l14 8.2-6.3 1.3 3.6 6.6-2.4 1.3-3.6-6.7L4.2 17z"/></svg>
+      </div>
+      <div class="ctl">
+        <div class="ctl-row">
+          <button class="main" id="toggle" type="button">Pause</button>
+          <button id="restart" type="button">Restart</button>
+          <span id="chips" class="ctl-row"></span>
+        </div>
+        <p class="cap" id="cap" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Label system</span>
+      <h2>Five states, each with a colour, an icon and words</h2>
+      <p>A colour describes how one phrase relates to the linked source. It is not a verdict on truth, and there is no &ldquo;72% true&rdquo; score.</p>
+    </div>
+    <div class="states">
+      <div class="state t-mint"><span class="lab"><svg class="ico"><use href="#i-match"/></svg>Matches source</span><p>The source says the equivalent.</p><span class="ex">A faithful paraphrase</span></div>
+      <div class="state t-amber"><span class="lab"><svg class="ico"><use href="#i-changed"/></svg>Changed from source</span><p>The source differs in degree, scope or conditions.</p><span class="ex">&ldquo;may reduce&rdquo; became &ldquo;prevents&rdquo;</span></div>
+      <div class="state t-coral"><span class="lab"><svg class="ico"><use href="#i-contra"/></svg>Contradicts source</span><p>The source states something incompatible, in so many words.</p><span class="ex">&ldquo;50%&rdquo; when the source says 15%</span></div>
+      <div class="state t-lav"><span class="lab"><svg class="ico"><use href="#i-time"/></svg>Time mismatch</span><p>A source date makes the &ldquo;new&rdquo; framing wrong.</p><span class="ex">A 2019 study called &ldquo;new&rdquo;</span></div>
+      <div class="state t-slate"><span class="lab"><svg class="ico"><use href="#i-none"/></svg>Not found in source</span><p>Not in the source, or the source cannot be read. No judgment is made.</p><span class="ex">Paywalled or missing page</span></div>
+    </div>
+    <p class="note">Coral needs an explicit statement in the source. If the conflict is only implied, the phrase is Amber. A false accusation is our most costly error.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <span class="eyebrow">The problem</span>
+        <h2>Posts keep the headline and drop what matters</h2>
+        <p>Health and science posts often lose a few small words on the way from the study to the feed:</p>
+        <ul class="plain">
+          <li><mark class="hl t-amber">in mice</mark> (the population)</li>
+          <li><mark class="hl t-amber">may</mark> (the certainty)</li>
+          <li><mark class="hl t-amber">compared with inactive people</mark> (the condition)</li>
+          <li><mark class="hl t-lav">published in 2019</mark> (the date)</li>
+        </ul>
+        <p>Fact-check tools usually deliver a verdict about a post. We want the reader to see the gap themselves, where they are already reading.</p>
+      </div>
+      <div>
+        <span class="eyebrow">Who it is for</span>
+        <h2>One reader, one decision</h2>
+        <p>A person about to believe or share a health post that cites a study. <span class="tag">Recommended</span></p>
+        <ul class="plain">
+          <li>English text posts with a link or an explicit citation.</li>
+          <li>The user starts every check. Nothing scans the feed automatically.</li>
+          <li>Works on any page: the user selects text, so there is no platform API and no scraping.</li>
+          <li>We report what the study says. We give no medical advice.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">How it works <span class="tag">Recommended</span></span>
+      <h2>The model proposes quotes. Code checks them.</h2>
+    </div>
+    <div class="flow"><b>Content script</b><i>&rarr;</i><b>Service worker</b><i>&rarr;</i><b>Backend (FastAPI)</b><i>&rarr;</i><b>Annotation</b><i>&rarr;</i><b>Highlights and hover card</b></div>
+    <ol class="pipe">
+      <li><code>resolve_sources</code><span>Fetch the linked page. At most 2 hops, links and DOIs only.</span></li>
+      <li><code>extract_claims</code><span>The model returns quotes. Code computes their positions in the post.</span></li>
+      <li><code>select_evidence</code><span>Pick the source passages that each claim can be compared with.</span></li>
+      <li><code>compare</code><span>Structured output, no tools. Source text is treated as untrusted data.</span></li>
+      <li><code>validate</code><span>Every source quote must appear in the source word for word, or the finding is downgraded.</span></li>
+      <li><code>assemble</code><span>Spans, colours, cards and the observed chain.</span></li>
+    </ol>
+    <div class="cols">
+      <div>
+        <h3>Data handling <span class="tag">Decided, D-006</span></h3>
+        <ul class="plain">
+          <li>Only the text the user selects is processed, and only for the duration of the check.</li>
+          <li>The backend stores hashes, evidence URLs and our outputs. It never stores post text.</li>
+          <li>API keys live on the backend only.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Where IBM technology fits</h3>
+        <ul class="plain">
+          <li><b>IBM Bob</b> writes the product code. The rules require a prototype &ldquo;developed primarily using IBM Bob&rdquo;, and we log every session in BOB_LOG.md.</li>
+          <li>Granite Guardian as a second check after the quote validator. <span class="tag">Proposed</span></li>
+          <li>Docling to read open-access study PDFs. <span class="tag">Proposed</span></li>
+          <li>IBM Cloud Code Engine for the backend. <span class="tag">Proposed</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="cols">
+      <div>
+        <span class="eyebrow">Compared with pasting into a chatbot <span class="tag">Hypothesis</span></span>
+        <h2>What we still have to prove</h2>
+        <ul class="plain">
+          <li>Highlights on the exact phrase, in place, on the page.</li>
+          <li>Quote pairs that are verified word for word.</li>
+          <li>Missing context put back next to the phrase it affects.</li>
+          <li>The hop at which a condition was lost.</li>
+          <li>Two gestures: select, then Check.</li>
+        </ul>
+        <p class="note">These are intended advantages. We show them with a measured baseline, or we do not claim them.</p>
+      </div>
+      <div>
+        <span class="eyebrow">Limits we state openly</span>
+        <h2>What it does not do</h2>
+        <ul class="plain">
+          <li>Faithful to the source is not the same as true. A post that matches a weak source still shows Mint.</li>
+          <li>A fully invented claim only gets Slate.</li>
+          <li>English text on desktop Chrome. No images, video or mobile apps in the first version.</li>
+          <li>Accuracy is measured on test posts we write ourselves, so real posts may behave differently.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Status on Nov 15</span>
+      <h2>Planned in detail. Nothing built yet.</h2>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>In the repo</h3>
+        <ul class="plain">
+          <li>Framing, label system, architecture and data contract (Journal &sect;5, &sect;9, &sect;10).</li>
+          <li>55 low-rights sources reviewed: 20 for the held-out set, 32 for development, 3 rejected.</li>
+          <li>Labeling guideline v0 and the held-out writing guide with assignments.</li>
+          <li>Research notes on platform policies, IBM Bob, the Chrome Web Store and image posts.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Not there yet</h3>
+        <ul class="plain">
+          <li>No product code: no backend, no extension, no BOB_LOG.md.</li>
+          <li>Held-out posts written: 0 of about 40.</li>
+          <li>Owners, LLM provider and API budget are not decided.</li>
+          <li>Registration, certificates and Bob trials for all four members need a roll call.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="rows">
+      <div class="now"><time>Sun Nov 15</time><span>Today: decisions, owners, Bob kickoff, walking skeleton</span><span></span></div>
+      <div><time>Thu Nov 19</time><span>Extension on the test feed: select, Check, highlights and hover card from real pipeline output</span><span class="tag">Proposed</span></div>
+      <div><time>Sun Nov 22</time><span>Chain strip, evidence note, one moment on a real page</span><span class="tag">Proposed</span></div>
+      <div><time>Tue Nov 24</time><span>Feature freeze, then held-out and baseline runs (9 days from today)</span><span class="tag">Proposed</span></div>
+      <div><time>Thu Nov 26</time><span>Thanksgiving</span><span></span></div>
+      <div><time>Tue Dec 1</time><span>Internal target to publish the project page</span><span class="tag">Proposed</span></div>
+      <div><time>Wed Dec 2</time><span>Hard deadline, 5:00 PM ET (17 days from today)</span><span class="tag">Verified</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Today's agenda</span>
+      <h2>Six decisions to make together</h2>
+      <p>Each default below is a suggestion from Claude. Nothing is decided until it is a row in Journal &sect;2.</p>
+    </div>
+    <ol class="dec">
+      <li><h3>Scope changes <small>15 min</small></h3><p>Yes, no or later for 7 additions, 4 cuts and 3 mitigations (Journal &sect;15, Nov 12).</p><p><b>Suggested:</b> commit to an IBM stack, make &ldquo;lost at which hop&rdquo; the main demo scene, slim the evaluation.</p></li>
+      <li><h3>Owners and weekly hours <small>10 min</small></h3><p>A backend, B extension, C data and project page, plus blind evaluation.</p><p><b>Suggested:</b> Le Tuan on A; Lok Sang and Truyen Anh split B and C by web experience; Brian labels blind, then video and slides.</p></li>
+      <li><h3>Where the linked page is fetched (D-008) <small>10 min</small></h3><p>Backend, the user's browser, or the open article tab.</p><p><b>Suggested:</b> backend for the first version. A blocked page shows Slate.</p></li>
+      <li><h3>LLM provider and budget ceiling <small>10 min</small></h3><p>A dollar figure, even a rough one.</p><p><b>Suggested:</b> the provider we already hold a key for, plus Granite Guardian locally.</p></li>
+      <li><h3>Held-out freeze and Brian's role <small>5 min</small></h3><p>Date and minimum size of the test set.</p><p><b>Suggested:</b> freeze on Nov 17 with at least 20 posts. Brian writes none and never sees them before labeling.</p></li>
+      <li><h3>Guideline open questions <small>10 min</small></h3><p>Section 11 of the labeling guideline.</p><p><b>Suggested:</b> keep v0 as it is and agree one rule for when a number change matters.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">How we are judged <span class="tag">Verified, rules &sect;5&ndash;6</span></span>
+      <h2>Four criteria, equal weight, 1 to 5 each</h2>
+    </div>
+    <div class="rows">
+      <div><span class="k">Technical Execution</span><span>Effective use of IBM and open-source technology in a working, well-structured solution.</span><span></span></div>
+      <div><span class="k">Innovation</span><span>Creativity and an original application of AI.</span><span></span></div>
+      <div><span class="k">Challenge Fit</span><span>Relevance to the challenge and to a real-world problem.</span><span></span></div>
+      <div><span class="k">Implementation &amp; Feasibility</span><span>Practical, scalable, and usable in the real world.</span><span></span></div>
+    </div>
+    <p class="note">We submit a working prototype, a project page that explains how we used IBM Bob, a video of at most 3 minutes, slides, team details, and a SkillsBuild certificate for every member.</p>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">Pitch aid for the team meeting of Nov 15, 2026. The source of truth is Journal.md in the repo. All demo content is fictional and marked MOCK. This page is not product code.</div></footer>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var stage=$('stage'),feed=$('feed'),cursor=$('cursor'),btn=$('checkbtn'),card=$('hcard'),ptext=$('ptext');
+  var words=[].slice.call(ptext.querySelectorAll('.w'));
+  words.forEach(function(w,i){w.style.setProperty('--i',i)});
+  var phs=['ph-prev','ph-alz','ph-new'].map($);
+  var steps=[].slice.call($('steps1').children);
+  var prov=$('prov'),provParts=[].slice.call(prov.querySelectorAll('.pnode,.plink'));
+  var p2phs=[].slice.call($('ptext2').querySelectorAll('.ph'));
+  var run=0,paused=false,started=false;
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var CARDS={
+    prev:{el:'ph-prev',tone:'t-amber',icon:'i-changed',label:'Changed from source',type:'causality_strengthened',
+      a:['Post says','prevents'],b:['Source says','was associated with a lower incidence of'],
+      exp:'The study reports an association. The post states a cause.',ok:'Quote found word for word',meta:'journal.example &middot; 2021-03-14'},
+    alz:{el:'ph-alz',tone:'t-amber',icon:'i-changed',label:'Changed from source',type:'population_omitted',
+      a:['Post says','Alzheimer\'s'],b:['Source says','in aged mice'],
+      exp:'Missing context: the study was done in aged mice, not in people.',ok:'Quote found word for word',meta:'journal.example &middot; 2021-03-14'},
+    nw:{el:'ph-new',tone:'t-lav',icon:'i-time',label:'Time mismatch',type:'stale_presented_as_new',
+      a:['Post says','new study'],b:['Source date','Published 14 March 2021'],
+      exp:'The post is from November 2026. The study is more than five years old.',ok:'Date read from the study page',meta:'journal.example'}
+  };
+
+  function wait(ms){
+    var my=run;
+    return new Promise(function(res,rej){
+      var left=ms,last=Date.now();
+      (function tick(){
+        if(my!==run){rej(new Error('cancelled'));return}
+        var now=Date.now(); if(!paused)left-=now-last; last=now;
+        if(left<=0)res(); else setTimeout(tick,40);
+      })();
+    });
+  }
+  function at(el,fx,fy){
+    var s=stage.getBoundingClientRect(),r=el.getClientRects()[0]||el.getBoundingClientRect();
+    return [r.left-s.left+r.width*fx, r.top-s.top+r.height*fy, r, s];
+  }
+  function move(x,y,ms){cursor.style.transitionDuration=(reduce?0:ms)+'ms, 300ms';cursor.style.transform='translate('+x+'px,'+y+'px)'}
+  function placeBtn(){
+    var last=words[words.length-1],p=at(last,1,1),w=btn.offsetWidth||96;
+    var left=Math.max(10,Math.min(p[0]-w+10,p[3].width-w-10));
+    btn.style.left=left+'px'; btn.style.top=(p[1]+8)+'px'; btn.classList.add('show');
+  }
+  function hideBtn(){btn.classList.remove('show','press')}
+  function showCard(key){
+    var d=CARDS[key],el=$(d.el);
+    phs.forEach(function(p){p.classList.toggle('hot',p===el)});
+    card.className='hcard '+d.tone;
+    card.innerHTML='<div class="hc-head"><svg class="ico"><use href="#'+d.icon+'"/></svg><b>'+d.label+'</b><code>'+d.type+'</code></div>'+
+      '<div class="hc-pair"><div><small>'+d.a[0]+'</small><q>'+d.a[1]+'</q></div><div><small>'+d.b[0]+'</small><q>'+d.b[1]+'</q></div></div>'+
+      '<p class="hc-exp">'+d.exp+'</p>'+
+      '<div class="hc-foot"><span class="ok">&#10003; '+d.ok+'</span><span>'+d.meta+'</span><span class="open">Open evidence &rarr;</span></div>';
+    card.hidden=false;
+    var p=at(el,.5,1),w=card.offsetWidth;
+    var left=Math.max(10,Math.min(p[2].left-p[3].left-18,p[3].width-w-10));
+    card.style.left=left+'px'; card.style.top=(p[1]+12)+'px';
+    card.style.setProperty('--cx',Math.max(16,Math.min(p[0]-left,w-16))+'px');
+    void card.offsetWidth; card.classList.add('show');
+  }
+  function hideCard(){card.classList.remove('show');card.hidden=true;phs.forEach(function(p){p.classList.remove('hot')})}
+  function showResult1(){$('steps1').hidden=true;$('res1').hidden=false}
+  function scrollFeed(){feed.style.transform='translateY('+(-($('p2').offsetTop-16))+'px)'}
+
+  function reset(){
+    ptext.classList.remove('sel'); $('ptext2').classList.remove('sel');
+    phs.concat(p2phs).forEach(function(p){p.classList.remove('on','hot')});
+    hideBtn(); hideCard();
+    ['steps1','res1','prov','busy2','res2','busy3','res3'].forEach(function(id){$(id).hidden=true});
+    steps.forEach(function(s){s.classList.remove('act','done')});
+    provParts.forEach(function(n){n.classList.remove('in')});
+    feed.style.transform=''; cursor.style.opacity='1';
+  }
+
+  var S=[
+    {n:'Select',c:'The reader selects the text of a post that cites a study. A Check button appears next to the selection.',
+      play:async function(){
+        var a=at(words[0],0,.6); move(a[0]+60,a[1]+90,0); await wait(500);
+        move(a[0],a[1],600); await wait(750);
+        ptext.classList.add('sel');
+        var z=at(words[words.length-1],1,.6),d=words.length*45; move(z[0],z[1],d); await wait(d+300);
+        placeBtn(); await wait(1100);
+      },
+      fin:function(){ptext.classList.add('sel');placeBtn()}},
+    {n:'Check',c:'One click. The backend reads the linked page, finds the claims, compares them with the source, and verifies every quote.',
+      play:async function(){
+        var b=at(btn,.5,.6); move(b[0],b[1],600); await wait(750);
+        btn.classList.add('press'); await wait(260); hideBtn(); ptext.classList.remove('sel');
+        $('steps1').hidden=false;
+        for(var i=0;i<steps.length;i++){steps[i].classList.add('act'); await wait(800); steps[i].classList.remove('act'); steps[i].classList.add('done')}
+        await wait(350);
+      },
+      fin:function(){hideBtn();ptext.classList.remove('sel');$('steps1').hidden=false;steps.forEach(function(s){s.classList.add('done')})}},
+    {n:'Highlights',c:'The phrases that differ from the source light up in place. The post itself is never rewritten.',
+      play:async function(){
+        for(var i=0;i<phs.length;i++){phs[i].classList.add('on'); await wait(480)}
+        showResult1(); await wait(2200);
+      },
+      fin:function(){phs.forEach(function(p){p.classList.add('on')});showResult1()}},
+    {n:'Evidence card',c:'Hover a highlight. The card puts the post\'s words next to the source\'s words, so the reader can check it in seconds.',
+      play:async function(){
+        var p=at(phs[0],.5,.7); move(p[0],p[1],750); await wait(850);
+        showCard('prev'); await wait(5600); hideCard(); await wait(200);
+      },
+      fin:function(){hideCard()}},
+    {n:'Missing context',c:'Dropped conditions and old dates get a note. Here the study was in aged mice, and it is from 2021.',
+      play:async function(){
+        var p=at(phs[1],.5,.7); move(p[0],p[1],650); await wait(750);
+        showCard('alz'); await wait(4600); hideCard();
+        p=at(phs[2],.5,.7); move(p[0],p[1],650); await wait(750);
+        showCard('nw'); await wait(4400); hideCard(); await wait(200);
+      },
+      fin:function(){hideCard()}},
+    {n:'Lost at which hop',c:'Post, article, study. We show the hop where each change happened: the article dropped "in aged mice", the post turned "linked to" into "prevents".',
+      play:async function(){
+        var s=stage.getBoundingClientRect(); move(s.width-60,60,800);
+        prov.hidden=false; await wait(300);
+        for(var i=0;i<provParts.length;i++){provParts[i].classList.add('in'); await wait(650)}
+        await wait(5200);
+      },
+      fin:function(){prov.hidden=false;provParts.forEach(function(n){n.classList.add('in')})}},
+    {n:'Honest states',c:'Every check ends in an explicit state. A faithful post shows Mint. An unreadable source shows Slate, and we do not guess.',
+      play:async function(){
+        cursor.style.opacity='0'; scrollFeed(); await wait(1200);
+        $('ptext2').classList.add('sel'); await wait(700); $('ptext2').classList.remove('sel');
+        $('busy2').hidden=false; await wait(1100); $('busy2').hidden=true;
+        p2phs.forEach(function(p){p.classList.add('on')}); $('res2').hidden=false; await wait(2400);
+        $('busy3').hidden=false; await wait(1100); $('busy3').hidden=true; $('res3').hidden=false; await wait(4200);
+      },
+      fin:function(){cursor.style.opacity='0';scrollFeed();p2phs.forEach(function(p){p.classList.add('on')});$('res2').hidden=false;$('res3').hidden=false}}
+  ];
+
+  var chips=$('chips'),cap=$('cap'),toggle=$('toggle');
+  S.forEach(function(sc,i){
+    var b=document.createElement('button'); b.type='button'; b.id='scene-'+(i+1); b.textContent=(i+1)+'. '+sc.n;
+    b.addEventListener('click',function(){jump(i)}); chips.appendChild(b); sc.chip=b;
+  });
+  function setScene(i){
+    S.forEach(function(sc,k){sc.chip.setAttribute('aria-current',k===i?'true':'false')});
+    cap.innerHTML='<b>'+(i+1)+' of '+S.length+' &middot; '+S[i].n+'.</b> '+S[i].c.replace(/"([^"]+)"/g,'&ldquo;$1&rdquo;');
+  }
+  function label(){toggle.textContent=(!started||paused)?'Play':'Pause'}
+  async function playFrom(k){
+    run++;
+    try{
+      while(true){
+        for(var i=k;i<S.length;i++){setScene(i); await S[i].play()}
+        await wait(2500); reset(); k=0;
+      }
+    }catch(e){ if(e.message!=='cancelled')console.error(e) }
+  }
+  function jump(k){
+    run++; reset();
+    for(var i=0;i<k;i++)S[i].fin();
+    started=true; paused=false; label(); playFrom(k);
+  }
+  toggle.addEventListener('click',function(){ if(!started){jump(0);return} paused=!paused; label() });
+  $('restart').addEventListener('click',function(){jump(0)});
+
+  function boot(){
+    if(reduce){ reset(); S[0].fin(); S[1].fin(); S[2].fin(); setScene(3); showCard('prev'); label(); }
+    else jump(0);
+  }
+  if(document.fonts&&document.fonts.ready){
+    var done=false,go=function(){if(!done){done=true;boot()}};
+    document.fonts.ready.then(go); setTimeout(go,1200);
+  } else boot();
+})();
+</script>

@@ -189,6 +189,7 @@ The members signed the text as it stood during the Nov 15 meeting. These changes
 | 2026-11-15 | The repo was made private (H7). | D-015 |
 | 2026-11-15 | Added `tools/agents/preflight.sh`, `contracts/` with the `MOCK` contract, and `prompts/agent_workflow/`. The reviewer loop now clones with `gh`, because the repo is private. | — |
 | 2026-11-15 | **Bob's deny list does not work under `bob run`** (tested). The worker loop now starts Bob behind a command guard (`tools/agents/lib.sh`), and `preflight.sh` checks the guard instead of the deny list. Section 5 was edited to match. `tools/agents/bob_denylist.sh` is optional. | — |
+| 2026-11-16 | **H1 to H10 are agreed** (Le Tuan, for the team). H9 changes: the first night runs **every lane**, not a one-lane pilot, as far as B2's review capacity allows. Lock files no longer count toward the reviewer's diff limit, and lane C1's test command runs `fixture/check.sh` once it exists. | D-020 |
 
 **What D-014 removes.** Until now a human approved every issue, so a human saw the scope before any Bobcoin was spent. With D-014 the first time a human sees the work is the morning review of `dev`. The caps in `config.sh` and the planner's limits bound the cost of a bad plan; they do not make the plan good.
 
