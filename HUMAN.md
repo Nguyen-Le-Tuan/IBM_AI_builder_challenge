@@ -106,7 +106,11 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
   ```
 
   Then create `~/.config/iehl-agents/env` with one line, `BOB_API_KEY=<your key>`, and run `chmod 600 ~/.config/iehl-agents/env`.
-- [ ] **Deny list for Bob.** The docs say that under `bob run` "all tools are pre-approved", so Bob can run any shell command unless you deny it. Follow [Approval settings](https://bob.ibm.com/docs/shell/configuration/approval-settings) and add denied commands to `~/.bob/settings/settings.json`. Suggested: `sudo`, `rm -rf`, `git push`, `git commit`, `git reset --hard`, `git clean`, `gh`, `curl`, `wget`, `ssh`, `scp`. Claude has not tested the settings format; check that a denied command is really refused before the first night.
+- [ ] **Command guard for Bob (no setup; check it in preflight).** The docs say that under `bob run` "all tools are pre-approved". Bob's own deny list (`deniedCommands` in `~/.bob/settings/settings.json`) does **not** stop this: on 2026-11-15, with the list in place, `bob run --trust` still ran `curl --version` (Bob Shell 2.1.0). So the worker loop starts Bob behind a guard in `tools/agents/lib.sh`:
+  - `gh`, `curl`, `wget`, `ssh`, `scp`, `sftp`, `sudo`, `su` and `git push`, `git commit`, `git clean`, `git reset --hard` are refused;
+  - Bob gets dummy GitHub tokens, so it cannot use your GitHub login even when it calls `gh` or `git` by full path.
+
+  The guard stops mistakes; it is not a sandbox. Bob can still delete or change any file your user account can, and can reach the network with other tools (`python3`, `node`, `/usr/bin/curl`). This applies only to Bob started by the worker loop. Bob in the IDE, or `bob` started by hand, has no guard. `tools/agents/bob_denylist.sh` is optional.
 - [ ] `tools/agents/preflight.sh A1` (your own lane code; add `--reviewer` on Truyen Anh's laptop) ends with GO.
 - [ ] Dry run, which changes nothing: `tools/agents/worker_loop.sh A1 --once` (your own lane code), and on the reviewer's laptop `tools/agents/reviewer_loop.sh --once`.
 - [ ] First live run with you watching, one pass only:
@@ -155,7 +159,8 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 ## 9. What is not tested, and known risks
 
 - **Tested on 2026-11-15 (Le Tuan's Ubuntu laptop):** shell syntax of every script; dry runs against the real repo (no issues or PRs existed, so they found no work); lane and path checks; branch naming; and commit, push, lane rejection and secret rejection against a throwaway local repo with a fake `gh`.
-- **Not tested at all:** a live `bob run` (it needs an API key and spends Bobcoins), reading the cost from Bob's JSON output, a live Claude or Codex review, the merge into `dev`, anything on macOS or Windows, and the Bob deny list.
+- **Not tested at all:** a live worker run on a real issue, reading the cost from Bob's JSON output, a live Claude or Codex review, the merge into `dev`, and anything on macOS or Windows (the Bob guard included).
+- **Tested once, on Le Tuan's Ubuntu laptop (2026-11-15):** one `bob run` behind the guard with the worker's flags. `curl`, `gh` and `git push` were refused, `git status` worked, and `/usr/bin/gh` failed with "Bad credentials". Cost: 0.192 Bobcoins for six commands.
 - **Bob's own flags** (`--max-cost`, `--max-turns`, `--trust`, `--disable-tool-groups`, `--command-security`) were read from `bob run --help` in Bob Shell 2.1.0; `--command-security` might block a harmless test command.
 - **Tests run PR code on the reviewer's laptop** as that user. Secrets are removed from the environment, but there is no sandbox.
 - **An automated PASS can be wrong.** It only reaches `dev`. The morning review is the real gate.
@@ -183,6 +188,7 @@ The members signed the text as it stood during the Nov 15 meeting. These changes
 | 2026-11-15 | **Issues are designed and approved by the B2 planner, not by hand.** Sections 1, 3 and 6 were edited to match. The planner's check and limits are in `prompts/agent_workflow/planner_b2.md`. What is left to the humans on scope: Journal section 2, the veto (`blocked`), and the morning review of `dev`. | D-014 |
 | 2026-11-15 | The repo was made private (H7). | D-015 |
 | 2026-11-15 | Added `tools/agents/preflight.sh`, `contracts/` with the `MOCK` contract, and `prompts/agent_workflow/`. The reviewer loop now clones with `gh`, because the repo is private. | — |
+| 2026-11-15 | **Bob's deny list does not work under `bob run`** (tested). The worker loop now starts Bob behind a command guard (`tools/agents/lib.sh`), and `preflight.sh` checks the guard instead of the deny list. Section 5 was edited to match. `tools/agents/bob_denylist.sh` is optional. | — |
 
 **What D-014 removes.** Until now a human approved every issue, so a human saw the scope before any Bobcoin was spent. With D-014 the first time a human sees the work is the morning review of `dev`. The caps in `config.sh` and the planner's limits bound the cost of a bad plan; they do not make the plan good.
 

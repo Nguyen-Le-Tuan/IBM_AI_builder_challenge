@@ -40,6 +40,53 @@ clean_env() {
   env "${args[@]}" "$@"
 }
 
+# Guard for the Bob worker. Under `bob run` every tool call is pre-approved, and the deniedCommands list in Bob's
+# settings is not enforced there (tested 2026-11-15 with Bob Shell 2.1.0: `curl --version` ran). So Bob is started with:
+#   - a folder of stubs first on PATH, which refuse the commands in BOB_BLOCKED_COMMANDS and the git subcommands in
+#     BOB_BLOCKED_GIT (plus `git reset --hard`);
+#   - dummy GitHub tokens, so gh and git-over-https cannot use this laptop's GitHub login;
+#   - every other secret in SECRET_ENV_VARS removed, except BOB_API_KEY, which `bob run` needs.
+# It stops mistakes, it is not a sandbox: a command called by its full path (/usr/bin/curl) still runs.
+make_bob_guard() { # prints the stub folder
+  local d="$STATE_DIR/bob-guard" c real
+  mkdir -p "$d" || return 1
+  for c in $BOB_BLOCKED_COMMANDS; do
+    printf '#!/bin/sh\necho "BLOCKED by the team rules (AGENTS.md): the Bob worker may not run %s." >&2\nexit 126\n' "$c" > "$d/$c"
+    chmod +x "$d/$c"
+  done
+  real="$(PATH="$(printf '%s' "$PATH" | tr ':' '\n' | grep -vx "$d" | paste -sd: -)" command -v git)" || return 1
+  cat > "$d/git" <<GITSTUB
+#!/bin/sh
+# Written by tools/agents/lib.sh (make_bob_guard). Passes git through, except what the Bob worker may never run.
+sub=""; skip=0; hard=0
+for a in "\$@"; do
+  if [ "\$skip" = 1 ]; then skip=0; continue; fi
+  if [ -z "\$sub" ]; then
+    case "\$a" in
+      -C|-c|--git-dir|--work-tree|--namespace) skip=1 ;;
+      -*) ;;
+      *) sub="\$a" ;;
+    esac
+  elif [ "\$a" = "--hard" ]; then hard=1
+  fi
+done
+deny() { echo "BLOCKED by the team rules (AGENTS.md): the Bob worker may not run git \$1. The worker script commits and pushes." >&2; exit 126; }
+for b in $BOB_BLOCKED_GIT; do [ "\$sub" = "\$b" ] && deny "\$sub"; done
+[ "\$sub" = reset ] && [ "\$hard" = 1 ] && deny "reset --hard"
+exec "$real" "\$@"
+GITSTUB
+  chmod +x "$d/git"
+  printf '%s\n' "$d"
+}
+
+guarded_bob() { # SECONDS BOB-ARGS... ; runs `bob` behind the guard, with a time limit
+  local secs="$1" d v args=(); shift
+  d="$(make_bob_guard)" || { log "cannot build the Bob guard"; return 1; }
+  for v in $SECRET_ENV_VARS; do [ "$v" = BOB_API_KEY ] || args+=(-u "$v"); done
+  # stdin comes from /dev/null: with an open, empty stdin `bob run` printed nothing and started no task (seen 2026-11-15).
+  run_with_timeout "$secs" env "${args[@]}" PATH="$d:$PATH" GH_TOKEN=blocked-for-bob GITHUB_TOKEN=blocked-for-bob bob "$@" < /dev/null
+}
+
 run_with_timeout() { # SECONDS CMD...
   local s="$1"; shift
   if command -v timeout >/dev/null 2>&1; then timeout --signal=TERM --kill-after=30 "$s" "$@"

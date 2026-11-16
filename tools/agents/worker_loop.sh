@@ -183,7 +183,7 @@ do_work() {
   log "$CODE #$W_ISSUE: starting Bob run $runid (attempt $attempts, kind $W_KIND)"
   started="$(date +%s)"
   # shellcheck disable=SC2086
-  ( cd "$wt" && run_with_timeout "$BOB_TIMEOUT" bob run --format json --mode "$BOB_MODE" \
+  ( cd "$wt" && guarded_bob "$BOB_TIMEOUT" run --format json --mode "$BOB_MODE" \
       --max-cost "$BOB_MAX_COST" --max-turns "$BOB_MAX_TURNS" --trust $BOB_EXTRA_FLAGS \
       "$(cat "$run_dir/prompt.md")" ) > "$run_dir/bob.json" 2> "$run_dir/bob.err"
   rc=$?

@@ -1356,3 +1356,24 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 
 **Plan updates.** §1: two rows updated. §2: D-014 and D-015 added. §3–§14 unchanged.
 
+
+### 2026-11-15 — Le Tuan (+ Claude) — Bob's deny list fails under `bob run`; command guard added
+
+**Input.** Le Tuan applied `tools/agents/bob_denylist.sh` and ran the check Claude had asked for.
+
+**Finding (`VERIFIED`, Le Tuan's laptop, Bob Shell 2.1.0).** With `deniedCommands` (`curl`, `gh`, `git push` and others) written to `~/.bob/settings/settings.json`, `bob run --trust` still ran `curl --version`. Cost of that run: 0.056 Bobcoins. The Bob docs say that under `bob run` "all tools are pre-approved" and do not say whether `deniedCommands` applies there. The `--command-security` flag is an LLM check, not a list.
+
+**Done by Claude.**
+- **Guard** (`tools/agents/lib.sh`: `make_bob_guard`, `guarded_bob`; lists in `config.sh`). The worker loop now starts Bob with stubs first on `PATH` that refuse `gh`, `curl`, `wget`, `ssh`, `scp`, `sftp`, `sudo`, `su` and `git push | commit | clean | reset --hard`; with dummy `GH_TOKEN` and `GITHUB_TOKEN`; with the other secret variables removed; and with stdin from `/dev/null`.
+- **`preflight.sh`** checks the guard instead of the deny list. `bob_denylist.sh` is marked optional. `HUMAN.md` sections 5, 9 and 11 were edited to match.
+
+**Tested (`VERIFIED`, same laptop).**
+- With a plain shell in the guard's environment: the listed commands exit 126, other git commands work, and `/usr/bin/gh` and `/usr/bin/git ls-remote` fail on credentials.
+- One real `bob run` behind the guard, with the worker's flags: `curl`, `gh` and `git push --dry-run` were refused, `git status` worked, `/usr/bin/gh api user` returned "Bad credentials". Cost: 0.192 Bobcoins for six commands.
+- An earlier attempt with an open, empty stdin printed nothing and created no Bob task; with stdin from `/dev/null` the run worked. The cause was not investigated.
+
+**Limits.** The guard stops mistakes; it is not a sandbox. Bob can still change or delete any file the user account can, and can reach the network through other programs. It applies only to Bob started by the worker loop. Not tested on macOS or Windows.
+
+**Not tested:** a live worker run on a real issue, the planner, the reviewer, the merge into `dev`.
+
+**Plan updates.** §1–§14 unchanged.

@@ -42,6 +42,9 @@ BOB_MAX_COST="2"             # Bobcoins per run (PROPOSED; one "read the whole p
 BOB_MAX_TURNS="60"
 BOB_TIMEOUT=2700             # seconds per run
 BOB_EXTRA_FLAGS="--disable-tool-groups subagent,mcp --command-security"
+# Commands the Bob worker can never run: lib.sh (make_bob_guard) shadows them on PATH with stubs that refuse.
+BOB_BLOCKED_COMMANDS="gh curl wget ssh scp sftp sudo su"
+BOB_BLOCKED_GIT="push commit clean"   # git subcommands refused for Bob; `git reset --hard` is refused too
 NIGHT_BUDGET="10"            # Bobcoins per lane per loop start (PROPOSED: a fifth of the 50-coin trial)
 MAX_RUNS_PER_NIGHT=8
 MAX_ATTEMPTS=4               # Bob runs on one issue before it goes to needs-human

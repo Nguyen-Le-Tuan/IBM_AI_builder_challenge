@@ -45,8 +45,13 @@ if [ -f "$ENV_FILE" ]; then
 else
   fail "$ENV_FILE does not exist; create it with one line, BOB_API_KEY=<your key>"
 fi
-if grep -q 'deniedCommands' "$HOME/.bob/settings/settings.json" 2>/dev/null; then ok "Bob has a deny list"
-else warn "Bob has no deny list in ~/.bob/settings/settings.json; under 'bob run' every command is pre-approved (HUMAN.md section 5)"; fi
+# Bob's own deniedCommands setting is not enforced under `bob run`, so the worker relies on the guard in lib.sh.
+gd="$(make_bob_guard 2>/dev/null)"
+if [ -n "$gd" ] && [ "$(PATH="$gd:$PATH" sh -c 'curl --version >/dev/null 2>&1; echo $?')" = 126 ] \
+   && [ "$(PATH="$gd:$PATH" sh -c 'git push --dry-run >/dev/null 2>&1; echo $?')" = 126 ] \
+   && PATH="$gd:$PATH" git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  ok "the Bob guard refuses curl and git push, and lets other git commands through"
+else fail "the Bob guard does not work on this machine; do not start a live worker (post this output to the team)"; fi
 
 case "$CODE" in
   A1) if python3 -c 'import venv, ensurepip' 2>/dev/null; then ok "python3 can create a virtual environment"; else fail "python3 cannot create a venv (on Ubuntu: sudo apt install python3-venv)"; fi ;;
