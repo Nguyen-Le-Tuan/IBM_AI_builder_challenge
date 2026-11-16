@@ -55,7 +55,7 @@ verdict() { # PR SHA VERDICT LABEL BODYFILE
     cat "$file"; } | cut -c1-12000 > "$out"
   log "PR #$pr $sha: $v"
   act gh pr comment "$pr" --body-file "$out"
-  [ -n "$label" ] && act gh pr edit "$pr" --add-label "$label"
+  [ -n "$label" ] && act pr_label_add "$pr" "$label"
   return 0
 }
 
@@ -143,7 +143,7 @@ review_pr() { # NUMBER BRANCH SHA TITLE
           gh issue close "$issue" --comment "Merged into \`$BASE_BRANCH\` by PR #$pr after an automated review. A human still reviews \`$BASE_BRANCH\` before it reaches \`main\`." >/dev/null
           gh issue edit "$issue" --remove-label in-progress >/dev/null 2>&1
         else
-          gh pr edit "$pr" --add-label needs-human >/dev/null
+          pr_label_add "$pr" needs-human
           gh pr comment "$pr" --body "NEEDS-HUMAN: the review passed but the merge into \`$BASE_BRANCH\` failed (conflict or branch rule)." >/dev/null
         fi
       fi ;;

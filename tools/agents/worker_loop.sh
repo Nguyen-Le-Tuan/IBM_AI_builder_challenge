@@ -157,14 +157,14 @@ do_work() {
   attempts="$(counter_inc "attempts-issue-$W_ISSUE")"
   if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
     park_issue "$W_ISSUE" "$MAX_ATTEMPTS Bob runs did not get this issue through review."
-    [ -n "$W_PR" ] && gh pr edit "$W_PR" --add-label needs-human >/dev/null 2>&1
+    [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
     return 0
   fi
   wt="$(worktree_dir "$CODE")"
   git -C "$REPO_ROOT" fetch --quiet origin || { log "$CODE: git fetch failed"; return 1; }
   [ -d "$wt" ] || git -C "$REPO_ROOT" worktree add --detach "$wt" "origin/$BASE_BRANCH" >/dev/null 2>&1 || { log "$CODE: cannot create $wt"; return 1; }
   prepare_branch "$wt" "$W_BRANCH" "$W_KIND"; rc=$?
-  if [ "$rc" = 2 ]; then park_issue "$W_ISSUE" "branch $W_BRANCH conflicts with $BASE_BRANCH; a human resolves the merge."; [ -n "$W_PR" ] && gh pr edit "$W_PR" --add-label needs-human >/dev/null 2>&1; return 0; fi
+  if [ "$rc" = 2 ]; then park_issue "$W_ISSUE" "branch $W_BRANCH conflicts with $BASE_BRANCH; a human resolves the merge."; [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null; return 0; fi
   [ "$rc" = 0 ] || return 1
 
   runid="$(date -u +%Y%m%dT%H%M%SZ)-$CODE-$W_ISSUE"

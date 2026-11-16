@@ -96,6 +96,11 @@ guarded_bob() { # SECONDS BOB-ARGS... ; runs `bob` behind the guard, with a time
   run_with_timeout "$secs" env "${args[@]}" PATH="$d:$PATH" GH_TOKEN=blocked-for-bob GITHUB_TOKEN=blocked-for-bob bob "$@" < /dev/null
 }
 
+# Labels on a pull request go through the REST API. `gh pr edit` fails on gh 2.46 with
+# "Projects (classic) is being deprecated" before it changes anything (seen 2026-11-16).
+pr_label_add() { gh api -X POST "repos/$REPO_SLUG/issues/$1/labels" -f "labels[]=$2" >/dev/null; }      # PR LABEL
+pr_label_remove() { gh api -X DELETE "repos/$REPO_SLUG/issues/$1/labels/$(printf '%s' "$2" | sed 's/:/%3A/g; s/ /%20/g')" >/dev/null 2>&1; }
+
 run_with_timeout() { # SECONDS CMD...
   local s="$1"; shift
   if command -v timeout >/dev/null 2>&1; then timeout --signal=TERM --kill-after=30 "$s" "$@"
@@ -299,7 +304,7 @@ Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $
     act gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body" || return 1
   else
     act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note" || return 1
-    act gh pr edit "$pr" --remove-label "review:changes" >/dev/null 2>&1
+    act pr_label_remove "$pr" "review:changes"
   fi
   log "$code #$issue: submitted $branch at $sha"
   return 0
