@@ -1413,3 +1413,28 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Not tested:** the reviewer loop, the merge into `dev`, the new diff-limit filter on a real PR (tested on a sample diff only), anything on macOS or Windows.
 
 **Plan updates.** §1: LLM provider and API budget rows. §2: D-016 to D-020. §14: four items edited, one added. §3–§13 unchanged.
+
+### 2026-11-19 — Le Tuan (+ Claude) — The loops show their work on the terminal
+
+**Input.** Le Tuan reported that the loops print almost nothing while they work, so the team cannot follow a run and may close a terminal by mistake; the reviewer loop (the coordinating script) was the worst. He asked for loops that run as foreground processes with their log on the terminal, and for a live test with Lok Sang, with Truyen Anh running the reviewer.
+
+**Cause** (`VERIFIED`, reading the scripts). Every long step sent its output to files only: `bob run --format json` prints one line at the end, the tests and the Claude review (`--output-format json`) went to files, and idle waits printed nothing. The reviewer printed nothing at all on a pass with no PR to review. **Also found:** Ctrl+C could leave `bob run` going, because GNU `timeout` puts its command in its own process group, so the terminal's Ctrl+C never reached Bob; `stop.sh --now` killed only the loop's direct children, with the same effect.
+
+**Done by Claude** (process tooling in `tools/agents/`, not product code, so not in `bob_log/`).
+- New `live.py`: reads Bob's `--format stream-json` events (format read from Bob Shell 2.1.0's own code: `message`, `tool_use`, `tool_result`, `error`, `result`) and Claude's `--output-format stream-json`, prints one line per tool call or reply, a heartbeat after 60 s of silence, and keeps the full output in the run folder. The Bob cost is still read from `stats.session_costs`.
+- `lib.sh`: coloured, tagged log lines (`log.txt` now says which loop wrote each line); a countdown while a loop waits; `watch_step`, which runs a long step in the background so Ctrl+C is handled at once; a stop handler for Ctrl+C, TERM and HUP that asks each `timeout` to end its command, waits up to 40 s, then ends what is left.
+- `worker_loop.sh` and `reviewer_loop.sh`: a start banner (mode, budget, how to stop), one line per stage, the reviewer lists every open PR and why it is or is not reviewed, and prints the verdict text it posts.
+- `stop.sh --now` sends TERM to the loop only, so the loop ends its own run. New `watch.sh` follows the log from another terminal. `preflight.sh` checks `pgrep` and `live.py`.
+- `HUMAN.md` sections 6, 8, 9 and 11: start loops in the foreground (or `tmux`), not with `nohup`.
+
+**Tested** (`VERIFIED`, Le Tuan's laptop): `bash -n` on every script; `live.py` on a sample Bob stream and on one real Claude `stream-json` reply; dry runs of workers A1 and D1 and of the reviewer against the real repo (A1 would fix PR #9, D1 would start issue #6, the reviewer skips PR #9 as `review:changes`); the countdown and Ctrl+C in a pseudo-terminal; Ctrl+C, TERM and HUP during a run of a fake `bob` behind the guard each ended it within 2 s with no process left; `preflight.sh A1` GO.
+
+**Not tested:** a real `bob run --format stream-json`, a live review with the new output, macOS and Windows (on Git Bash `pgrep` is missing, so Ctrl+C may leave a Bob run going; preflight warns).
+
+**Also found** (`VERIFIED` with `gh` and `git`, 2026-11-19):
+- `main` is **not protected**: there is no ruleset, and the API answers "Branch not protected". `HUMAN.md` section 5 asks for one.
+- `dev` is 3 commits ahead of `main` (PRs #10 to #12, merged by the reviewer loop on 2026-11-16), so no human has reviewed `dev` into `main` yet.
+
+**Next.** Le Tuan and Lok Sang did not run the live test. The team meets on Sunday 2026-11-22. Before that, Truyen Anh's Claude (Max), which knows the original orchestrator skill, reviews the workflow with the new prompt `prompts/agent_workflow/workflow_review_b2.md`. That prompt carries this session's context.
+
+**Plan updates.** §1–§14 unchanged.

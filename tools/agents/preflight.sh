@@ -17,6 +17,9 @@ for c in git gh python3 bob; do if have "$c"; then ok "$c is installed"; else fa
 have bob && ok "Bob Shell version $(bob --version 2>/dev/null | head -1)"
 if have timeout || have gtimeout; then ok "a timeout command exists"; else warn "no timeout command (on macOS: brew install coreutils); runs have no time limit"; fi
 if have systemd-inhibit || have caffeinate; then ok "a keep-awake tool exists"; else warn "no keep-awake tool; set the power settings by hand"; fi
+if have pgrep && ps -o comm= -p $$ >/dev/null 2>&1; then ok "pgrep and ps work, so Ctrl+C also ends a running Bob or Claude call"
+else warn "no pgrep or ps -o (Git Bash on Windows?): Ctrl+C stops the loop but may leave a Bob run going; use WSL, or check with your task manager"; fi
+if python3 "$AG_DIR/live.py" --mode plain </dev/null 2>/dev/null; then ok "the live view (tools/agents/live.py) runs"; else fail "python3 cannot run tools/agents/live.py"; fi
 
 me="$(gh_login)"
 if [ -z "$me" ]; then fail "gh is not signed in (gh auth login)"

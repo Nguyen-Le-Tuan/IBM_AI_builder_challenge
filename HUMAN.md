@@ -127,7 +127,7 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 - [ ] `tools/agents/status.sh` shows nothing unexpected. Clear or accept every `needs-human` item.
 - [ ] Bobcoin balance noted (`/status` in Bob Shell). Tonight's cap per lane is `NIGHT_BUDGET`.
 - [ ] Laptop plugged in, lid open, Wi-Fi stable. On Ubuntu a closed lid still suspends the laptop.
-- [ ] `tools/agents/stop.sh --clear`, then start the loops inside `tmux` or with `nohup`:
+- [ ] `tools/agents/stop.sh --clear`, then start each loop **in the foreground, in a terminal you keep open** (or inside `tmux`; not with `nohup`, which hides the output). Since 2026-11-19 the loop prints every step on that terminal: what it found on GitHub, Bob's tool calls and replies as they happen, the tests, the pre-check or review, the PR, and a countdown while it waits. **Closing that terminal or pressing Ctrl+C stops the loop and the Bob or Claude run it started.** From a second terminal, `tools/agents/watch.sh` follows the log without touching the loop:
 
   ```bash
   tools/agents/worker_loop.sh A1 --live --armed-by "Le Tuan" --keep-awake
@@ -150,15 +150,16 @@ Each has Claude's suggested default. Tick the box when the team agrees, and reco
 
 ## 8. Emergency stop and recovery
 
-- **Stop one laptop:** `tools/agents/stop.sh` (loops end within about 30 seconds; a run in progress finishes first). `tools/agents/stop.sh --now` ends the loop processes at once; a Bob or Claude call that is already running may still finish, so check with `pgrep -fl "bob run"`.
+- **Stop one laptop:** `tools/agents/stop.sh` (loops end at their next check; a run in progress finishes first). **Ctrl+C in the loop's terminal**, or `tools/agents/stop.sh --now` from another terminal, stops at once: the loop asks the running Bob, Claude, Codex or test run to end (up to about 40 seconds), then exits; a second Ctrl+C forces it. On Git Bash for Windows, where `pgrep` is missing, a Bob run may keep going: check with `pgrep -fl "bob run"` or the task manager.
 - **Stop everything from anywhere:** label the issues `blocked` or remove `approved`. Loops skip them at the next check. Each laptop still needs its own `stop.sh`.
 - **Bad code on `dev`:** revert the merge commit on `dev`. `main` is untouched.
 - **A loop died:** start it again. An issue it had claimed with no PR is resumed; after 3 runs it goes to `needs-human`.
-- **Logs:** `~/.local/state/iehl-agents/log.txt` and `runs/` on each laptop. They stay local.
+- **Logs:** the loop's own terminal; `tools/agents/watch.sh` (the event log) and `tools/agents/watch.sh --run` (the newest Bob, test or review output) from another terminal; the files `~/.local/state/iehl-agents/log.txt` and `runs/` on each laptop. They stay local.
 
 ## 9. What is not tested, and known risks
 
 - **Tested on 2026-11-15 (Le Tuan's Ubuntu laptop):** shell syntax of every script; dry runs against the real repo (no issues or PRs existed, so they found no work); lane and path checks; branch naming; and commit, push, lane rejection and secret rejection against a throwaway local repo with a fake `gh`.
+- **Tested on 2026-11-19 (Le Tuan's Ubuntu laptop, by Claude), the live terminal output:** the live view on a sample Bob event stream and on a real `claude -p --output-format stream-json` reply; dry runs of the worker (A1, D1) and the reviewer against the real repo; the countdown and Ctrl+C in a pseudo-terminal; Ctrl+C, `stop.sh --now` (TERM) and a closed terminal (HUP) during a run of a fake `bob` behind the guard, each of which ended the fake Bob within 2 seconds with no process left. **Not tested:** a real `bob run --format stream-json` (the event format was read from Bob Shell 2.1.0's own code), a live review with the new output, macOS and Windows.
 - **Not tested at all:** a live worker run on a real issue, reading the cost from Bob's JSON output, a live Claude or Codex review, the merge into `dev`, and anything on macOS or Windows (the Bob guard included).
 - **Tested once, on Le Tuan's Ubuntu laptop (2026-11-15):** one `bob run` behind the guard with the worker's flags. `curl`, `gh` and `git push` were refused, `git status` worked, and `/usr/bin/gh` failed with "Bad credentials". Cost: 0.192 Bobcoins for six commands.
 - **Bob's own flags** (`--max-cost`, `--max-turns`, `--trust`, `--disable-tool-groups`, `--command-security`) were read from `bob run --help` in Bob Shell 2.1.0; `--command-security` might block a harmless test command.
@@ -190,6 +191,7 @@ The members signed the text as it stood during the Nov 15 meeting. These changes
 | 2026-11-15 | Added `tools/agents/preflight.sh`, `contracts/` with the `MOCK` contract, and `prompts/agent_workflow/`. The reviewer loop now clones with `gh`, because the repo is private. | — |
 | 2026-11-15 | **Bob's deny list does not work under `bob run`** (tested). The worker loop now starts Bob behind a command guard (`tools/agents/lib.sh`), and `preflight.sh` checks the guard instead of the deny list. Section 5 was edited to match. `tools/agents/bob_denylist.sh` is optional. | — |
 | 2026-11-16 | **H1 to H10 are agreed** (Le Tuan, for the team). H9 changes: the first night runs **every lane**, not a one-lane pilot, as far as B2's review capacity allows. Lock files no longer count toward the reviewer's diff limit, and lane C1's test command runs `fixture/check.sh` once it exists. | D-020 |
+| 2026-11-19 | **The loops show their work on the terminal** (Le Tuan's request). Bob runs with `--format stream-json` and `tools/agents/live.py` prints its tool calls and replies as they happen; the tests, the pre-check and the Claude review (`stream-json`) are shown live too; idle loops show a countdown; the reviewer lists every open PR and why it is or is not reviewed. Ctrl+C, a closed terminal and `stop.sh --now` now also end the Bob or Claude run the loop started (before, `timeout` kept Bob in its own process group, so it could keep running). New `tools/agents/watch.sh`. Sections 6, 8 and 9 were edited to match. | — |
 
 **What D-014 removes.** Until now a human approved every issue, so a human saw the scope before any Bobcoin was spent. With D-014 the first time a human sees the work is the morning review of `dev`. The caps in `config.sh` and the planner's limits bound the cost of a bad plan; they do not make the plan good.
 

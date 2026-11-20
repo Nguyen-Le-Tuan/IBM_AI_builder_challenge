@@ -17,18 +17,96 @@ mkdir -p "$STATE_DIR/runs" "$STATE_DIR/locks" "$STATE_DIR/counters"
 export GH_REPO="$REPO_SLUG" GH_PROMPT_DISABLED=1 GIT_TERMINAL_PROMPT=0
 DRY_RUN="${DRY_RUN:-1}"
 
-log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" | tee -a "$STATE_DIR/log.txt" >&2; }
-die() { log "FATAL: $*"; exit 1; }
+# --- Output -----------------------------------------------------------------------------------------------
+# Every loop runs in the foreground and shows what it does on the terminal (2026-11-19, Le Tuan's request).
+# log.txt keeps the event lines (UTC, tagged with the loop's name, shared by every loop on this machine);
+# the terminal also gets the live output of Bob, Claude, Codex and the tests (tools/agents/live.py),
+# a countdown while the loop waits, and colours when it is a terminal.
+LOG_TAG="${LOG_TAG:-$(basename "$0" .sh)}"
+if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then TTY_COLOR=1; else TTY_COLOR=0; fi
+_out() { # COLOR TEXT -> terminal only
+  if [ "$TTY_COLOR" = 1 ]; then printf '\033[%sm%s %s\033[0m\n' "$1" "$(date +%H:%M:%S)" "$2" >&2
+  else printf '%s %s\n' "$(date +%H:%M:%S)" "$2" >&2; fi
+}
+_file() { printf '%s [%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$LOG_TAG" "$*" >> "$STATE_DIR/log.txt"; }
+log()  { _file "$*"; _out 0 "$*"; }
+step() { _file "$*"; _out '1;36' "==> $*"; }           # a new stage of the work
+good() { _file "$*"; _out 32 "OK  $*"; }
+warn() { _file "WARNING: $*"; _out 33 "!!  $*"; }
+say()  { _out 2 "    $*"; }                              # detail for the terminal only
+die()  { _file "FATAL: $*"; _out '1;31' "FATAL: $*"; exit 1; }
+banner() { # LINE... ; the box a loop prints when it starts
+  local l
+  printf '\n' >&2
+  _out '1;35' "=================================================================================="
+  for l in "$@"; do _out '1;35' "  $l"; done
+  _out '1;35' "=================================================================================="
+}
 need() { local c; for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "missing command: $c"; done; }
 act() { if [ "$DRY_RUN" = 1 ]; then log "DRY-RUN would run: $*"; return 0; fi; "$@"; }
 stop_requested() { [ -e "$STATE_DIR/STOP" ]; }
-nap() { # SECONDS ; sleeps in short steps so a STOP file is noticed within half a minute
-  local left="$1"
-  while [ "$left" -gt 0 ]; do
-    stop_requested && return 0
-    sleep $(( left < 30 ? left : 30 )); left=$(( left - 30 ))
-  done
+nap() { # SECONDS [WHAT] ; waits, with a countdown on a terminal; returns early when a STOP file appears
+  local left="$1" what="${2:-next check}"
+  [ "$left" -gt 0 ] 2>/dev/null || return 0
+  if [ -t 2 ]; then
+    while [ "$left" -gt 0 ]; do
+      stop_requested && break
+      printf '\r\033[K%s     waiting: %s in %d:%02d   (Ctrl+C stops the loop)' "$(date +%H:%M:%S)" "$what" $(( left / 60 )) $(( left % 60 )) >&2
+      sleep 1; left=$(( left - 1 ))
+    done
+    printf '\r\033[K' >&2
+  else
+    say "waiting ${left}s: $what"
+    while [ "$left" -gt 0 ]; do
+      stop_requested && return 0
+      sleep $(( left < 30 ? left : 30 )); left=$(( left - 30 ))
+    done
+  fi
 }
+
+# --- Long steps, shown live -------------------------------------------------------------------------------
+# watch_step MODE LABEL BASE -- CMD...
+#   Runs CMD with stdout and stderr shown live through live.py (MODE: bob | claude | plain) and kept in files:
+#   BASE.log (everything), BASE.err (non-JSON lines, bob/claude), BASE.out (result), BASE.view (what was shown).
+#   Sets WATCH_RC to CMD's exit code. CMD runs in the background and the loop waits for it, so Ctrl+C reaches the
+#   loop's stop handler at once instead of after the step. CMD's stdin is /dev/null.
+WATCH_PID=""; WATCH_RC=0
+watch_step() {
+  local mode="$1" label="$2" base="$3"; shift 3; [ "${1:-}" = -- ] && shift
+  rm -f "$base.rc"
+  ( "$@" 2>&1 | python3 -u "$AG_DIR/live.py" --mode "$mode" --label "$label" --prefix "$label " \
+        --raw "$base.log" --err "$base.err" --result "$base.out" --view "$base.view"
+    echo "${PIPESTATUS[0]}" > "$base.rc" ) < /dev/null &
+  WATCH_PID=$!
+  wait "$WATCH_PID" 2>/dev/null
+  WATCH_PID=""
+  WATCH_RC="$(cat "$base.rc" 2>/dev/null)"; [ -n "$WATCH_RC" ] || WATCH_RC=1
+}
+in_dir() { cd "$1" || return 1; shift; "$@"; }   # DIR CMD... ; for watch_step, which runs CMD in a subshell
+
+# --- Stopping -----------------------------------------------------------------------------------------------
+# Ctrl+C, closing the terminal (HUP) and `stop.sh --now` (TERM) all end the loop AND what it started.
+# Before 2026-11-19 a Ctrl+C could leave `bob run` going: GNU timeout puts its command in its own process group,
+# so the terminal's Ctrl+C never reached Bob. Now the handler asks each `timeout` to end its command (Bob, Claude
+# and Codex then stop their task), waits up to 40 s, then ends whatever is left. A second Ctrl+C forces it.
+_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do _tree "$c"; echo "$c"; done; }   # descendants, leaves first
+end_children() { local p; for p in $(_tree $$); do kill -"$1" "$p" 2>/dev/null; done; }   # SIGNAL
+on_signal() { # NAME
+  local p n=0
+  trap 'force_stop' INT TERM HUP
+  [ -t 2 ] && printf '\r\033[K' >&2
+  warn "stop requested ($1): ending the running step first. Press Ctrl+C again to force."
+  for p in $(_tree $$); do
+    case "$(ps -o comm= -p "$p" 2>/dev/null)" in *timeout) kill -TERM "$p" 2>/dev/null ;; esac
+  done
+  while [ -n "$WATCH_PID" ] && kill -0 "$WATCH_PID" 2>/dev/null && [ "$n" -lt 40 ]; do sleep 1; n=$(( n + 1 )); done
+  end_children TERM; sleep 1; end_children KILL
+  log "stopped ($1).${STOP_NOTE:+ $STOP_NOTE}"
+  exit 130
+}
+STOP_NOTE=""   # one line a loop adds to its "stopped" message
+force_stop() { trap - INT TERM HUP; end_children KILL; log "forced stop"; exit 130; }
+install_stop_handler() { trap 'on_signal INT' INT; trap 'on_signal TERM' TERM; trap 'on_signal HUP' HUP; }
 
 # Secrets live outside the repo and are never echoed.
 load_env() { if [ -f "$ENV_FILE" ]; then set -a; . "$ENV_FILE"; set +a; fi; }
@@ -136,21 +214,25 @@ acquire_lock() {
 
 # Ask a model for a verdict with read-only tools. It cannot edit files, run commands or post anything.
 # Args: TOOL(claude|codex) DIR PROMPT OUTFILE SECONDS ; returns 0 when OUTFILE holds a VERDICT line.
+# Its progress (files read, searches, its reply) is shown live; the raw output stays next to OUTFILE.
 readonly_model() {
-  local tool="$1" dir="$2" prompt="$3" out="$4" secs="$5"
+  local tool="$1" dir="$2" prompt="$3" out="$4" secs="$5" base="${4%.txt}" started
   : > "$out"
+  started="$(date +%s)"
   case "$tool" in
     claude)
-      command -v claude >/dev/null 2>&1 || return 1
-      ( cd "$dir" && run_with_timeout "$secs" claude -p "$prompt" --permission-mode dontAsk \
-          --allowedTools "Read" "Grep" "Glob" --output-format json ) > "$out.json" 2> "$out.err"
-      python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8", errors="replace")).get("result") or "")' \
-        "$out.json" > "$out" 2>/dev/null ;;
+      command -v claude >/dev/null 2>&1 || { warn "claude is not installed"; return 1; }
+      say "Claude Code, read-only tools (Read, Grep, Glob), time limit ${secs}s"
+      watch_step claude "Claude" "$base-claude" -- in_dir "$dir" run_with_timeout "$secs" claude -p "$prompt" \
+          --permission-mode dontAsk --allowedTools "Read" "Grep" "Glob" --output-format stream-json --verbose
+      cp "$base-claude.out" "$out" 2>/dev/null ;;
     codex)
-      command -v codex >/dev/null 2>&1 || return 1
-      run_with_timeout "$secs" codex exec --sandbox read-only -C "$dir" -o "$out" "$prompt" > "$out.log" 2>&1 ;;
+      command -v codex >/dev/null 2>&1 || { warn "codex is not installed"; return 1; }
+      say "Codex, read-only sandbox, time limit ${secs}s"
+      watch_step plain "Codex" "$base-codex" -- run_with_timeout "$secs" codex exec --sandbox read-only -C "$dir" -o "$out" "$prompt" ;;
     *) return 1 ;;
   esac
+  say "$tool exit $WATCH_RC after $(( $(date +%s) - started ))s"
   grep -E -q '^VERDICT: (PASS|FAIL|NEEDS-HUMAN)' "$out" 2>/dev/null
 }
 
@@ -223,14 +305,16 @@ stalled_issues() { # CODE -> "number<TAB>title" of issues the lane claimed (in-p
            | select([.labels[].name] | any(. == \"needs-human\" or . == \"blocked\") | not)]
           | sort_by(.number) | .[] | \"\(.number)\t\(.title)\""
 }
-blockers_closed() { # ISSUE -> 0 when every "Blocked by: #n" issue is closed
+BLOCKERS_OPEN=""
+blockers_closed() { # ISSUE -> 0 when every "Blocked by: #n" issue is closed; BLOCKERS_OPEN lists the open ones
   local nums n st
+  BLOCKERS_OPEN=""
   nums="$(gh issue view "$1" --json body --jq .body 2>/dev/null | grep -i '^blocked by:' | grep -o '#[0-9][0-9]*' | tr -d '#')"
   for n in $nums; do
     st="$(gh issue view "$n" --json state --jq .state 2>/dev/null)"
-    [ "$st" = "CLOSED" ] || return 1
+    [ "$st" = "CLOSED" ] || BLOCKERS_OPEN="$BLOCKERS_OPEN #$n"
   done
-  return 0
+  [ -z "$BLOCKERS_OPEN" ]
 }
 lane_open_prs() { # CODE -> "number<TAB>branch<TAB>labels" for the lane's open PRs into the base branch
   gh pr list --state open --base "$BASE_BRANCH" --limit 100 --json number,headRefName,labels,author \
@@ -270,12 +354,15 @@ secret_hits() { # DIR -> 0 when the staged diff adds something that looks like a
 # Args: CODE ISSUE TITLE BRANCH DIR NOTE   (NOTE is one line about who wrote the change)
 submit_work() {
   local code="$1" issue="$2" title="$3" branch="$4" dir="$5" note="$6"
-  local files bad tid body pr sha
+  local files bad tid body pr sha url
+  step "$code #$issue: submitting the work (commit, push, pull request)"
   files="$(changed_files "$dir")"
   if [ -z "$files" ]; then log "$code #$issue: nothing to submit"; return 3; fi
+  say "files changed ($(printf '%s\n' "$files" | wc -l | tr -d ' ')):"
+  printf '%s\n' "$files" | head -40 | while IFS= read -r f; do say "  $f"; done
   bad="$(printf '%s\n' "$files" | path_violations "$code")"
   if [ -n "$bad" ]; then
-    log "$code #$issue: files outside the lane, not committed: $(printf '%s' "$bad" | tr '\n' ' ')"
+    warn "$code #$issue: files outside the lane, not committed: $(printf '%s' "$bad" | tr '\n' ' ')"
     act gh issue comment "$issue" --body "NEEDS-HUMAN from $code: the run changed files outside the lane, so nothing was committed. Files: $(printf '%s' "$bad" | tr '\n' ' ') The changes are stashed in the worker's worktree."
     act gh issue edit "$issue" --add-label needs-human
     act git -C "$dir" stash push --include-untracked -m "rejected-$issue-$(date +%s)" >/dev/null
@@ -283,7 +370,7 @@ submit_work() {
   fi
   act git -C "$dir" add -A || return 1
   if [ "$DRY_RUN" != 1 ] && secret_hits "$dir"; then
-    log "$code #$issue: the diff looks like it contains a secret; not committed"
+    warn "$code #$issue: the diff looks like it contains a secret; not committed"
     git -C "$dir" reset -q
     gh issue comment "$issue" --body "NEEDS-HUMAN from $code: the diff matched a secret pattern, so nothing was committed or pushed."
     gh issue edit "$issue" --add-label needs-human
@@ -292,8 +379,9 @@ submit_work() {
   tid="$(printf '%s' "$title" | grep -o 'T[0-9][0-9]*' | head -1)"
   act git -C "$dir" commit -q -m "${tid:-#$issue}: $(printf '%s' "$title" | sed 's/^\[[A-Z][0-9]*\][[:space:]]*//; s/^T[0-9][0-9]*[[:space:]]*//')" \
       -m "Issue: #$issue" -m "$note" || return 1
-  act git -C "$dir" push -q -u origin "$branch" || return 1
   sha="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)"
+  say "committed $sha; pushing $branch"
+  act git -C "$dir" push -q -u origin "$branch" || { warn "$code #$issue: git push failed"; return 1; }
   pr="$(gh pr list --state open --head "$branch" --json number --jq '.[0].number' 2>/dev/null)"
   if [ -z "$pr" ]; then
     body="Issue: #$issue
@@ -301,11 +389,14 @@ submit_work() {
 $note
 
 Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $BASE_BRANCH."
-    act gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body" || return 1
+    say "opening a pull request into $BASE_BRANCH"
+    url="$(act gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")" || { warn "$code #$issue: gh pr create failed"; return 1; }
   else
-    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note" || return 1
+    say "PR #$pr already exists; adding an UPDATED comment and removing review:changes"
+    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note" >/dev/null || { warn "$code #$issue: gh pr comment failed"; return 1; }
     act pr_label_remove "$pr" "review:changes"
+    url="PR #$pr"
   fi
-  log "$code #$issue: submitted $branch at $sha"
+  good "$code #$issue: submitted $branch at $sha ${url:+-> $url}"
   return 0
 }

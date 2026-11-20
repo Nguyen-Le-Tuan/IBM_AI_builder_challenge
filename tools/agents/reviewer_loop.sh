@@ -11,6 +11,10 @@
 #   3. a read-only model review (Claude Code; Codex if Claude fails) of the diff against the issue
 # The script, not the model, posts the verdict, sets the label and (on PASS) squash-merges into the base branch.
 # It never merges into main, never touches anyone's working copy, and never edits code.
+#
+# It runs in the foreground and shows every step on the terminal: which PRs it sees, the checks, the tests and the
+# model's review as they happen, the verdict, the merge, and a countdown to the next check. Keep the terminal open:
+# closing it, or Ctrl+C, stops the loop and the review it started. tools/agents/watch.sh follows the log elsewhere.
 
 . "$(dirname "$0")/lib.sh"
 
@@ -26,6 +30,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+LOG_TAG="reviewer"
 need git gh python3
 if [ "$LIVE" = 1 ]; then
   [ -n "$ARMED_BY" ] || die "--live needs --armed-by \"<your name>\": the human who read HUMAN.md and starts this loop"
@@ -36,13 +41,24 @@ if [ "$LIVE" = 1 ]; then
 fi
 [ "$BASE_BRANCH" != "main" ] || die "BASE_BRANCH is main; this loop never merges into main"
 [ "$AWAKE" = 1 ] && keep_awake "$0" "${ORIG_ARGS[@]}"
-acquire_lock "reviewer" || die "another reviewer loop is already running on this machine"
+acquire_lock "reviewer" || die "another reviewer loop is already running on this machine (tools/agents/stop.sh --now ends it)"
+install_stop_handler
 
 RC="$STATE_DIR/review-clone"
+if [ "$LIVE" = 1 ]; then
+  mode_line="LIVE, armed by $ARMED_BY: posts verdicts and labels"
+  [ "$AUTO_MERGE_TO_DEV" = 1 ] && mode_line="$mode_line, squash-merges PASS PRs into $BASE_BRANCH"
+else mode_line="DRY RUN: reads GitHub and prints what it would do; posts nothing, runs no tests, starts no model"; fi
+banner "Reviewer loop (B2): every open team PR into $BASE_BRANCH; never merges into main" \
+  "$mode_line" \
+  "Per PR: mechanical checks -> lane tests (${TEST_TIMEOUT}s) -> read-only Claude review (${REVIEW_TIMEOUT}s, Codex as backup)" \
+  "Keep this terminal open. Closing it or Ctrl+C stops the loop AND the review it started." \
+  "Stop at the next check from another terminal: tools/agents/stop.sh   Follow the log: tools/agents/watch.sh" \
+  "Log: $STATE_DIR/log.txt   Review files: $STATE_DIR/runs/review-*"
 log "reviewer started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, auto-merge=$AUTO_MERGE_TO_DEV)"
 
 refresh_clone() { # SHA -> the clone sits at that commit, with nothing left over from the last review
-  if [ ! -d "$RC/.git" ]; then gh repo clone "$REPO_SLUG" "$RC" -- --quiet || return 1; fi   # gh supplies the credentials (private repo)
+  if [ ! -d "$RC/.git" ]; then say "cloning $REPO_SLUG into $RC (first review on this machine)"; gh repo clone "$REPO_SLUG" "$RC" -- --quiet || return 1; fi   # gh supplies the credentials (private repo)
   git -C "$RC" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' || return 1
   git -C "$RC" checkout --quiet --force --detach "$1" || return 1
   case "$RC" in */review-clone) git -C "$RC" clean -fdq ;; esac
@@ -53,38 +69,36 @@ verdict() { # PR SHA VERDICT LABEL BODYFILE
   local pr="$1" sha="$2" v="$3" label="$4" file="$5" out="$STATE_DIR/runs/review-$1-$2.md"
   { printf 'REVIEW %s VERDICT: %s\n\nAutomated review by tools/agents/reviewer_loop.sh, started by %s. No human has read this PR yet.\n\n' "$sha" "$v" "${ARMED_BY:-dry run}"
     cat "$file"; } | cut -c1-12000 > "$out"
-  log "PR #$pr $sha: $v"
-  act gh pr comment "$pr" --body-file "$out"
+  case "$v" in PASS) good "PR #$pr $sha: VERDICT $v" ;; *) warn "PR #$pr $sha: VERDICT $v${label:+ (label $label)}" ;; esac
+  sed -n '1,40p' "$file" | while IFS= read -r l; do say "| $l"; done
+  [ "$(wc -l < "$file")" -gt 40 ] && say "| ... (full text: $out)"
+  act gh pr comment "$pr" --body-file "$out" >/dev/null
   [ -n "$label" ] && act pr_label_add "$pr" "$label"
+  [ "$DRY_RUN" = 1 ] || say "posted the review comment on PR #$pr${label:+ and added the label $label}"
   return 0
 }
 
-model_review() { # RUN_DIR -> writes model.txt ; 0 when a verdict line was produced
+model_review() { # RUN_DIR -> writes model.txt ; 0 when a verdict line was produced (shown live by readonly_model)
   local d="$1" prompt
   prompt="$(cat "$AG_DIR/prompts/reviewer.md")"
-  ( cd "$RC" && run_with_timeout "$REVIEW_TIMEOUT" claude -p "$prompt" --permission-mode dontAsk \
-      --allowedTools "Read" "Grep" "Glob" --output-format json ) > "$d/claude.json" 2> "$d/claude.err"
-  python3 - "$d/claude.json" > "$d/model.txt" 2>/dev/null <<'PY'
-import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8", errors="replace"))
-print(d.get("result") or "")
-PY
-  grep -E -q '^VERDICT: (PASS|FAIL|NEEDS-HUMAN)' "$d/model.txt" && { echo "Claude Code" > "$d/model.who"; return 0; }
+  readonly_model claude "$RC" "$prompt" "$d/model.txt" "$REVIEW_TIMEOUT" && { echo "Claude Code" > "$d/model.who"; return 0; }
   if [ "$REVIEW_FALLBACK" = codex ] && command -v codex >/dev/null 2>&1; then
-    log "Claude gave no verdict (quota, sign-in or error); trying Codex"
-    run_with_timeout "$REVIEW_TIMEOUT" codex exec --sandbox read-only -C "$RC" -o "$d/model.txt" "$prompt" > "$d/codex.out" 2>&1
-    grep -E -q '^VERDICT: (PASS|FAIL|NEEDS-HUMAN)' "$d/model.txt" 2>/dev/null && { echo "Codex" > "$d/model.who"; return 0; }
+    warn "Claude gave no verdict (quota, sign-in or error; see $d/model-claude.log); trying Codex"
+    readonly_model codex "$RC" "$prompt" "$d/model.txt" "$REVIEW_TIMEOUT" && { echo "Codex" > "$d/model.who"; return 0; }
   fi
   return 1
 }
 
 review_pr() { # NUMBER BRANCH SHA TITLE
-  local pr="$1" branch="$2" sha="$3" title="$4" code issue files bad lines d trc tcmd v rounds
+  local pr="$1" branch="$2" sha="$3" title="$4" code issue files bad lines d trc tcmd v rounds t0
   local short; short="$(printf '%s' "$sha" | cut -c1-7)"
   d="$STATE_DIR/runs/review-$pr-$short"; mkdir -p "$d"
   code="${branch%%/*}"
+  step "PR #$pr $short ($branch): $title"
+  say "files for this review: $d"
 
   # 1. mechanical checks
+  say "1/3 mechanical checks: lane, linked approved issue, paths, diff size"
   : > "$d/mech.txt"
   lane_exists "$code" || echo "- Branch \`$branch\` does not start with a lane code." >> "$d/mech.txt"
   issue="$(pr_issue_number "$pr")"
@@ -100,11 +114,13 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     [ -z "$bad" ] || echo "- Files outside lane $code or in protected paths: $(printf '%s' "$bad" | tr '\n' ' ')" >> "$d/mech.txt"
   fi
   if [ -s "$d/mech.txt" ]; then
+    warn "PR #$pr: mechanical checks failed"
     { echo "Mechanical checks failed. No tests were run and no model was called."; echo; cat "$d/mech.txt"; } > "$d/body.md"
     verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
   fi
   # Lock files are generated, so they do not count toward the limit (D-020). The reviewer model still gets the full diff.
   lines="$(gh pr diff "$pr" 2>/dev/null | awk '/^diff --git /{skip = ($0 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/)} !skip' | wc -l | tr -d ' ')"
+  say "issue #$issue, lane $code, $(printf '%s\n' "$files" | wc -l | tr -d ' ') files, $lines diff lines (limit $MAX_DIFF_LINES, lock files not counted)"
   if [ "$lines" -gt "$MAX_DIFF_LINES" ]; then
     echo "The diff is $lines lines, above the $MAX_DIFF_LINES-line limit for an automated review. A human reviews it or splits the issue." > "$d/body.md"
     verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
@@ -114,35 +130,45 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     return 0
   fi
 
+  good "PR #$pr: mechanical checks passed"
+
   # 2. tests, in the review clone, without secrets
-  refresh_clone "$sha" || { log "PR #$pr: cannot prepare the review clone"; return 1; }
+  refresh_clone "$sha" || { warn "PR #$pr: cannot prepare the review clone"; return 1; }
   tcmd="$(lane_test_cmd "$code")"
-  ( cd "$RC" && clean_run "$TEST_TIMEOUT" bash -c "$tcmd" ) > "$d/tests.txt" 2>&1; trc=$?
-  { echo "Command: $tcmd"; echo "Exit code: $trc"; echo "--- last 120 lines ---"; tail -120 "$d/tests.txt"; } > "$RC/.review/tests.txt"
+  say "2/3 lane tests in $RC at $short, secrets removed: $tcmd"
+  t0="$(date +%s)"
+  watch_step plain "tests" "$d/tests" -- in_dir "$RC" clean_run "$TEST_TIMEOUT" bash -c "$tcmd"
+  trc="$WATCH_RC"
+  if [ "$trc" = 0 ]; then good "PR #$pr: tests passed in $(( $(date +%s) - t0 ))s"
+  else warn "PR #$pr: tests failed (exit $trc after $(( $(date +%s) - t0 ))s); the PR cannot pass"; fi
+  { echo "Command: $tcmd"; echo "Exit code: $trc"; echo "--- last 120 lines ---"; tail -120 "$d/tests.log"; } > "$RC/.review/tests.txt"
   gh issue view "$issue" --json title,body --jq '"# \(.title)\n\n\(.body)"' > "$RC/.review/issue.md"
   git -C "$RC" diff "origin/$BASE_BRANCH...$sha" > "$RC/.review/pr.diff"
   { echo "PR #$pr: $title"; echo "Lane: $code ($(lane_human "$code")), paths: $(lane_paths "$code")"; echo "Head: $sha"; echo "Tests exit code: $trc"; } > "$RC/.review/facts.txt"
 
   # 3. model review, read-only
+  say "3/3 read-only model review of the diff against issue #$issue"
   if ! model_review "$d"; then
-    log "PR #$pr: no model verdict (quota or error); leaving it for the next pass"
+    warn "PR #$pr: no model verdict (quota or error); leaving it for the next pass"
     return 1
   fi
   v="$(grep '^VERDICT: ' "$d/model.txt" | tail -1 | sed 's/^VERDICT: //')"
   [ "$trc" = 0 ] || [ "$v" != PASS ] || v="FAIL"      # the model cannot pass a PR whose tests failed
   { echo "Reviewer: $(cat "$d/model.who"), read-only. Tests: \`$tcmd\` exit $trc."; echo
-    [ "$trc" = 0 ] || { echo "Test output (tail):"; echo '```'; tail -40 "$d/tests.txt"; echo '```'; echo; }
+    [ "$trc" = 0 ] || { echo "Test output (tail):"; echo '```'; tail -40 "$d/tests.log"; echo '```'; echo; }
     grep -v '^VERDICT: ' "$d/model.txt"; } > "$d/body.md"
 
   case "$v" in
     PASS)
       verdict "$pr" "$short" "PASS" "review:pass" "$d/body.md"
       if [ "$AUTO_MERGE_TO_DEV" = 1 ]; then
+        say "squash-merging PR #$pr into $BASE_BRANCH"
         if gh pr merge "$pr" --squash; then
-          log "PR #$pr merged into $BASE_BRANCH"
+          good "PR #$pr merged into $BASE_BRANCH; closing issue #$issue"
           gh issue close "$issue" --comment "Merged into \`$BASE_BRANCH\` by PR #$pr after an automated review. A human still reviews \`$BASE_BRANCH\` before it reaches \`main\`." >/dev/null
           gh issue edit "$issue" --remove-label in-progress >/dev/null 2>&1
         else
+          warn "PR #$pr: the merge into $BASE_BRANCH failed (conflict or branch rule); labeled needs-human"
           pr_label_add "$pr" needs-human
           gh pr comment "$pr" --body "NEEDS-HUMAN: the review passed but the merge into \`$BASE_BRANCH\` failed (conflict or branch rule)." >/dev/null
         fi
@@ -160,27 +186,61 @@ review_pr() { # NUMBER BRANCH SHA TITLE
   return 0
 }
 
+PASS_NO=0
 while :; do
-  if stop_requested; then log "reviewer: STOP file found, leaving"; break; fi
-  did=0
+  if stop_requested; then log "reviewer: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
+  did=0; seen=0; todo=0; queue=""
+  PASS_NO=$((PASS_NO + 1))
+  step "pass $PASS_NO: asking GitHub for open PRs into $BASE_BRANCH"
+  # Every open PR is listed, so the terminal shows why a PR is or is not reviewed now.
+  if ! all="$(gh pr list --state open --base "$BASE_BRANCH" --limit 100 --json number,headRefName,headRefOid,title,labels,author,isDraft \
+      --jq "sort_by(.number) | .[] | \"\(.number)\t\(.headRefName)\t\(.headRefOid)\t\(.isDraft)\t\(.author.login)\t\([.labels[].name] | join(\",\"))\t\(.title)\"")"; then
+    warn "gh pr list failed (network or sign-in); trying again later"
+    [ "$ONCE" = 1 ] && break
+    nap 120 "retry after a GitHub error"; continue
+  fi
+  while IFS="$(printf '\t')" read -r n branch sha draft author labels title; do
+    [ -n "$n" ] || continue
+    seen=$((seen + 1))
+    short="$(printf '%s' "$sha" | cut -c1-7)"
+    why=""
+    if [ "$draft" = true ]; then why="draft"
+    elif ! is_team_login "$author"; then why="author @$author is not a team account"
+    else
+      case ",$labels," in
+        *,needs-human,*) why="waits for a human (needs-human)" ;;
+        *,review:pass,*) why="already passed (review:pass)" ;;
+        *,review:changes,*) why="sent back to the worker (review:changes)" ;;
+      esac
+      [ -z "$why" ] && [ "$(counter_get "reviewed-pr-$n")" = "$sha" ] && why="already reviewed at $short on this machine"
+    fi
+    if [ -n "$why" ]; then say "PR #$n $branch @ $short: skip, $why"
+    else
+      say "PR #$n $branch @ $short: to review"
+      todo=$((todo + 1))
+      queue="$queue$n$(printf '\t')$branch$(printf '\t')$sha$(printf '\t')$title
+"
+    fi
+  done <<EOF
+$all
+EOF
+  if [ "$seen" = 0 ]; then log "no open PR into $BASE_BRANCH"
+  elif [ "$todo" = 0 ]; then log "$seen open PR(s), none waiting for a review"
+  else log "$seen open PR(s), $todo to review now"; fi
   while IFS="$(printf '\t')" read -r n branch sha title; do
     [ -n "$n" ] || continue
     stop_requested && break
-    [ "$(counter_get "reviewed-pr-$n")" = "$sha" ] && continue
     if review_pr "$n" "$branch" "$sha" "$title"; then
       [ "$DRY_RUN" = 1 ] || counter_set "reviewed-pr-$n" "$sha"
       did=1
     else
-      nap 120
+      [ "$ONCE" = 1 ] || nap 120 "next attempt after a failed review step"
     fi
   done <<EOF
-$(gh pr list --state open --base "$BASE_BRANCH" --limit 100 --json number,headRefName,headRefOid,title,labels,author,isDraft \
-    --jq "[.[] | select(.isDraft | not) | select(.author.login as \$a | $(team_jq) | index(\$a))
-           | select([.labels[].name] | any(. == \"review:pass\" or . == \"review:changes\" or . == \"needs-human\") | not)]
-          | sort_by(.number) | .[] | \"\(.number)\t\(.headRefName)\t\(.headRefOid)\t\(.title)\"")
+$queue
 EOF
   [ "$ONCE" = 1 ] && break
-  [ "$did" = 1 ] && nap 30 || nap "$POLL_SECONDS"
+  if [ "$did" = 1 ]; then nap 30 "next GitHub check"; else nap "$POLL_SECONDS" "next GitHub check for PRs"; fi
 done
-if [ "$DRY_RUN" != 1 ] && [ -n "$BOARD_ISSUE" ]; then "$AG_DIR/status.sh" --post >/dev/null 2>&1; fi
-log "reviewer finished"
+if [ "$DRY_RUN" != 1 ] && [ -n "$BOARD_ISSUE" ]; then say "posting the digest on the AGENT BOARD issue #$BOARD_ISSUE"; "$AG_DIR/status.sh" --post >/dev/null 2>&1; fi
+good "reviewer finished"
