@@ -11,7 +11,7 @@
 #   3. the lowest-numbered approved, unblocked issue  -> Bob implements it
 # Only then it starts one headless `bob run` in the lane's own worktree. Bob edits files and runs tests.
 # This script, not Bob, commits, pushes and opens the PR, and only for files inside the lane.
-# It stops on: the STOP file, the nightly Bobcoin budget, the nightly run cap, Ctrl+C. See HUMAN.md.
+# It stops on: the STOP file, the day's Bobcoin budget, the day's run cap, Ctrl+C. See HUMAN.md.
 #
 # It runs in the foreground and shows every step on the terminal, including Bob's work as it happens
 # (tool calls, files, its replies), the tests and the pre-check. Keep the terminal open: closing it, or Ctrl+C,
@@ -50,17 +50,21 @@ acquire_lock "worker-$CODE" || die "another worker loop for $CODE is already run
 install_stop_handler
 STOP_NOTE="Anything Bob changed stays uncommitted in $(worktree_dir "$CODE"); the next start resumes it on the same branch."
 
-NIGHT="$(date +%Y%m%d-%H%M)-$CODE"
-counter_set "runs-$NIGHT" 0; counter_set "cost-$NIGHT" 0
+# The budget counts per day and per lane, not per start of the loop: before 2026-11-22 every restart handed out a new
+# budget (six B1 counters for one night). A budget day runs from noon to noon, local time, so that one night is one
+# day. A start of the loop never resets the counters, and a dry run does not change them (workflow review P5).
+budget_day() { python3 -c 'import datetime; print((datetime.datetime.now() - datetime.timedelta(hours=12)).strftime("%Y%m%d"))'; }
+NIGHT="$(budget_day)-$CODE"
 if [ "$LIVE" = 1 ]; then mode_line="LIVE, armed by $ARMED_BY: Bob runs, and this script commits, pushes and opens PRs"
 else mode_line="DRY RUN: reads GitHub and prints what it would do; changes nothing, starts no model"; fi
 banner "IBM Bob worker loop, lane $CODE ($(lane_human "$CODE")), paths: $(lane_paths "$CODE")" \
   "$mode_line" \
-  "Budget for this start: $NIGHT_BUDGET Bobcoins, $MAX_RUNS_PER_NIGHT runs ($BOB_MAX_COST per run). GitHub check every ${POLL_SECONDS}s." \
+  "Budget per day (noon to noon) for this lane: $NIGHT_BUDGET Bobcoins, $MAX_RUNS_PER_NIGHT runs ($BOB_MAX_COST per run). Used so far: $(counter_get "cost-$NIGHT") Bobcoins, $(counter_get "runs-$NIGHT") runs." \
+  "A restart does not reset it. GitHub check every ${POLL_SECONDS}s." \
   "Keep this terminal open. Closing it or Ctrl+C stops the loop AND the Bob run it started." \
   "Stop at the next check from another terminal: tools/agents/stop.sh   Follow the log: tools/agents/watch.sh" \
   "Log: $STATE_DIR/log.txt   Run files: $STATE_DIR/runs/"
-log "worker $CODE started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, poll=${POLL_SECONDS}s, budget=${NIGHT_BUDGET} Bobcoins, max runs=$MAX_RUNS_PER_NIGHT)"
+log "worker $CODE started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, poll=${POLL_SECONDS}s, budget day $NIGHT: $(counter_get "cost-$NIGHT") of ${NIGHT_BUDGET} Bobcoins and $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT runs used)"
 
 W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""
 
@@ -162,6 +166,25 @@ build_prompt() { # RUNLOG FEEDBACK_FILE
   fi
 }
 
+bob_errors() { # FILE (Bob's raw stream) -> the `error` events Bob printed, one JSON object per line
+  python3 - "$1" <<'PY'
+import json, sys
+try:
+    for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("type") == "error":
+            print(json.dumps(e))
+except OSError:
+    pass
+PY
+}
+
 bob_cost() { # FILE -> Bobcoins spent, or nothing when the output does not say (FILE: live.py's result for Bob)
   python3 - "$1" <<'PY'
 import json, sys
@@ -227,9 +250,13 @@ do_work() {
   total="$(num_add "$(counter_get "cost-$NIGHT")" "${cost:-$BOB_MAX_COST}")"   # unknown cost counts as the cap
   counter_set "cost-$NIGHT" "$total"
   [ "$rc" = 124 ] && warn "$CODE #$W_ISSUE: Bob hit the ${BOB_TIMEOUT}s time limit"
-  log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, tonight $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
+  log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, today $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
 
-  if [ "$rc" != 0 ] && grep -E -i -q 'quota|bobcoin|insufficient|rate.?limit|429|unauthori' "$run_dir/bob.err" "$run_dir/bob.log" 2>/dev/null; then
+  # A quota or sign-in problem is read from what Bob itself reported: its plain output lines (bob.err) and its
+  # `error` events. The whole stream (bob.log) also holds the prompt, the brief and every tool result, where "429"
+  # or "quota" are ordinary data and made the loop pause for half an hour after an unrelated failure (P5).
+  if [ "$rc" != 0 ] && { cat "$run_dir/bob.err" 2>/dev/null; bob_errors "$run_dir/bob.log"; } \
+       | grep -E -i -q 'quota|bobcoin|insufficient|rate.?limit|(^|[^0-9])429([^0-9]|$)|unauthori'; then
     warn "$CODE: Bob reported a quota or sign-in problem; pausing ${BACKOFF_SECONDS}s"
     gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob stopped with a quota or sign-in error (exit $rc). The loop pauses, then retries. Run: $runid" >/dev/null
     nap "$BACKOFF_SECONDS" "retry after Bob's quota or sign-in error"; return 0
@@ -310,8 +337,10 @@ PASS_NO=0
 budget_line() { printf 'runs %s/%s, %s/%s Bobcoins' "$(counter_get "runs-$NIGHT")" "$MAX_RUNS_PER_NIGHT" "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; }
 while :; do
   if stop_requested; then log "$CODE: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
+  if [ "$(budget_day)-$CODE" != "$NIGHT" ]; then NIGHT="$(budget_day)-$CODE"; log "$CODE: a new budget day started at noon ($NIGHT): $(budget_line)"; fi
   if [ "$(counter_get "runs-$NIGHT")" -ge "$MAX_RUNS_PER_NIGHT" ] || num_ge "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; then
-    warn "$CODE: nightly cap reached ($(budget_line)); stopping this lane"
+    warn "$CODE: the day's cap is reached ($(budget_line)); stopping this lane. The count starts again at noon; a restart does not reset it."
+    say "To allow more today, a human raises NIGHT_BUDGET or MAX_RUNS_PER_NIGHT in tools/agents/config.sh."
     break
   fi
   PASS_NO=$((PASS_NO + 1))
@@ -326,4 +355,4 @@ while :; do
     nap "$POLL_SECONDS" "next GitHub check ($(budget_line))"
   fi
 done
-good "worker $CODE finished: $(counter_get "runs-$NIGHT") runs, $(counter_get "cost-$NIGHT") Bobcoins"
+good "worker $CODE finished; budget day $NIGHT so far: $(counter_get "runs-$NIGHT") runs, $(counter_get "cost-$NIGHT") Bobcoins"
