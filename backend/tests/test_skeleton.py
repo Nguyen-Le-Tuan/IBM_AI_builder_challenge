@@ -29,7 +29,7 @@ client = TestClient(app)
 # ---------------------------------------------------------------------------
 
 def test_annotation_loads_and_round_trips():
-    raw = json.loads(_EXAMPLE_PATH.read_text())
+    raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
     annotation = Annotation.model_validate(raw)
     dumped = annotation.model_dump(by_alias=True, exclude_none=True)
     assert dumped == raw
@@ -40,7 +40,7 @@ def test_annotation_loads_and_round_trips():
 # ---------------------------------------------------------------------------
 
 def test_provenance_edge_alias():
-    raw = json.loads(_EXAMPLE_PATH.read_text())
+    raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
     annotation = Annotation.model_validate(raw)
     dumped = annotation.model_dump(by_alias=True, exclude_none=True)
     for edge in dumped["provenance"]:
@@ -55,7 +55,7 @@ def test_provenance_edge_alias():
 def test_annotation_forbids_extra_fields():
     from pydantic import ValidationError
 
-    raw = json.loads(_EXAMPLE_PATH.read_text())
+    raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
     raw["unexpected_field"] = "boom"
     with pytest.raises(ValidationError):
         Annotation.model_validate(raw)
@@ -93,7 +93,7 @@ def test_post_checks_empty_post_text_returns_422():
 # ---------------------------------------------------------------------------
 
 def test_get_check_known_id_returns_200():
-    raw = json.loads(_EXAMPLE_PATH.read_text())
+    raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
     resp = client.get("/checks/chk_01")
     assert resp.status_code == 200
     assert resp.json() == raw
@@ -122,7 +122,7 @@ def test_get_check_has_mock_header():
 def test_get_check_404_no_mock_header():
     resp = client.get("/checks/unknown")
     # 404 is not a "successful" response; header is not required
-    # (but the check_id match path must have it — tested above)
+    assert resp.status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -130,7 +130,7 @@ def test_get_check_404_no_mock_header():
 # ---------------------------------------------------------------------------
 
 def test_env_example_lines_end_with_equals():
-    lines = _ENV_EXAMPLE_PATH.read_text().splitlines()
+    lines = _ENV_EXAMPLE_PATH.read_text(encoding="utf-8").splitlines()
     for line in lines:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -144,7 +144,7 @@ def test_env_example_lines_end_with_equals():
 
 def test_requirements_txt_format():
     req_path = _BACKEND_DIR / "requirements.txt"
-    lines = [l for l in req_path.read_text().splitlines() if l.strip()]
+    lines = [l for l in req_path.read_text(encoding="utf-8").splitlines() if l.strip()]
     assert len(lines) == 5, f"Expected 5 lines, got {len(lines)}"
     pattern = re.compile(r"^[A-Za-z0-9_-]+==[0-9]+\.[0-9]+.*$")
     for line in lines:
