@@ -5,10 +5,12 @@
 # Sources: http://127.0.0.1:8200/
 # Run from the repo root: sh fixture/serve.sh
 
-trap 'kill $(jobs -p) 2>/dev/null' INT TERM EXIT
-
 python3 -m http.server 8100 --bind 127.0.0.1 --directory fixture &
+feed_pid=$!
 python3 -m http.server 8200 --bind 127.0.0.1 --directory fixture/sources &
+sources_pid=$!
+
+trap 'kill "$feed_pid" "$sources_pid" 2>/dev/null' INT TERM EXIT
 
 echo "Feed:    http://127.0.0.1:8100/"
 echo "Sources: http://127.0.0.1:8200/"
