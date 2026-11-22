@@ -119,12 +119,23 @@ clean_env() {
 }
 # The same with a time limit. `env` and `timeout` can only start programs, not shell functions,
 # so `clean_env run_with_timeout ...` fails with exit 127 (seen on the first live run, 2026-11-16).
+#
+# PR code and tests also lose this laptop's GitHub login (workflow review P1, 2026-11-22). Removing the variables
+# was not enough: gh still read its token from the keyring and git still asked `gh auth git-credential`, so
+# `env -u GH_TOKEN -u GITHUB_TOKEN gh api user` answered as the laptop's owner, push rights included. Now:
+#   - gh gets dummy tokens (it uses a token from the environment before the keyring) and an empty config folder;
+#   - git ignores ~/.gitconfig, which is where `gh auth setup-git` puts the credential helper.
+# Like the Bob guard, this stops mistakes; it is not a sandbox. Code that resets these variables on purpose, or that
+# uses an SSH key or a credential helper from the system git config, still reaches GitHub as you. The rulesets on
+# main and dev (HUMAN.md section 5) are the guarantee.
 clean_run() { # SECONDS CMD...
-  local s="$1" args=() v; shift
+  local s="$1" args=() v nogh="$STATE_DIR/no-gh-config"; shift
   for v in $SECRET_ENV_VARS; do args+=(-u "$v"); done
+  mkdir -p "$nogh" && rm -f "$nogh/hosts.yml"
   # PYTHONPATH and PYTHONHOME are dropped too: on a laptop with ROS, PYTHONPATH made pytest load a ROS plugin
   # inside the lane's venv and abort with exit 3 before any test ran (reviewer's laptop, PR #9, 2026-11-16).
-  run_with_timeout "$s" env "${args[@]}" -u PYTHONPATH -u PYTHONHOME "$@"
+  run_with_timeout "$s" env "${args[@]}" -u PYTHONPATH -u PYTHONHOME \
+    GH_TOKEN=blocked-for-tests GITHUB_TOKEN=blocked-for-tests GH_CONFIG_DIR="$nogh" GIT_CONFIG_GLOBAL=/dev/null "$@"
 }
 
 # Guard for the Bob worker. Under `bob run` every tool call is pre-approved, and the deniedCommands list in Bob's
