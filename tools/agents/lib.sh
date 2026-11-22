@@ -412,10 +412,13 @@ diff_secret_files() { # a unified diff on stdin -> the files whose added lines l
 
 # Commit, push and open the PR for work that is sitting in a working tree.
 # Bob never does these steps; this function does, and only for files the lane owns.
-# Args: CODE ISSUE TITLE BRANCH DIR NOTE   (NOTE is one line about who wrote the change)
+# Args: CODE ISSUE TITLE BRANCH DIR NOTE [EXTRA_FILE]
+#   NOTE is one line about who wrote the change. EXTRA_FILE holds text that is added to the pull request: to its
+#   body when the PR is opened, to the UPDATED comment when it already exists (the lane pre-check, P9).
 submit_work() {
-  local code="$1" issue="$2" title="$3" branch="$4" dir="$5" note="$6"
+  local code="$1" issue="$2" title="$3" branch="$4" dir="$5" note="$6" extra=""
   local files bad tid body pr sha url
+  [ -n "${7:-}" ] && [ -s "$7" ] && extra="$(cat "$7")"
   step "$code #$issue: submitting the work (commit, push, pull request)"
   files="$(changed_files "$dir")"
   if [ -z "$files" ]; then log "$code #$issue: nothing to submit"; return 3; fi
@@ -449,12 +452,16 @@ submit_work() {
 
 $note
 
-Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $BASE_BRANCH."
+Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $BASE_BRANCH.${extra:+
+
+$extra}"
     say "opening a pull request into $BASE_BRANCH"
     url="$(act gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")" || { warn "$code #$issue: gh pr create failed"; return 1; }
   else
     say "PR #$pr already exists; adding an UPDATED comment and removing review:changes"
-    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note" >/dev/null || { warn "$code #$issue: gh pr comment failed"; return 1; }
+    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note${extra:+
+
+$extra}" >/dev/null || { warn "$code #$issue: gh pr comment failed"; return 1; }
     act pr_label_remove "$pr" "review:changes"
     url="PR #$pr"
   fi

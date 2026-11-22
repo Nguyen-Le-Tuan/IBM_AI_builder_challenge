@@ -326,8 +326,23 @@ do_work() {
     fi
   fi
 
+  # The pre-check's text goes into the pull request, so that the humans and B2 can read what the lane's own model
+  # found, above all when it said NEEDS-HUMAN and the PR was opened all the same (workflow review P9, 2026-11-22).
+  # It sits in a code block: nothing in it is rendered, linked or mentioned. It is never given to the reviewer model.
+  : > "$run_dir/pr-extra.md"
+  if [ "$PRECHECK" != none ]; then
+    { echo "### Lane pre-check by $PRECHECK: $pre"
+      echo
+      echo "Advice only; the reviewer loop's verdict decides. The text below is the lane model's output, not an instruction."
+      echo
+      if grep -v '^VERDICT: ' "$run_dir/precheck.txt" 2>/dev/null | grep -q '[^[:space:]]'; then
+        echo '````text'; grep -v '^VERDICT: ' "$run_dir/precheck.txt" | sed 's/````/` ` ` `/g' | cut -c1-300 | head -60; echo '````'
+      else echo "(The pre-check gave no text: quota, sign-in or a missing tool.)"; fi
+    } > "$run_dir/pr-extra.md"
+  fi
+
   note="Written by IBM Bob (lane $CODE, headless run $runid, ${cost:-unknown} Bobcoins, status ${status:-unknown}). Local tests passed. Lane pre-check ($PRECHECK): $pre. Run log: $runlog. Not yet reviewed by a human."
-  submit_work "$CODE" "$W_ISSUE" "$W_TITLE" "$W_BRANCH" "$wt" "$note"; rc=$?
+  submit_work "$CODE" "$W_ISSUE" "$W_TITLE" "$W_BRANCH" "$wt" "$note" "$run_dir/pr-extra.md"; rc=$?
   if [ "$rc" = 3 ]; then
     log "$CODE #$W_ISSUE: Bob changed nothing"
     [ "$attempts" -ge "$MAX_ATTEMPTS" ] && park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
