@@ -15,6 +15,12 @@ have() { command -v "$1" >/dev/null 2>&1; }
 echo "Preflight for lane $CODE ($(lane_human "$CODE")), base branch $BASE_BRANCH"
 for c in git gh python3 bob; do if have "$c"; then ok "$c is installed"; else fail "$c is not installed"; fi; done
 have bob && ok "Bob Shell version $(bob --version 2>/dev/null | head -1)"
+# Git Bash, MSYS and Cygwin on Windows: Bob Shell runs its commands through PowerShell there (read in Bob Shell
+# 2.1.0's code), so the guard's stubs, which are shell scripts first on PATH, do not stand in front of git.exe, gh.exe
+# or curl.exe. The guard check below runs the stubs with sh and would say "ok" all the same (workflow review P7).
+WINDOWS_SHELL=0
+case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) WINDOWS_SHELL=1 ;; esac
+[ "$WINDOWS_SHELL" = 1 ] && fail "this shell is $(uname -s) (Git Bash, MSYS or Cygwin on Windows): Bob runs its commands through PowerShell there, so the Bob guard does not apply. Run the loops inside WSL (Ubuntu), or use Bob IDE with tools/agents/submit.sh while you watch"
 if have timeout || have gtimeout; then ok "a timeout command exists"; else warn "no timeout command (on macOS: brew install coreutils); runs have no time limit"; fi
 if have systemd-inhibit || have caffeinate; then ok "a keep-awake tool exists"; else warn "no keep-awake tool; set the power settings by hand"; fi
 if have pgrep && ps -o comm= -p $$ >/dev/null 2>&1; then ok "pgrep and ps work, so Ctrl+C also ends a running Bob or Claude call"
@@ -53,7 +59,8 @@ else
 fi
 # Bob's own deniedCommands setting is not enforced under `bob run`, so the worker relies on the guard in lib.sh.
 gd="$(make_bob_guard 2>/dev/null)"
-if [ -n "$gd" ] && [ "$(PATH="$gd:$PATH" sh -c 'curl --version >/dev/null 2>&1; echo $?')" = 126 ] \
+if [ "$WINDOWS_SHELL" = 1 ]; then warn "the Bob guard was not checked: under PowerShell a pass here would mean nothing (see the FAIL above)"
+elif [ -n "$gd" ] && [ "$(PATH="$gd:$PATH" sh -c 'curl --version >/dev/null 2>&1; echo $?')" = 126 ] \
    && [ "$(PATH="$gd:$PATH" sh -c 'git push --dry-run >/dev/null 2>&1; echo $?')" = 126 ] \
    && PATH="$gd:$PATH" git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
   ok "the Bob guard refuses curl and git push, and lets other git commands through"
