@@ -1438,3 +1438,35 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Next.** Le Tuan and Lok Sang did not run the live test. The team meets on Sunday 2026-11-22. Before that, Truyen Anh's Claude (Max), which knows the original orchestrator skill, reviews the workflow with the new prompt `prompts/agent_workflow/workflow_review_b2.md`. That prompt carries this session's context.
 
 **Plan updates.** §1–§14 unchanged.
+
+### 2026-11-22 — Le Tuan (+ Claude) — `main` and `dev` are protected
+
+**Input.** Before the 2pm meeting, Le Tuan asked Claude to set up branch protection (`HUMAN.md` section 5) in his own signed-in Chrome, starting from the new-ruleset page. Earlier the same day he had Claude rewrite the team's Discord message as a fresh start: pull, preflight and a dry run before 2pm, then a shared live test at the meeting.
+
+**Done.** Claude filled in the GitHub ruleset forms through Claude in Chrome. GitHub asked for the account password before creating the first ruleset. Le Tuan typed it and confirmed it himself. Claude entered no credentials.
+- `Protect main` (ruleset 27852852), active, targets `refs/heads/main`:
+  - require a pull request with 1 approval;
+  - block force pushes;
+  - restrict deletions.
+- `Protect dev` (ruleset 27852904), active, targets `refs/heads/dev`:
+  - block force pushes;
+  - restrict deletions;
+  - no pull-request rule, so the reviewer loop can still squash-merge.
+- The bypass list is empty on both rulesets, so the repo owner is not exempt either.
+- Every other option keeps GitHub's default. On `main`, for example, PRs that Copilot opens without a human need one extra approval, and merge, squash and rebase are all allowed.
+
+**Verified** (`VERIFIED` with `gh api`, 2026-11-22):
+- Both rulesets read back with the settings above.
+- Rules in force on `main`: deletion, non_fast_forward, pull_request. On `dev`: deletion, non_fast_forward.
+- The lane branch `A1/T01-…` has no rules, so workers can still push their branches.
+- No script in `tools/agents/` pushes or merges into `main`. `reviewer_loop.sh` refuses to start when `BASE_BRANCH=main`.
+
+**Not tested:** that a push straight to `main` is actually refused, and that a reviewer-loop squash merge into `dev` still works under the new ruleset.
+
+**Effect.**
+- Nobody, humans included, can push straight to `main` any more. Every change goes through a PR approved by a member other than its author, including Journal and `HUMAN.md` edits and this entry.
+- The first PR waiting for that review is `dev` into `main`: PRs #10 to #12 are still unreviewed.
+- This resolves the first finding of the 2026-11-19 entry.
+- `HUMAN.md` is a humans-only file, so a human ticks the section 5 checkbox.
+
+**Plan updates.** §1–§14 unchanged.
