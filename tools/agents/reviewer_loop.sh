@@ -7,9 +7,11 @@
 #
 # For each open, team-authored PR that has no verdict on its current head:
 #   1. mechanical checks, no model: branch name, lane paths, protected paths, linked approved issue, diff size
-#   2. the lane's tests, in this loop's own clone, with secrets removed from the environment
+#   2. the lane's tests, in this loop's own clone, on the PR's head merged with the base branch, with secrets and
+#      this laptop's GitHub login removed from the environment
 #   3. a read-only model review (Claude Code; Codex if Claude fails) of the diff against the issue
-# The script, not the model, posts the verdict, sets the label and (on PASS) squash-merges into the base branch.
+# The script, not the model, posts the verdict, sets the label and (on PASS) squash-merges into the base branch,
+# and only when the PR's head is still the commit that was reviewed.
 # It never merges into main, never touches anyone's working copy, and never edits code.
 #
 # It runs in the foreground and shows every step on the terminal: which PRs it sees, the checks, the tests and the
@@ -57,11 +59,21 @@ banner "Reviewer loop (B2): every open team PR into $BASE_BRANCH; never merges i
   "Log: $STATE_DIR/log.txt   Review files: $STATE_DIR/runs/review-*"
 log "reviewer started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, auto-merge=$AUTO_MERGE_TO_DEV)"
 
-refresh_clone() { # SHA -> the clone sits at that commit, with nothing left over from the last review
+# The clone holds the PR's head merged with the base branch, so the tests and the model see what a merge would
+# produce, not the head alone (workflow review P2, 2026-11-22). The merge commit never leaves the clone.
+BASE_SHA=""
+refresh_clone() { # SHA -> 0: ready, nothing left over from the last review; 2: SHA conflicts with the base branch; 1: git failed
   if [ ! -d "$RC/.git" ]; then say "cloning $REPO_SLUG into $RC (first review on this machine)"; gh repo clone "$REPO_SLUG" "$RC" -- --quiet || return 1; fi   # gh supplies the credentials (private repo)
   git -C "$RC" fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' || return 1
+  git -C "$RC" merge --abort >/dev/null 2>&1   # a merge left over from a review that was cut off
   git -C "$RC" checkout --quiet --force --detach "$1" || return 1
   case "$RC" in */review-clone) git -C "$RC" clean -fdq ;; esac
+  BASE_SHA="$(git -C "$RC" rev-parse --short "origin/$BASE_BRANCH")" || return 1
+  if ! git -C "$RC" -c user.name="reviewer loop" -c user.email="reviewer-loop@localhost" \
+        merge --quiet --no-edit "origin/$BASE_BRANCH" >/dev/null 2>&1; then
+    git -C "$RC" merge --abort >/dev/null 2>&1
+    return 2
+  fi
   mkdir -p "$RC/.review"
 }
 
@@ -90,7 +102,7 @@ model_review() { # RUN_DIR -> writes model.txt ; 0 when a verdict line was produ
 }
 
 review_pr() { # NUMBER BRANCH SHA TITLE
-  local pr="$1" branch="$2" sha="$3" title="$4" code issue files bad lines d trc tcmd v rounds t0
+  local pr="$1" branch="$2" sha="$3" title="$4" code issue files bad lines d trc tcmd v rounds t0 rc now
   local short; short="$(printf '%s' "$sha" | cut -c1-7)"
   d="$STATE_DIR/runs/review-$pr-$short"; mkdir -p "$d"
   code="${branch%%/*}"
@@ -132,10 +144,16 @@ review_pr() { # NUMBER BRANCH SHA TITLE
 
   good "PR #$pr: mechanical checks passed"
 
-  # 2. tests, in the review clone, without secrets
-  refresh_clone "$sha" || { warn "PR #$pr: cannot prepare the review clone"; return 1; }
+  # 2. tests, in the review clone, on the head merged with the base branch, without secrets
+  refresh_clone "$sha"; rc=$?
+  if [ "$rc" = 2 ]; then
+    warn "PR #$pr: $short does not merge cleanly into $BASE_BRANCH"
+    echo "The head \`$short\` does not merge cleanly into \`$BASE_BRANCH\` (at \`$BASE_SHA\`). No tests were run and no model was called. A human resolves the conflict." > "$d/body.md"
+    verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
+  fi
+  [ "$rc" = 0 ] || { warn "PR #$pr: cannot prepare the review clone"; return 1; }
   tcmd="$(lane_test_cmd "$code")"
-  say "2/3 lane tests in $RC at $short, secrets removed: $tcmd"
+  say "2/3 lane tests in $RC at $short merged with $BASE_BRANCH ($BASE_SHA), secrets removed: $tcmd"
   t0="$(date +%s)"
   watch_step plain "tests" "$d/tests" -- in_dir "$RC" clean_run "$TEST_TIMEOUT" bash -c "$tcmd"
   trc="$WATCH_RC"
@@ -144,7 +162,8 @@ review_pr() { # NUMBER BRANCH SHA TITLE
   { echo "Command: $tcmd"; echo "Exit code: $trc"; echo "--- last 120 lines ---"; tail -120 "$d/tests.log"; } > "$RC/.review/tests.txt"
   gh issue view "$issue" --json title,body --jq '"# \(.title)\n\n\(.body)"' > "$RC/.review/issue.md"
   git -C "$RC" diff "origin/$BASE_BRANCH...$sha" > "$RC/.review/pr.diff"
-  { echo "PR #$pr: $title"; echo "Lane: $code ($(lane_human "$code")), paths: $(lane_paths "$code")"; echo "Head: $sha"; echo "Tests exit code: $trc"; } > "$RC/.review/facts.txt"
+  { echo "PR #$pr: $title"; echo "Lane: $code ($(lane_human "$code")), paths: $(lane_paths "$code")"; echo "Head: $sha"
+    echo "This folder and the tests: the head merged with $BASE_BRANCH at $BASE_SHA"; echo "Tests exit code: $trc"; } > "$RC/.review/facts.txt"
 
   # 3. model review, read-only
   say "3/3 read-only model review of the diff against issue #$issue"
@@ -154,7 +173,7 @@ review_pr() { # NUMBER BRANCH SHA TITLE
   fi
   v="$(grep '^VERDICT: ' "$d/model.txt" | tail -1 | sed 's/^VERDICT: //')"
   [ "$trc" = 0 ] || [ "$v" != PASS ] || v="FAIL"      # the model cannot pass a PR whose tests failed
-  { echo "Reviewer: $(cat "$d/model.who"), read-only. Tests: \`$tcmd\` exit $trc."; echo
+  { echo "Reviewer: $(cat "$d/model.who"), read-only. Tests: \`$tcmd\` exit $trc, run on \`$short\` merged with \`$BASE_BRANCH\` at \`$BASE_SHA\`."; echo
     [ "$trc" = 0 ] || { echo "Test output (tail):"; echo '```'; tail -40 "$d/tests.log"; echo '```'; echo; }
     grep -v '^VERDICT: ' "$d/model.txt"; } > "$d/body.md"
 
@@ -162,15 +181,23 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     PASS)
       verdict "$pr" "$short" "PASS" "review:pass" "$d/body.md"
       if [ "$AUTO_MERGE_TO_DEV" = 1 ]; then
-        say "squash-merging PR #$pr into $BASE_BRANCH"
-        if gh pr merge "$pr" --squash; then
+        say "squash-merging PR #$pr into $BASE_BRANCH, only if its head is still $short"
+        # --match-head-commit: GitHub refuses the merge when a push arrived after the reviewed commit (P2).
+        if gh pr merge "$pr" --squash --match-head-commit "$sha"; then
           good "PR #$pr merged into $BASE_BRANCH; closing issue #$issue"
           gh issue close "$issue" --comment "Merged into \`$BASE_BRANCH\` by PR #$pr after an automated review. A human still reviews \`$BASE_BRANCH\` before it reaches \`main\`." >/dev/null
           gh issue edit "$issue" --remove-label in-progress >/dev/null 2>&1
         else
-          warn "PR #$pr: the merge into $BASE_BRANCH failed (conflict or branch rule); labeled needs-human"
-          pr_label_add "$pr" needs-human
-          gh pr comment "$pr" --body "NEEDS-HUMAN: the review passed but the merge into \`$BASE_BRANCH\` failed (conflict or branch rule)." >/dev/null
+          now="$(gh pr view "$pr" --json headRefOid --jq .headRefOid 2>/dev/null)"
+          if [ -n "$now" ] && [ "$now" != "$sha" ]; then
+            warn "PR #$pr: not merged, its head moved from $short to $(printf '%s' "$now" | cut -c1-7) during the review; the new head is reviewed on the next pass"
+            pr_label_remove "$pr" "review:pass"
+            gh pr comment "$pr" --body "NOT MERGED: the head changed from \`$short\` to \`$(printf '%s' "$now" | cut -c1-7)\` during the review, so the PASS above does not cover it. The reviewer loop reviews the new head." >/dev/null
+          else
+            warn "PR #$pr: the merge into $BASE_BRANCH failed (conflict or branch rule); labeled needs-human"
+            pr_label_add "$pr" needs-human
+            gh pr comment "$pr" --body "NEEDS-HUMAN: the review passed but the merge into \`$BASE_BRANCH\` failed (conflict or branch rule)." >/dev/null
+          fi
         fi
       fi ;;
     FAIL)
