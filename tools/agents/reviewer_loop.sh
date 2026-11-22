@@ -14,6 +14,7 @@
 # The script, not the model, posts the verdict, sets the label and (on PASS) squash-merges into the base branch,
 # and only when the PR's head is still the commit that was reviewed.
 # It never merges into main, never touches anyone's working copy, and never edits code.
+# While the AGENT BOARD issue carries the label `pause` it reviews and merges nothing, and waits.
 #
 # It runs in the foreground and shows every step on the terminal: which PRs it sees, the checks, the tests and the
 # model's review as they happen, the verdict, the merge, and a countdown to the next check. Keep the terminal open:
@@ -57,6 +58,7 @@ banner "Reviewer loop (B2): every open team PR into $BASE_BRANCH; never merges i
   "Per PR: mechanical checks -> lane tests (${TEST_TIMEOUT}s) -> read-only Claude review (${REVIEW_TIMEOUT}s, Codex as backup)" \
   "Keep this terminal open. Closing it or Ctrl+C stops the loop AND the review it started." \
   "Stop at the next check from another terminal: tools/agents/stop.sh   Follow the log: tools/agents/watch.sh" \
+  "Pause every loop on every laptop from GitHub: put the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE; remove it to resume." \
   "Log: $STATE_DIR/log.txt   Review files: $STATE_DIR/runs/review-*"
 log "reviewer started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, auto-merge=$AUTO_MERGE_TO_DEV)"
 
@@ -187,8 +189,12 @@ review_pr() { # NUMBER BRANCH SHA AUTHOR TITLE
     [ "$trc" = 0 ] || { echo "Test output (tail):"; echo '```'; tail -40 "$d/tests.log"; echo '```'; echo; }
     grep -v '^VERDICT: ' "$d/model.txt"; } > "$d/body.md"
 
-  # A human may have parked the issue (blocked, needs-human, approved removed) while the review ran. Then no PASS
-  # is posted and nothing is merged; the PR is reviewed again once the label is cleared (P3).
+  # While the review ran, a human may have paused every loop (P6) or parked this issue (blocked, needs-human, or
+  # approved removed; P3). Then no PASS is posted and nothing is merged; the PR is reviewed again afterwards.
+  if [ "$v" = PASS ] && paused "PR #$pr"; then
+    warn "PR #$pr: the review passed, but the loops were paused meanwhile; no verdict posted, nothing merged. It is reviewed again after the pause."
+    return 1
+  fi
   if [ "$v" = PASS ] && issue_hold "$issue" approved; then
     warn "PR #$pr: the review passed, but issue #$issue $ISSUE_HOLD now; no verdict posted, nothing merged"
     gh pr comment "$pr" --body "HELD: the automated review of \`$short\` passed, but issue #$issue $ISSUE_HOLD, so no verdict was posted and nothing was merged. The reviewer loop reviews this PR again once a human clears that." >/dev/null 2>&1
@@ -234,6 +240,7 @@ review_pr() { # NUMBER BRANCH SHA AUTHOR TITLE
 PASS_NO=0
 while :; do
   if stop_requested; then log "reviewer: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
+  if paused reviewer; then [ "$ONCE" = 1 ] && break; nap "$POLL_SECONDS" "next look at the pause label"; continue; fi
   did=0; seen=0; todo=0; queue=""
   PASS_NO=$((PASS_NO + 1))
   step "pass $PASS_NO: asking GitHub for open PRs into $BASE_BRANCH"
@@ -280,6 +287,7 @@ EOF
   while IFS="$(printf '\t')" read -r n branch sha author title; do
     [ -n "$n" ] || continue
     stop_requested && break
+    paused reviewer && break
     if review_pr "$n" "$branch" "$sha" "$author" "$title"; then
       [ "$DRY_RUN" = 1 ] || counter_set "reviewed-pr-$n" "$sha"
       did=1

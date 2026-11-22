@@ -13,6 +13,7 @@ print_lanes() {
 if [ "${1:-}" = lanes ]; then print_lanes; exit 0; fi
 report() {
   echo "DIGEST $(date -u +%Y-%m-%dT%H:%MZ) (base branch: $BASE_BRANCH)"
+  [ "$(pause_state)" = on ] && echo "PAUSED: issue #$BOARD_ISSUE carries the label '$PAUSE_LABEL'. No loop starts anything until it is removed."
   echo
   echo "Open PRs into $BASE_BRANCH:"
   gh pr list --state open --base "$BASE_BRANCH" --limit 100 --json number,title,headRefName,labels \

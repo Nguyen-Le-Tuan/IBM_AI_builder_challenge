@@ -64,6 +64,28 @@ nap() { # SECONDS [WHAT] ; waits, with a countdown on a terminal; returns early 
   fi
 }
 
+# --- Remote pause ---------------------------------------------------------------------------------------------
+# While the AGENT BOARD issue carries the label `pause`, every loop on every laptop starts nothing new: no Bob run,
+# no review, no merge (workflow review P6, 2026-11-22). Any team member sets or removes the label, from a phone too:
+#   gh issue edit <BOARD_ISSUE> --add-label pause        gh issue edit <BOARD_ISSUE> --remove-label pause
+# A step that is already running finishes; stop.sh --now on the laptop still cuts it off. The loops keep running and
+# look again at every check, so removing the label is enough to resume. When the label cannot be read, the loops
+# wait as well: a switch that may be on counts as on.
+PAUSE_LABEL="${PAUSE_LABEL:-pause}"
+pause_state() { # -> on | off | unknown
+  local labels
+  [ -n "${BOARD_ISSUE:-}" ] || { echo off; return 0; }
+  if ! labels="$(gh issue view "$BOARD_ISSUE" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"; then echo unknown; return 0; fi
+  case ",$labels," in *,"$PAUSE_LABEL",*) echo on ;; *) echo off ;; esac
+}
+paused() { # WHO -> 0 when the loop must start nothing now (and says why); 1 when it may go on
+  case "$(pause_state)" in
+    on) warn "$1: PAUSED by the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE. Nothing new starts until a team member removes the label."; return 0 ;;
+    unknown) warn "$1: the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE cannot be read (GitHub error), so nothing new starts until it can."; return 0 ;;
+  esac
+  return 1
+}
+
 # --- Long steps, shown live -------------------------------------------------------------------------------
 # watch_step MODE LABEL BASE -- CMD...
 #   Runs CMD with stdout and stderr shown live through live.py (MODE: bob | claude | plain) and kept in files:

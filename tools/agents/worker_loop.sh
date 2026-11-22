@@ -12,6 +12,7 @@
 # Only then it starts one headless `bob run` in the lane's own worktree. Bob edits files and runs tests.
 # This script, not Bob, commits, pushes and opens the PR, and only for files inside the lane.
 # It stops on: the STOP file, the day's Bobcoin budget, the day's run cap, Ctrl+C. See HUMAN.md.
+# It waits, without stopping, while the AGENT BOARD issue carries the label `pause`.
 #
 # It runs in the foreground and shows every step on the terminal, including Bob's work as it happens
 # (tool calls, files, its replies), the tests and the pre-check. Keep the terminal open: closing it, or Ctrl+C,
@@ -63,6 +64,7 @@ banner "IBM Bob worker loop, lane $CODE ($(lane_human "$CODE")), paths: $(lane_p
   "A restart does not reset it. GitHub check every ${POLL_SECONDS}s." \
   "Keep this terminal open. Closing it or Ctrl+C stops the loop AND the Bob run it started." \
   "Stop at the next check from another terminal: tools/agents/stop.sh   Follow the log: tools/agents/watch.sh" \
+  "Pause every loop on every laptop from GitHub: put the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE; remove it to resume." \
   "Log: $STATE_DIR/log.txt   Run files: $STATE_DIR/runs/"
 log "worker $CODE started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, poll=${POLL_SECONDS}s, budget day $NIGHT: $(counter_get "cost-$NIGHT") of ${NIGHT_BUDGET} Bobcoins and $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT runs used)"
 
@@ -337,6 +339,7 @@ PASS_NO=0
 budget_line() { printf 'runs %s/%s, %s/%s Bobcoins' "$(counter_get "runs-$NIGHT")" "$MAX_RUNS_PER_NIGHT" "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; }
 while :; do
   if stop_requested; then log "$CODE: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
+  if paused "$CODE"; then [ "$ONCE" = 1 ] && break; nap "$POLL_SECONDS" "next look at the pause label"; continue; fi
   if [ "$(budget_day)-$CODE" != "$NIGHT" ]; then NIGHT="$(budget_day)-$CODE"; log "$CODE: a new budget day started at noon ($NIGHT): $(budget_line)"; fi
   if [ "$(counter_get "runs-$NIGHT")" -ge "$MAX_RUNS_PER_NIGHT" ] || num_ge "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; then
     warn "$CODE: the day's cap is reached ($(budget_line)); stopping this lane. The count starts again at noon; a restart does not reset it."

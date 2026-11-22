@@ -41,6 +41,9 @@ for l in approved in-progress needs-human blocked "review:pass" "review:changes"
   if printf '%s\n' "$labels" | grep -qx "$l"; then :; else fail "label '$l' does not exist (setup_repo.sh --apply)"; fi
 done
 printf '%s\n' "$labels" | grep -qx approved && ok "the workflow labels exist"
+if printf '%s\n' "$labels" | grep -qx "$PAUSE_LABEL"; then ok "the label '$PAUSE_LABEL' exists: on issue #$BOARD_ISSUE it pauses every loop on every laptop"
+else warn "label '$PAUSE_LABEL' does not exist, so the loops cannot be paused from GitHub (the repo owner runs setup_repo.sh --apply)"; fi
+[ "$(pause_state)" = on ] && warn "issue #$BOARD_ISSUE carries the label '$PAUSE_LABEL' now: a loop started here waits until it is removed"
 
 if [ -f "$ENV_FILE" ]; then
   if grep -q '^BOB_API_KEY=..*' "$ENV_FILE"; then ok "BOB_API_KEY is set in $ENV_FILE (value not shown)"; else fail "$ENV_FILE has no BOB_API_KEY line"; fi
