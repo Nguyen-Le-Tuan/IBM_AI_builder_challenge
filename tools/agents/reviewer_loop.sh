@@ -6,7 +6,8 @@
 #   tools/agents/reviewer_loop.sh --live --armed-by "Truyen Anh" --keep-awake
 #
 # For each open, team-authored PR that has no verdict on its current head:
-#   1. mechanical checks, no model: branch name, lane paths, protected paths, linked approved issue, diff size
+#   1. mechanical checks, no model: branch name, author, lane paths, protected paths, linked approved issue,
+#      secret scan, diff size
 #   2. the lane's tests, in this loop's own clone, on the PR's head merged with the base branch, with secrets and
 #      this laptop's GitHub login removed from the environment
 #   3. a read-only model review (Claude Code; Codex if Claude fails) of the diff against the issue
@@ -101,8 +102,8 @@ model_review() { # RUN_DIR -> writes model.txt ; 0 when a verdict line was produ
   return 1
 }
 
-review_pr() { # NUMBER BRANCH SHA TITLE
-  local pr="$1" branch="$2" sha="$3" title="$4" code issue files bad lines d trc tcmd v rounds t0 rc now
+review_pr() { # NUMBER BRANCH SHA AUTHOR TITLE
+  local pr="$1" branch="$2" sha="$3" author="$4" title="$5" code issue files bad lines d trc tcmd v rounds t0 rc now hits
   local short; short="$(printf '%s' "$sha" | cut -c1-7)"
   d="$STATE_DIR/runs/review-$pr-$short"; mkdir -p "$d"
   code="${branch%%/*}"
@@ -110,9 +111,14 @@ review_pr() { # NUMBER BRANCH SHA TITLE
   say "files for this review: $d"
 
   # 1. mechanical checks
-  say "1/3 mechanical checks: lane, linked approved issue, paths, diff size"
+  say "1/3 mechanical checks: lane, author, linked approved issue, paths, secret scan, diff size"
   : > "$d/mech.txt"
   lane_exists "$code" || echo "- Branch \`$branch\` does not start with a lane code." >> "$d/mech.txt"
+  # The worker loop and submit.sh both run as the lane's owner, so a PR from another account was opened some other
+  # way (AGENTS.md section 4 lists the author check; workflow review P4).
+  if lane_exists "$code" && [ "$author" != "$(lane_login "$code")" ]; then
+    echo "- The PR was opened by @$author, but lane $code belongs to @$(lane_login "$code")." >> "$d/mech.txt"
+  fi
   issue="$(pr_issue_number "$pr")"
   if [ -z "$issue" ]; then echo "- The PR body has no \`Issue: #<n>\` line." >> "$d/mech.txt"
   else
@@ -125,13 +131,17 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     bad="$(printf '%s\n' "$files" | path_violations "$code")"
     [ -z "$bad" ] || echo "- Files outside lane $code or in protected paths: $(printf '%s' "$bad" | tr '\n' ' ')" >> "$d/mech.txt"
   fi
+  # Secret scan of the whole diff (P4). Only the file names are reported: the comment is posted on GitHub.
+  gh pr diff "$pr" > "$d/gh.diff" 2>/dev/null
+  hits="$(diff_secret_files < "$d/gh.diff")"
+  [ -z "$hits" ] || echo "- The diff adds something that looks like a secret or an API key in: $(printf '%s' "$hits" | tr '\n' ' '). The match is not repeated here. If it is real, revoke it; deleting the line is not enough." >> "$d/mech.txt"
   if [ -s "$d/mech.txt" ]; then
     warn "PR #$pr: mechanical checks failed"
     { echo "Mechanical checks failed. No tests were run and no model was called."; echo; cat "$d/mech.txt"; } > "$d/body.md"
     verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
   fi
   # Lock files are generated, so they do not count toward the limit (D-020). The reviewer model still gets the full diff.
-  lines="$(gh pr diff "$pr" 2>/dev/null | awk '/^diff --git /{skip = ($0 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/)} !skip' | wc -l | tr -d ' ')"
+  lines="$(awk '/^diff --git /{skip = ($0 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/)} !skip' "$d/gh.diff" | wc -l | tr -d ' ')"
   say "issue #$issue, lane $code, $(printf '%s\n' "$files" | wc -l | tr -d ' ') files, $lines diff lines (limit $MAX_DIFF_LINES, lock files not counted)"
   if [ "$lines" -gt "$MAX_DIFF_LINES" ]; then
     echo "The diff is $lines lines, above the $MAX_DIFF_LINES-line limit for an automated review. A human reviews it or splits the issue." > "$d/body.md"
@@ -258,7 +268,7 @@ while :; do
     else
       say "PR #$n $branch @ $short: to review"
       todo=$((todo + 1))
-      queue="$queue$n$(printf '\t')$branch$(printf '\t')$sha$(printf '\t')$title
+      queue="$queue$n$(printf '\t')$branch$(printf '\t')$sha$(printf '\t')$author$(printf '\t')$title
 "
     fi
   done <<EOF
@@ -267,10 +277,10 @@ EOF
   if [ "$seen" = 0 ]; then log "no open PR into $BASE_BRANCH"
   elif [ "$todo" = 0 ]; then log "$seen open PR(s), none waiting for a review"
   else log "$seen open PR(s), $todo to review now"; fi
-  while IFS="$(printf '\t')" read -r n branch sha title; do
+  while IFS="$(printf '\t')" read -r n branch sha author title; do
     [ -n "$n" ] || continue
     stop_requested && break
-    if review_pr "$n" "$branch" "$sha" "$title"; then
+    if review_pr "$n" "$branch" "$sha" "$author" "$title"; then
       [ "$DRY_RUN" = 1 ] || counter_set "reviewed-pr-$n" "$sha"
       did=1
     else

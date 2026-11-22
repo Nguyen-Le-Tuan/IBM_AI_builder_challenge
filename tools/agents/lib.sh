@@ -374,9 +374,16 @@ worktree_dir() { printf '%s/%s-%s' "$(dirname "$REPO_ROOT")" "$(basename "$REPO_
 changed_files() { # DIR -> every modified, added, deleted or untracked path
   git -C "$1" status --porcelain --untracked-files=all | sed 's/^...//; s/^.* -> //; s/^"//; s/"$//'
 }
+# What looks like a secret in an added line. The worker checks it before a commit, and the reviewer on every PR,
+# because a PR opened by hand never passed the worker's check (workflow review P4, 2026-11-22).
+SECRET_REGEX="BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret|token|passw(or)?d)[\"' ]*[:=][\"' ]*[A-Za-z0-9_/+-]{20,}"
 secret_hits() { # DIR -> 0 when the staged diff adds something that looks like a secret
-  git -C "$1" diff --cached -U0 | grep -E '^\+' | grep -E -i -q \
-    "BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret|token|passw(or)?d)[\"' ]*[:=][\"' ]*[A-Za-z0-9_/+-]{20,}"
+  git -C "$1" diff --cached -U0 | grep -E '^\+' | grep -E -i -q "$SECRET_REGEX"
+}
+diff_secret_files() { # a unified diff on stdin -> the files whose added lines look like a secret; never the lines themselves
+  awk '/^diff --git /{f = $0; sub(/^diff --git a\/.* b\//, "", f); hdr = 1; next}
+       /^@@/{hdr = 0; next}
+       !hdr && /^\+/{print f "\t" $0}' | grep -E -i "$SECRET_REGEX" | cut -f1 | sort -u
 }
 
 # Commit, push and open the PR for work that is sitting in a working tree.
