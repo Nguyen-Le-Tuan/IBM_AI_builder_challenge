@@ -24,15 +24,11 @@ test("build produces dist/manifest.json, dist/service-worker.js and dist/content
   }
 });
 
-test("manifest.json has manifest_version 3 and no permissions or host_permissions", () => {
+test("manifest.json has manifest_version 3, no permissions key, and host_permissions for the backend", () => {
   const manifest = JSON.parse(readFileSync(resolve(cwd, "manifest.json"), "utf-8"));
   assert.equal(manifest.manifest_version, 3);
   assert.equal("permissions" in manifest, false, "manifest must not have permissions");
-  assert.equal(
-    "host_permissions" in manifest,
-    false,
-    "manifest must not have host_permissions"
-  );
+  assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1:8000/*"]);
 });
 
 test("package.json has exactly the five required dev dependencies and no dependencies key", () => {

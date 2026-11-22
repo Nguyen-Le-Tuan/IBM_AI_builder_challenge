@@ -1,3 +1,10 @@
+import type { Annotation } from "./annotation";
+
+export type CheckError = "network" | "http" | "invalid_response" | "timeout";
+export type CheckResult =
+  | { ok: true; annotation: Annotation }
+  | { ok: false; error: CheckError };
+
 export interface CheckSelectionMessage {
   type: "CHECK_SELECTION";
   post_text: string;
