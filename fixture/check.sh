@@ -35,8 +35,8 @@ check '! grep -q "0\.0\.0\.0" fixture/serve.sh' "AC2: serve.sh does not contain 
 
 # AC3: post links in index.html use 8200 URLs; no href="sources/ left
 check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/sleep-report.html">Health Agency Example: sleep and memory survey</a>'"'"' fixture/index.html) -eq 4 ]' "AC3: sleep-report link appears four times with 8200 URL"
-check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>'"'"' fixture/index.html) -eq 1 ]' "AC3: coffee-news link appears once with 8200 URL"
-check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 5 ]' "AC3: exactly five post-link anchors"
+check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>'"'"' fixture/index.html) -eq 2 ]' "AC3: coffee-news link appears twice with 8200 URL"
+check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 6 ]' "AC3: exactly six post-link anchors"
 check '! grep -qF '"'"'href="sources/'"'"' fixture/index.html' "AC3: no href=\"sources/ in index.html"
 
 # AC4: source pages have 8100 stylesheet and back links; no ../ left
@@ -77,13 +77,13 @@ check 'grep -qF '"'"'<title>MOCK Journal Example: abstract</title>'"'"' fixture/
 check 'grep -qF '"'"'<title>MOCK Health Agency Example: sleep survey</title>'"'"' fixture/sources/sleep-report.html' "AC7: title in sleep-report.html"
 
 # AC7 (from earlier): MOCK badges, article structure
-check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 5 ]' "AC7: exactly five article.post elements"
+check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 6 ]' "AC7: exactly six article.post elements"
 check 'grep -qF '"'"'<article class="post" data-post-id="p1" data-mock="true">'"'"' fixture/index.html' "AC7: p1 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p2" data-mock="true">'"'"' fixture/index.html' "AC7: p2 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p7" data-mock="true">'"'"' fixture/index.html' "AC7: p7 article present"
 check 'p1l=$(grep -n '"'"'data-post-id="p1"'"'"' fixture/index.html); p1l=${p1l%%:*}; p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; [ "$p1l" -lt "$p2l" ]' "AC7: p1 before p2"
 check 'p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; p7l=$(grep -n '"'"'data-post-id="p7"'"'"' fixture/index.html); p7l=${p7l%%:*}; [ "$p2l" -lt "$p7l" ]' "AC7: p2 before p7"
-check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 5 ]' "AC7: exactly five mock-badge spans"
+check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 6 ]' "AC7: exactly six mock-badge spans"
 
 # AC (T22): p8 and p9 article lines present exactly once each
 check '[ $(grep -cF '"'"'<article class="post" data-post-id="p8" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T22: p8 article line present once"
@@ -135,6 +135,38 @@ check 'grep -q '"'"'in aged mice'"'"' fixture/sources/coffee-abstract.html' "AC8
 check 'grep -qF '"'"'<p class="source-publisher">Health Agency Example</p>'"'"' fixture/sources/sleep-report.html' "AC8: sleep-report publisher"
 check 'grep -qF '"'"'<h1>Sleep and memory survey</h1>'"'"' fixture/sources/sleep-report.html' "AC8: sleep-report headline"
 check 'grep -qF '"'"'<time datetime="2026-09-15">2026-09-15</time>'"'"' fixture/sources/sleep-report.html' "AC8: sleep-report time element"
+
+# AC (T25): p10 article and content checks
+check '[ $(grep -cF '"'"'<article class="post" data-post-id="p10" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T25: p10 article line present once"
+check '[ $(grep -cF '"'"'<span class="post-author">Sample Account F</span>'"'"' fixture/index.html) -eq 1 ]' "T25: Sample Account F present once"
+
+P10_P1='<p class="post-text">Good news for coffee drinkers: a new study links daily coffee to a lower risk of memory loss.</p>'
+P10_P2='<p class="post-text">The study was done in aged mice, not in people. It reports an association and did not test whether coffee causes the difference.</p>'
+check 'grep -qF "$P10_P1" fixture/index.html' "T25: p10 paragraph 1 exact"
+check 'grep -qF "$P10_P2" fixture/index.html' "T25: p10 paragraph 2 exact"
+
+DETAILS_LINE='<details class="post-more">'
+SUMMARY_LINE='<summary>See more</summary>'
+DETAILS_CLOSE='</details>'
+check '[ $(grep -cF "$DETAILS_LINE" fixture/index.html) -eq 1 ]' "T25: exactly one <details class=post-more>"
+check '[ $(grep -cF "$SUMMARY_LINE" fixture/index.html) -eq 1 ]' "T25: exactly one <summary>See more</summary>"
+check '[ $(grep -cF "$DETAILS_CLOSE" fixture/index.html) -eq 1 ]' "T25: exactly one </details>"
+check '! grep -qF '"'"'<details class="post-more" open>'"'"' fixture/index.html' "T25: no <details open> attribute (literal)"
+check '! grep -q '"'"'<details[^>]*[[:space:]]open'"'"' fixture/index.html' "T25: no <details tag with open attribute"
+
+# T25: order checks — <details> before <summary> before </details>, p1 before <details>, p2 (second para) after <details>, p9 before p10
+check 'dl=$(grep -nF "$DETAILS_LINE" fixture/index.html); dl=${dl%%:*}; sl=$(grep -nF "$SUMMARY_LINE" fixture/index.html); sl=${sl%%:*}; [ "$dl" -lt "$sl" ]' "T25: <details> before <summary>"
+check 'sl=$(grep -nF "$SUMMARY_LINE" fixture/index.html); sl=${sl%%:*}; dc=$(grep -nF "$DETAILS_CLOSE" fixture/index.html); dc=${dc%%:*}; [ "$sl" -lt "$dc" ]' "T25: <summary> before </details>"
+check 'l=$(grep -nF "$P10_P2" fixture/index.html); l=${l%%:*}; dc=$(grep -nF "$DETAILS_CLOSE" fixture/index.html); dc=${dc%%:*}; [ "$l" -lt "$dc" ]' "T25: p10 para2 before </details>"
+check 'l=$(grep -nF "$P10_P1" fixture/index.html); l=${l%%:*}; dl=$(grep -nF "$DETAILS_LINE" fixture/index.html); dl=${dl%%:*}; [ "$l" -lt "$dl" ]' "T25: p10 para1 before <details>"
+check 'dl=$(grep -nF "$DETAILS_LINE" fixture/index.html); dl=${dl%%:*}; l=$(grep -nF "$P10_P2" fixture/index.html); l=${l%%:*}; [ "$dl" -lt "$l" ]' "T25: <details> before p10 para2"
+check 'dc=$(grep -nF "$DETAILS_CLOSE" fixture/index.html); dc=${dc%%:*}; p10l=$(grep -nF '"'"'data-post-id="p10"'"'"' fixture/index.html); p10l=${p10l%%:*}; [ "$p10l" -lt "$dc" ]' "T25: p10 article before </details>"
+check 'p9l=$(grep -nF '"'"'data-post-id="p9"'"'"' fixture/index.html); p9l=${p9l%%:*}; p10l=$(grep -nF '"'"'data-post-id="p10"'"'"' fixture/index.html); p10l=${p10l%%:*}; [ "$p9l" -lt "$p10l" ]' "T25: p9 before p10"
+
+# T25: styles.css new selectors
+check 'grep -qF '"'"'.post-more {'"'"' fixture/styles.css' "T25: styles.css has .post-more {"
+check 'grep -qF '"'"'.post-more summary {'"'"' fixture/styles.css' "T25: styles.css has .post-more summary {"
+check 'grep -qF '"'"'.post-more .post-text {'"'"' fixture/styles.css' "T25: styles.css has .post-more .post-text {"
 
 # AC9 (styles.css checks unchanged)
 check 'grep -q '"'"'max-width'"'"' fixture/styles.css' "AC9: styles.css has max-width"

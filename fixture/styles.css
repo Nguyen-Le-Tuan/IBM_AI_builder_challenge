@@ -66,6 +66,20 @@ body {
   color: #1a1a1a;
 }
 
+.post-more {
+  margin: 0 0 0.75rem;
+}
+
+.post-more summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: #0056b3;
+}
+
+.post-more .post-text {
+  margin-top: 0.5rem;
+}
+
 .post-link {
   font-size: 0.875rem;
   color: #0056b3;
