@@ -5,6 +5,7 @@ import { createCheckButton } from "./check-button.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
+import { findSourceUrl } from "./source-link.js";
 
 export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
 
@@ -70,6 +71,12 @@ export function initContentScript(
     // 1. Capture at the press.
     const root = keptRange!;
     const text = keptText;
+    let sourceUrl: string | null = null;
+    try {
+      sourceUrl = findSourceUrl(root, doc.location.href);
+    } catch {
+      sourceUrl = null;
+    }
 
     // 2. Number the press.
     pressCounter += 1;
@@ -84,7 +91,7 @@ export function initContentScript(
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
       post_text: text,
-      source_url: null,
+      source_url: sourceUrl,
     };
     // 4. Send the message; hide button as today.
     checkButton.hide();
