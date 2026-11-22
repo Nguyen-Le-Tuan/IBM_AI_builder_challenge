@@ -77,9 +77,15 @@ pick_work() {
       *,review:changes,*)
         W_KIND="fix"; W_PR="$n"; W_ISSUE="$(pr_issue_number "$n")"
         W_TITLE="$(gh pr view "$n" --json title --jq .title 2>/dev/null)"
-        if [ -n "$W_ISSUE" ]; then log "$CODE: PR #$n was sent back by the reviewer (review:changes); Bob fixes the findings for issue #$W_ISSUE"; return 0; fi
-        warn "$CODE: PR #$n has review:changes but no 'Issue: #n' line; skipped"
-        W_KIND="" ;;
+        if [ -z "$W_ISSUE" ]; then
+          warn "$CODE: PR #$n has review:changes but no 'Issue: #n' line; skipped"
+        elif issue_hold "$W_ISSUE" approved; then
+          # A human parked the issue (blocked, needs-human, or approved removed): no Bob run on it (P3).
+          say "  -> skipped: issue #$W_ISSUE $ISSUE_HOLD, so Bob does not fix this PR now"
+        else
+          log "$CODE: PR #$n was sent back by the reviewer (review:changes); Bob fixes the findings for issue #$W_ISSUE"; return 0
+        fi
+        W_KIND=""; W_PR=""; W_ISSUE=""; W_TITLE="" ;;
       *) say "  -> waiting for the reviewer" ;;
     esac
   done <<EOF

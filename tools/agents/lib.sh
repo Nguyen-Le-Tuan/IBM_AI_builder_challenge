@@ -302,6 +302,25 @@ gh_login() { gh api user --jq .login 2>/dev/null; }
 has_label() { # issue|pr NUMBER LABEL
   gh "$1" view "$2" --json labels --jq '.labels[].name' 2>/dev/null | grep -qx "$3"
 }
+# A human parks an issue with `blocked` or `needs-human` (HUMAN.md section 8). Lists of new work already leave such
+# issues out. The worker's "fix" path and the reviewer ask here, so the park also holds a PR that is already open
+# (workflow review P3, 2026-11-22). When the labels cannot be read, the issue counts as held: nothing is fixed or
+# merged on a guess.
+ISSUE_HOLD=""
+issue_hold() { # ISSUE [approved] -> 0 when the issue must be left alone now; ISSUE_HOLD says why ("is labeled blocked").
+               # With "approved" as the second argument, a missing `approved` label holds it too.
+  local labels
+  ISSUE_HOLD=""
+  if ! labels="$(gh issue view "$1" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"; then
+    ISSUE_HOLD="has labels that cannot be read (GitHub error)"; return 0
+  fi
+  case ",$labels," in
+    *,blocked,*) ISSUE_HOLD="is labeled blocked" ;;
+    *,needs-human,*) ISSUE_HOLD="is labeled needs-human" ;;
+    *) if [ "${2:-}" = approved ]; then case ",$labels," in *,approved,*) ;; *) ISSUE_HOLD="is not labeled approved" ;; esac; fi ;;
+  esac
+  [ -n "$ISSUE_HOLD" ]
+}
 ready_issues() { # CODE -> "number<TAB>title", lowest number first; team-authored, approved, not parked
   gh issue list --state open --label approved --label "lane:$1" --limit 100 \
     --json number,title,labels,author \

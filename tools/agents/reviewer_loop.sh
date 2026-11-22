@@ -177,6 +177,14 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     [ "$trc" = 0 ] || { echo "Test output (tail):"; echo '```'; tail -40 "$d/tests.log"; echo '```'; echo; }
     grep -v '^VERDICT: ' "$d/model.txt"; } > "$d/body.md"
 
+  # A human may have parked the issue (blocked, needs-human, approved removed) while the review ran. Then no PASS
+  # is posted and nothing is merged; the PR is reviewed again once the label is cleared (P3).
+  if [ "$v" = PASS ] && issue_hold "$issue" approved; then
+    warn "PR #$pr: the review passed, but issue #$issue $ISSUE_HOLD now; no verdict posted, nothing merged"
+    gh pr comment "$pr" --body "HELD: the automated review of \`$short\` passed, but issue #$issue $ISSUE_HOLD, so no verdict was posted and nothing was merged. The reviewer loop reviews this PR again once a human clears that." >/dev/null 2>&1
+    return 1
+  fi
+
   case "$v" in
     PASS)
       verdict "$pr" "$short" "PASS" "review:pass" "$d/body.md"
@@ -240,6 +248,11 @@ while :; do
         *,review:changes,*) why="sent back to the worker (review:changes)" ;;
       esac
       [ -z "$why" ] && [ "$(counter_get "reviewed-pr-$n")" = "$sha" ] && why="already reviewed at $short on this machine"
+      # A PR is left alone while a human has parked its issue with `blocked` or `needs-human` (P3).
+      if [ -z "$why" ]; then
+        linked="$(pr_issue_number "$n")"
+        [ -n "$linked" ] && issue_hold "$linked" && why="issue #$linked $ISSUE_HOLD"
+      fi
     fi
     if [ -n "$why" ]; then say "PR #$n $branch @ $short: skip, $why"
     else
