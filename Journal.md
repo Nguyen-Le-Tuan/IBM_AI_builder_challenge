@@ -115,6 +115,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-018 | 2026-11-16 | **Contract conventions**, written into `contracts/README.md`.<br>**(a)** Offsets count UTF-16 code units; `end` is exclusive. (Le Tuan)<br>**(b)** `color` has five values: `matches`, `changed`, `contradicts`, `time_mismatch`, `not_found`. (Le Tuan)<br>**(c)** `POST /checks` takes `{"post_text", "source_url"}`, frozen in `contracts/check_request.example.json`. `post.post_id` and `post.created_at` are optional; `post.platform` is `"web"` for a selection on an ordinary page. (Claude, delegated)<br>**(d)** Source-link discovery: the nearest `http(s)` link in the selection's container whose **origin** differs from the page's origin; if there is none, the paste-URL prompt. The fixture serves the feed and the source pages from two local ports, so the product needs no special case for it. (Claude, delegated)<br>**(e)** The development backend is `http://127.0.0.1:8000`. The deployment host stays `OPEN`. | Le Tuan; (c) and (d) Claude (Le Tuan-delegated) | `DECIDED` |
 | D-019 | 2026-11-16 | **Scope, after the 2026-11-12 proposals** (§15).<br>**Accepted:** the "lost at which hop" scene on the open-access path only; the "Copy evidence note" button; stage-by-stage progress in the UI; Docling for open-access PDFs; a Granite adapter behind the provider interface; dropping the Wührl et al. check and the SPICED run.<br>**Stretch, only after the walking skeleton and the pipeline stages are merged:** Granite Guardian as a second groundedness check; the "works anywhere" moment on a real page; writer mode.<br>**Not decided here:** IBM Cloud Code Engine (deployment host, `OPEN`); freezing the held-out set early or below ~40 posts, which changes D-006 (b) and is a sampling decision for the humans.<br>**(Le Tuan) Image posts are in the contest build**, with OCR in the browser so the image stays on the device. This widens D-006 and the data-handling rule in `CLAUDE.md`, which a human edits before any image code is approved. It is planned after the walking skeleton.<br>**(Le Tuan) Chrome Web Store:** publish if time allows; it never blocks the submission. | Le Tuan; the accept/stretch split by Claude (Le Tuan-delegated); teammates to confirm | `DECIDED` |
 | D-020 | 2026-11-16 | **Owners and process.**<br>**(a)** Workstream owners are the lanes in `tools/agents/config.sh`. Each member gives the minimum hours; the effort goes into keeping the agent workflow fed with scope and decisions.<br>**(b)** `HUMAN.md` H1 to H10 are agreed. The first night runs every lane, as far as B2's review capacity allows (this replaces the one-lane pilot in H9).<br>**(c)** Lock files do not count toward the reviewer's 1500-line diff limit.<br>**(d)** Lane C1's test command runs `fixture/check.sh` once it exists.<br>**(e)** **Brian** chooses the low-rights sources and writes the posts for the real fixture (D-006 demo stage (a)). Whether Brian then still counts as a blind labeler is `OPEN`. | Le Tuan (reported to Claude; teammates to confirm) | `DECIDED` |
+| D-021 | 2026-11-22 | **Workflow review: proposals P1 to P9 are approved.** They change `tools/agents/` only.<br>**(P1)** PR tests run without the laptop's GitHub login.<br>**(P2)** The reviewer tests the PR merged with `dev` and merges only the commit it reviewed.<br>**(P3)** `blocked` and `needs-human` on an issue also hold its open PR.<br>**(P4)** The reviewer checks the PR's author and scans the diff for secrets.<br>**(P5)** The Bob budget counts per lane and per day; quota errors are read from Bob's own errors.<br>**(P6)** The label `pause` on the AGENT BOARD issue pauses every loop.<br>**(P7)** `preflight.sh` fails on Git Bash, MSYS and Cygwin.<br>**(P8)** `reviewer_loop.sh --rereview`, and the digest on any stop.<br>**(P9)** The lane pre-check's text goes into the pull request.<br>They take effect when a human merges the branch `tools/workflow-review-2026-11-22` into `main` and the loops are restarted. Details in §15 (2026-11-22, Workflow review). | Team (reported by Truyen Anh; teammates to confirm) | `DECIDED` |
 
 ---
 
@@ -1470,3 +1471,86 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - `HUMAN.md` is a humans-only file, so a human ticks the section 5 checkbox.
 
 **Plan updates.** §1–§14 unchanged.
+
+### 2026-11-22 — Truyen Anh (+ Claude) — Workflow review
+
+**Input.** Truyen Anh's Claude (B2) ran `prompts/agent_workflow/workflow_review_b2.md` in two sessions on 2026-11-22. Phase 1 was read-only and ended with a report in the chat. Truyen Anh then reported that the team approved all nine proposals, P1 to P9 (D-021), and asked for Phase 2 under three conditions: a separate git worktree, a scratch state folder for every test and dry run, and one pull request into `main` that Claude does not merge. The reviewer loop and the B1 worker loop were running live on Truyen Anh's laptop during the work, so nothing was allowed to reach them.
+
+**Phase 1 findings** (from the chat report; `VERIFIED` there by reading the scripts, with `gh`, or by running a command, unless marked). The proposal that answers each one is in brackets.
+
+1. **PR tests ran with the laptop's real GitHub login** [P1]. `clean_run` removed the token variables, but `gh` read its token from the keyring and git asked the `gh` credential helper. Checked again in Phase 2: `env -u GH_TOKEN -u GITHUB_TOKEN gh api user` answered `Anh-08`, and `git ls-remote` over https worked.
+2. **`main` was not protected.** Resolved by Le Tuan on 2026-11-22 (entry above).
+3. **On Windows outside WSL the Bob guard does nothing** [P7]. Bob Shell 2.1.0 runs its commands through PowerShell there (read in its code), and `preflight.sh` still reported "ok".
+4. **The reviewer did not test what it merged** [P2]. It tested the PR's head alone, and `gh pr merge --squash` took whatever the head was at merge time.
+5. **`blocked` did not hold an open PR** [P3]. The reviewer checked only `approved` and the lane label, and the worker still sent Bob to fix a `review:changes` PR whose issue was blocked. `HUMAN.md` section 8 names `blocked` as the remote stop.
+6. **Two checks that `AGENTS.md` section 4 lists were missing in the reviewer** [P4]: the secret scan and the author check.
+7. **The Bob budget counted per start of the loop, not per night** [P5]. Six B1 counters existed for the night of 2026-11-15 to 16.
+8. **The quota check could fire by mistake** [P5] (`HYPOTHESIS` in Phase 1, reproduced in Phase 2 with a fake Bob): it searched Bob's whole output, including the prompt and tool results, for words such as `429`.
+9. **No way to review a PR again** after a human removed `needs-human`, and **no digest when the loop was stopped with Ctrl+C** [P8].
+
+Phase 1 also answered the questions in the prompt. In short:
+- The `stream-json` parser in `live.py` matches Bob Shell 2.1.0's renderer, so no paid test run is needed.
+- Throughput is limited by how long the loops run and by approved issues, not by the poll interval.
+- A pre-check that says NEEDS-HUMAN should not block the PR, but its text should be visible [P9].
+- Lane C1 has already run the worker loop live (PR #10 was opened by `brian-chin22`). Lane D1 on Windows should use WSL.
+- From the original `hackathon-orchestrator` skill, only the remote pause switch [P6] and the digest [P8] were proposed. Not proposed, because they break this repository's rules: a waker that lets Claude or Codex write code, a proxy that answers scope questions or merges, and generated rule files.
+
+**Done by Claude** (process tooling in `tools/agents/`, not product code, so not in `bob_log/`). Branch `tools/workflow-review-2026-11-22`, cut from `main` at 752dece, one commit per proposal:
+
+- **P1** `clean_run` gives `gh` dummy tokens and an empty config folder, and makes git ignore the global config. PR tests on the worker's and the reviewer's laptop can no longer act on GitHub as the person who runs the loop.
+- **P2** The review clone holds the PR's head merged with `dev`. A conflict goes to `needs-human` before any test or model call. The merge uses `--match-head-commit`; when the head moved during the review, nothing is merged and the new head is reviewed on the next pass.
+- **P3** A PR whose issue carries `blocked` or `needs-human` is skipped by the reviewer, and checked once more before a PASS is posted. The worker starts no fix run for such an issue, nor for one that lost `approved`.
+- **P4** The reviewer sends a PR to `needs-human` when its author is not the lane's owner, or when an added line matches the secret pattern the worker already uses. The comment names the file and never repeats the match.
+- **P5** The budget counts per lane and per day. A restart no longer resets it, and a dry run does not touch it. The quota check reads only Bob's plain output lines and its `error` events.
+- **P6** While the AGENT BOARD issue (#1) carries the label `pause`, both loops start no Bob run, no review and no merge. They keep running and look again at every check, so removing the label resumes them. `setup_repo.sh` creates the label, `preflight.sh` warns when it is missing, and `status.sh` shows the pause.
+- **P7** `preflight.sh` reports a FAIL on Git Bash, MSYS and Cygwin, with the advice to use WSL, and prints no "ok" for the guard there.
+- **P8** `reviewer_loop.sh --rereview <PR>` makes the loop review a PR once more; it also works while a loop is running. The digest is posted on Ctrl+C, `stop.sh --now` and a closed terminal as well.
+- **P9** The lane pre-check's text goes into the PR body, or into the `UPDATED` comment on a later round.
+
+**Choices Claude made inside the proposals** (`RECOMMENDED`; a member may object, and that becomes a decision):
+
+- **P5: a budget day runs from noon to noon, local time**, so that one night is one day. With calendar days, a restart after midnight would hand out a second budget in the same night.
+- **P6: pausing waits, it does not stop.** The loops stay up, so the label can also resume them from a phone. A label that cannot be read counts as a pause.
+- **P3: a held PASS is not posted.** When the issue is parked while a review runs, the reviewer posts a short `HELD` comment instead, and reviews again later. That costs one more model review.
+- **P8: `--rereview` also forgets the count of failed rounds** and removes `review:pass` and `review:changes`. It never removes `needs-human`: a human does that.
+- **P9: the text sits in a code block** and is never given to the reviewer model, so the reviewer stays independent of the lane's own model.
+- **P1 is not a sandbox.** Code that resets the variables on purpose, uses an SSH key, or finds a credential helper in the system git config still reaches GitHub. The rulesets on `main` and `dev` remain the guarantee.
+
+**Tested** (`VERIFIED`, Truyen Anh's Ubuntu laptop, 2026-11-22, `gh` 2.46.0, Bob Shell 2.1.0 installed; no `bob run` was started). Every test and dry run used a scratch state folder and a scratch env file. No STOP file, lock or counter reached the live loops, which kept running.
+
+- `bash -n` on every script. `shellcheck`: the same findings as on `main`, plus one more note of a kind already present (SC2016).
+- **P1 with the real `gh` and git.** Under the new `clean_run`, `gh api user` answers "Bad credentials", `git ls-remote` and `git push --dry-run` over https fail for lack of credentials, and the global git config is empty. The three lane test commands still pass under it: C1 77 checks, B1 exit 0, A1 13 tests.
+- **A sandbox, kept outside the repository.** It is a throwaway repository with a fake `gh` (issues, PRs and labels in a file; real git for diffs, clones and squash merges), a fake `bob` and a fake `claude`. The real loop scripts ran in live mode against it: 34 scenarios with 128 checks, all passed on the final commits. They cover, per proposal:
+  - P1: what PR test code sees in the worker's gate and in the reviewer;
+  - P2: `dev` moves after the PR was opened; a change on `dev` that breaks the PR; a push during the review; a conflict;
+  - P3: `blocked`, `needs-human` and a removed `approved`, before and during a review, for the reviewer and for the worker's fix path; labels that cannot be read;
+  - P4: a PR opened by another account; a hand-opened PR with something like an API key; the worker's own check still works; no hit on the five PRs already merged into `dev`;
+  - P5: two starts add up; a dry run changes nothing; the cap holds after a restart; the noon boundary; a real and a false quota error;
+  - P6: pause before and during work, an unreadable label, and a loop that waits and resumes by itself;
+  - P7: a stand-in `uname` that reports `MINGW64_NT`;
+  - P8: `--rereview` alone, in a dry run and while a loop runs; the digest after Ctrl+C in a pseudo-terminal, `stop.sh --now` and a closed terminal;
+  - P9: the PR body, the `UPDATED` comment, hostile pre-check text, `PRECHECK=none` and a pre-check without a verdict.
+- **Old scripts against the same sandbox.** The scenarios for P2 and P5 fail there as the findings predict: the PR is merged although `dev` plus the PR fails its tests, the PR is merged at a head nobody reviewed, the lane pauses after an unrelated Bob failure, and the budget does not add up across starts.
+- **Stopping a fake Bob run**, as on 2026-11-19: Ctrl+C in a pseudo-terminal ended the loop in 1.4 s, a closed terminal in 1.4 s and `stop.sh --now` in 2 s, each with no fake Bob process left and nothing pushed.
+- **Dry runs against the real repository**: the reviewer, the workers A1, B1, C1 and D1 (D1 would resume issue #6), `status.sh`, and `preflight.sh B1 --reviewer`, which ends with GO and warns that the label `pause` does not exist yet.
+
+**Not tested:**
+- anything live on GitHub with the new scripts: a real `gh pr merge --match-head-commit`, the real `pause` label, a real digest posted on Ctrl+C, a real `--rereview`;
+- a real `bob run`, and a real Claude or Codex review, with the new scripts;
+- macOS and Windows. P7 was tested on Ubuntu with a stand-in `uname` only;
+- the fake `gh` answers as Claude understands GitHub to answer. Where the scripts depend on an exact GitHub reply, only a live run shows it.
+
+**Found, not fixed** (outside P1 to P9):
+- The reviewer shows an empty title for a PR without labels, and the model's `facts.txt` lacks it (`VERIFIED` in the live log for PRs #18, #20 and #21). Cause: the list is read with a tab as separator, and bash merges the two tabs around the empty label field.
+- Outside a terminal, a loop that waits notices `stop.sh --now` only after up to 30 s. In a terminal it takes 1 s.
+- `tools/agents/config.sh` still says `NIGHT_BUDGET` is "per lane per loop start", and `setup_repo.sh` still describes `approved` as "humans only" (older than D-014).
+
+**For the humans.**
+1. A member other than Truyen Anh reviews and merges the pull request (the ruleset on `main` asks for one approval).
+2. After the merge, every laptop pulls `main` and restarts its loops. A loop that is running keeps the old code until then.
+3. The repo owner runs `tools/agents/setup_repo.sh --apply`, or `gh label create pause`. Until the label exists, the loops cannot be paused from GitHub.
+4. The cap of 10 Bobcoins and 8 runs now holds per lane for a whole day. If that is too tight for the last days before the freeze, a human raises it in `config.sh` (H4).
+5. `HUMAN.md` sections 8, 9 and 11, the label table in `AGENTS.md` section 5 and one comment in `config.sh` describe the old behaviour. They are humans-only files; the pull request suggests the text.
+6. Lane D1 on Windows: `preflight.sh` now fails outside WSL.
+
+**Plan updates.** §2: D-021. §1 and §3–§14 unchanged.

@@ -64,6 +64,28 @@ nap() { # SECONDS [WHAT] ; waits, with a countdown on a terminal; returns early 
   fi
 }
 
+# --- Remote pause ---------------------------------------------------------------------------------------------
+# While the AGENT BOARD issue carries the label `pause`, every loop on every laptop starts nothing new: no Bob run,
+# no review, no merge (workflow review P6, 2026-11-22). Any team member sets or removes the label, from a phone too:
+#   gh issue edit <BOARD_ISSUE> --add-label pause        gh issue edit <BOARD_ISSUE> --remove-label pause
+# A step that is already running finishes; stop.sh --now on the laptop still cuts it off. The loops keep running and
+# look again at every check, so removing the label is enough to resume. When the label cannot be read, the loops
+# wait as well: a switch that may be on counts as on.
+PAUSE_LABEL="${PAUSE_LABEL:-pause}"
+pause_state() { # -> on | off | unknown
+  local labels
+  [ -n "${BOARD_ISSUE:-}" ] || { echo off; return 0; }
+  if ! labels="$(gh issue view "$BOARD_ISSUE" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"; then echo unknown; return 0; fi
+  case ",$labels," in *,"$PAUSE_LABEL",*) echo on ;; *) echo off ;; esac
+}
+paused() { # WHO -> 0 when the loop must start nothing now (and says why); 1 when it may go on
+  case "$(pause_state)" in
+    on) warn "$1: PAUSED by the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE. Nothing new starts until a team member removes the label."; return 0 ;;
+    unknown) warn "$1: the label '$PAUSE_LABEL' on issue #$BOARD_ISSUE cannot be read (GitHub error), so nothing new starts until it can."; return 0 ;;
+  esac
+  return 1
+}
+
 # --- Long steps, shown live -------------------------------------------------------------------------------
 # watch_step MODE LABEL BASE -- CMD...
 #   Runs CMD with stdout and stderr shown live through live.py (MODE: bob | claude | plain) and kept in files:
@@ -101,10 +123,12 @@ on_signal() { # NAME
   done
   while [ -n "$WATCH_PID" ] && kill -0 "$WATCH_PID" 2>/dev/null && [ "$n" -lt 40 ]; do sleep 1; n=$(( n + 1 )); done
   end_children TERM; sleep 1; end_children KILL
+  [ -n "$STOP_HOOK" ] && "$STOP_HOOK"
   log "stopped ($1).${STOP_NOTE:+ $STOP_NOTE}"
   exit 130
 }
 STOP_NOTE=""   # one line a loop adds to its "stopped" message
+STOP_HOOK=""   # a function a loop wants run once its step has ended, before it exits (the reviewer posts its digest)
 force_stop() { trap - INT TERM HUP; end_children KILL; log "forced stop"; exit 130; }
 install_stop_handler() { trap 'on_signal INT' INT; trap 'on_signal TERM' TERM; trap 'on_signal HUP' HUP; }
 
@@ -119,12 +143,23 @@ clean_env() {
 }
 # The same with a time limit. `env` and `timeout` can only start programs, not shell functions,
 # so `clean_env run_with_timeout ...` fails with exit 127 (seen on the first live run, 2026-11-16).
+#
+# PR code and tests also lose this laptop's GitHub login (workflow review P1, 2026-11-22). Removing the variables
+# was not enough: gh still read its token from the keyring and git still asked `gh auth git-credential`, so
+# `env -u GH_TOKEN -u GITHUB_TOKEN gh api user` answered as the laptop's owner, push rights included. Now:
+#   - gh gets dummy tokens (it uses a token from the environment before the keyring) and an empty config folder;
+#   - git ignores ~/.gitconfig, which is where `gh auth setup-git` puts the credential helper.
+# Like the Bob guard, this stops mistakes; it is not a sandbox. Code that resets these variables on purpose, or that
+# uses an SSH key or a credential helper from the system git config, still reaches GitHub as you. The rulesets on
+# main and dev (HUMAN.md section 5) are the guarantee.
 clean_run() { # SECONDS CMD...
-  local s="$1" args=() v; shift
+  local s="$1" args=() v nogh="$STATE_DIR/no-gh-config"; shift
   for v in $SECRET_ENV_VARS; do args+=(-u "$v"); done
+  mkdir -p "$nogh" && rm -f "$nogh/hosts.yml"
   # PYTHONPATH and PYTHONHOME are dropped too: on a laptop with ROS, PYTHONPATH made pytest load a ROS plugin
   # inside the lane's venv and abort with exit 3 before any test ran (reviewer's laptop, PR #9, 2026-11-16).
-  run_with_timeout "$s" env "${args[@]}" -u PYTHONPATH -u PYTHONHOME "$@"
+  run_with_timeout "$s" env "${args[@]}" -u PYTHONPATH -u PYTHONHOME \
+    GH_TOKEN=blocked-for-tests GITHUB_TOKEN=blocked-for-tests GH_CONFIG_DIR="$nogh" GIT_CONFIG_GLOBAL=/dev/null "$@"
 }
 
 # Guard for the Bob worker. Under `bob run` every tool call is pre-approved, and the deniedCommands list in Bob's
@@ -291,6 +326,25 @@ gh_login() { gh api user --jq .login 2>/dev/null; }
 has_label() { # issue|pr NUMBER LABEL
   gh "$1" view "$2" --json labels --jq '.labels[].name' 2>/dev/null | grep -qx "$3"
 }
+# A human parks an issue with `blocked` or `needs-human` (HUMAN.md section 8). Lists of new work already leave such
+# issues out. The worker's "fix" path and the reviewer ask here, so the park also holds a PR that is already open
+# (workflow review P3, 2026-11-22). When the labels cannot be read, the issue counts as held: nothing is fixed or
+# merged on a guess.
+ISSUE_HOLD=""
+issue_hold() { # ISSUE [approved] -> 0 when the issue must be left alone now; ISSUE_HOLD says why ("is labeled blocked").
+               # With "approved" as the second argument, a missing `approved` label holds it too.
+  local labels
+  ISSUE_HOLD=""
+  if ! labels="$(gh issue view "$1" --json labels --jq '[.labels[].name] | join(",")' 2>/dev/null)"; then
+    ISSUE_HOLD="has labels that cannot be read (GitHub error)"; return 0
+  fi
+  case ",$labels," in
+    *,blocked,*) ISSUE_HOLD="is labeled blocked" ;;
+    *,needs-human,*) ISSUE_HOLD="is labeled needs-human" ;;
+    *) if [ "${2:-}" = approved ]; then case ",$labels," in *,approved,*) ;; *) ISSUE_HOLD="is not labeled approved" ;; esac; fi ;;
+  esac
+  [ -n "$ISSUE_HOLD" ]
+}
 ready_issues() { # CODE -> "number<TAB>title", lowest number first; team-authored, approved, not parked
   gh issue list --state open --label approved --label "lane:$1" --limit 100 \
     --json number,title,labels,author \
@@ -344,17 +398,27 @@ worktree_dir() { printf '%s/%s-%s' "$(dirname "$REPO_ROOT")" "$(basename "$REPO_
 changed_files() { # DIR -> every modified, added, deleted or untracked path
   git -C "$1" status --porcelain --untracked-files=all | sed 's/^...//; s/^.* -> //; s/^"//; s/"$//'
 }
+# What looks like a secret in an added line. The worker checks it before a commit, and the reviewer on every PR,
+# because a PR opened by hand never passed the worker's check (workflow review P4, 2026-11-22).
+SECRET_REGEX="BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret|token|passw(or)?d)[\"' ]*[:=][\"' ]*[A-Za-z0-9_/+-]{20,}"
 secret_hits() { # DIR -> 0 when the staged diff adds something that looks like a secret
-  git -C "$1" diff --cached -U0 | grep -E '^\+' | grep -E -i -q \
-    "BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|(api[_-]?key|secret|token|passw(or)?d)[\"' ]*[:=][\"' ]*[A-Za-z0-9_/+-]{20,}"
+  git -C "$1" diff --cached -U0 | grep -E '^\+' | grep -E -i -q "$SECRET_REGEX"
+}
+diff_secret_files() { # a unified diff on stdin -> the files whose added lines look like a secret; never the lines themselves
+  awk '/^diff --git /{f = $0; sub(/^diff --git a\/.* b\//, "", f); hdr = 1; next}
+       /^@@/{hdr = 0; next}
+       !hdr && /^\+/{print f "\t" $0}' | grep -E -i "$SECRET_REGEX" | cut -f1 | sort -u
 }
 
 # Commit, push and open the PR for work that is sitting in a working tree.
 # Bob never does these steps; this function does, and only for files the lane owns.
-# Args: CODE ISSUE TITLE BRANCH DIR NOTE   (NOTE is one line about who wrote the change)
+# Args: CODE ISSUE TITLE BRANCH DIR NOTE [EXTRA_FILE]
+#   NOTE is one line about who wrote the change. EXTRA_FILE holds text that is added to the pull request: to its
+#   body when the PR is opened, to the UPDATED comment when it already exists (the lane pre-check, P9).
 submit_work() {
-  local code="$1" issue="$2" title="$3" branch="$4" dir="$5" note="$6"
+  local code="$1" issue="$2" title="$3" branch="$4" dir="$5" note="$6" extra=""
   local files bad tid body pr sha url
+  [ -n "${7:-}" ] && [ -s "$7" ] && extra="$(cat "$7")"
   step "$code #$issue: submitting the work (commit, push, pull request)"
   files="$(changed_files "$dir")"
   if [ -z "$files" ]; then log "$code #$issue: nothing to submit"; return 3; fi
@@ -388,12 +452,16 @@ submit_work() {
 
 $note
 
-Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $BASE_BRANCH."
+Lane $code. Reviewed by tools/agents/reviewer_loop.sh before it can merge into $BASE_BRANCH.${extra:+
+
+$extra}"
     say "opening a pull request into $BASE_BRANCH"
     url="$(act gh pr create --base "$BASE_BRANCH" --head "$branch" --title "$title" --body "$body")" || { warn "$code #$issue: gh pr create failed"; return 1; }
   else
     say "PR #$pr already exists; adding an UPDATED comment and removing review:changes"
-    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note" >/dev/null || { warn "$code #$issue: gh pr comment failed"; return 1; }
+    act gh pr comment "$pr" --body "UPDATED by $code at $sha. $note${extra:+
+
+$extra}" >/dev/null || { warn "$code #$issue: gh pr comment failed"; return 1; }
     act pr_label_remove "$pr" "review:changes"
     url="PR #$pr"
   fi
