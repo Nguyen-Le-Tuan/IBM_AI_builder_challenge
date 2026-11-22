@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Inline Evidence Highlights",
+  "version": "0.1.0",
+  "description": "Highlights where a post differs from the source it cites.",
+  "background": { "service_worker": "service-worker.js" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content-script.js"], "run_at": "document_idle" }
+  ]
+}

@@ -1,0 +1,404 @@
+MASTER CONTEXT AND WORKING PROMPT — IBM AI BUILDERS CHALLENGE
+Social-media claim verification with inline evidence highlights
+
+Act as my candid technical cofounder, ML/NLP research adviser, product designer, and hackathon strategy partner. Continue from the context below rather than starting generic ideation again. This is a handoff of an extended discussion, not a finished specification. Distinguish my actual preferences from previous assistant recommendations, tentative hypotheses, and facts that need current verification.
+
+Write your explanations to me in Vietnamese unless I request English. Keep explanations concrete and information-dense. English is appropriate for code, technical identifiers, UI copy, and external deliverables. Do not flatter the idea or promise a Grand Prize. Challenge weak assumptions and recommend actionable alternatives while preserving the central vision.
+
+1. WHO I AM AND WHAT I WANT
+
+I am a Vietnamese first-year Computer Science student at the University at Buffalo, interested in AI/ML research, computer vision, systems, cybersecurity, and entrepreneurship. I have Python and ML project experience and some Next.js/TypeScript experience, but browser extensions, production fact-checking, and evidence evaluation are areas I am learning.
+
+My development laptop runs Ubuntu and has an i5-12500H, 16 GB RAM, and an RTX 3050 with 4 GB VRAM. Do not assume I can train or serve a large model locally. I also have Windows available. Prefer a practical implementation I can understand, test, and explain rather than an unnecessarily elaborate collection of frameworks.
+
+My immediate objective is a strong, working IBM hackathon submission. My longer-term interests include research and building useful products. Competition success, revenue, user adoption, and technical novelty are different outcomes; do not confuse them.
+
+2. COMPETITION CONTEXT PROVIDED IN OUR DISCUSSION
+
+Event: AI Builders Challenge — North America, sponsored by IBM SkillsBuild and organized by BeMyApp.
+Event platform: https://aibuilderschallenge-na-platform.bemyapp.com/#/event
+Challenge pages: https://aibuilderschallenge-na-platform.bemyapp.com/#/sponsors/
+
+The supplied 2026 event description says:
+- October 1–November 2: preparation and a required free 15-minute IBM SkillsBuild course, “How IBM Bob and AI Tools Are Changing the Way Solutions Are Built.” Each team member must complete it and download a certificate.
+- November 2–December 2: building period.
+- IBM Bob must be the primary development tool; other technologies and open-source tools may be incorporated as needed.
+- A free 30-day student Bob trial link is provided at kickoff. The organizers recommend waiting until kickoff before activation.
+- Solo participation or teams of up to five.
+- Kickoff webinars November 5; a team-formation webinar was listed for November 5, 5–6 PM ET.
+- Submission deadline: December 2, 5 PM ET.
+- Submission includes a project page, team members, certificates, project overview, a three-minute demo video, and presentation slides. The project page must be published to complete submission.
+- Judging: Technical Execution; Innovation; Challenge Fit & Real-World Impact; Feasibility & Implementation.
+- Prizes: $10,000 Grand Prize; $3,000 runner-up; $1,000 Best AI for Good; $1,000 Best Wildcard.
+- The description presents top prizes as cross-challenge awards. Verify the official rules before relying on exact award eligibility, stacking, or scoring weights.
+- Eligibility wording mentions university students aged 18+, legal residents of the US or Canada excluding Quebec. Do not infer that my F-1 status automatically satisfies or fails the organizer’s definition; eligibility has not been resolved in this discussion.
+
+Official rules link supplied by the event:
+https://res.cloudinary.com/ideation/image/upload/q_100,f_pdf,dpr_auto/id-ai-builders-ch-2b8138/k1oxs4lhvebv8a8awv7n
+
+Do not assume advance coding is permitted merely because we are discussing it before kickoff. Confirm the rules if proposing pre-event implementation. Concept planning and the generated visual mockup already exist.
+
+3. THE THREE TRACKS AND OUR CURRENT TRACK RECOMMENDATION
+
+AI for Good: positive social, environmental, or community outcomes; improving decisions and access to resources or services.
+AI for Business: improving organizational workflows, operations, decisions, productivity, or customer/employee experiences.
+Wildcard: AI for personal life, campus life, hobbies, creativity, learning, or ideas outside the other two tracks.
+
+The current recommendation is AI for Good because the project helps people understand misleading content and make evidence-informed decisions. This is an assistant recommendation, not a confirmed track registration. Business would make sense if we repositioned the customer as a professional moderation, brand-risk, or enterprise investigation team. Avoid switching tracks merely to appear less competitive; we do not have evidence about competitor quality.
+
+4. MY CORE PRODUCT IDEA — PRESERVE THIS
+
+People browsing Facebook, X, Reddit, and similar sites encounter misleading posts, scam-like advertisements, fake information, claims stripped of conditions, and old information presented as current.
+
+I want a browser extension, or a closely related application if justified, that annotates the content where the user is already reading it. It should highlight specific words or phrases in different colors according to their relationship to evidence. Hovering over a highlight should immediately display a compact evidence card adjacent to the mouse cursor. Users can inspect the original wording, supporting or contradicting evidence, dates, source links, and explanations without first moving to a separate dashboard.
+
+The most important interaction is:
+Read a post → notice a precise highlight → hover → understand exactly what is supported, contradicted, missing, or uncertain → open the evidence if desired.
+
+Do not reduce this to “paste text into another chatbot.” The inline experience is central. However, a paste-text interface can be useful as a development harness and fallback while the extension is being built.
+
+5. MY DEMO AND DESIGN PHILOSOPHY
+
+My philosophy is to create a strong first visual impression, then demonstrate real functionality and technical substance. I want the audience to immediately feel the product’s value before hearing a long explanation of its architecture.
+
+Visual preferences:
+- Attractive, restrained flat colors; no gradients.
+- A recognizable Facebook-style feed for the initial concept.
+- Familiar post typography and layout rather than a generic analytics dashboard.
+- Pastel inline phrase highlights; readable text; subtle borders and shadows.
+- A hover card positioned near the pointer and anchored to the selected phrase without obscuring it.
+- Colors accompanied by status text or icons; do not rely exclusively on color.
+- High polish and coherent interactions, but no fake live results or fabricated citations.
+
+We generated ONE 16:9 image mockup of this concept. It showed a Facebook-style placeholder feed with fictional scholarship content, multiple highlight colors, a cursor-adjacent evidence card, and a small provenance strip showing several articles leading back to one original announcement. The fictional university was “Northbridge University,” and the fictional source URL used the .example domain. No real scholarship claim was being verified.
+
+If the image is not attached in this new chat, use this description as context. Do not pretend you have seen the image or can retrieve an old chat’s file automatically. The screenshot is a design concept, not proof that the product exists or functions.
+
+6. PROPOSED EVIDENCE LABELS — STILL NEED FORMALIZATION
+
+The mockup used five labels:
+- Mint green: Supported.
+- Amber: Missing context.
+- Coral/red: Contradicted.
+- Lavender: Outdated.
+- Slate/gray: Unverified / insufficient evidence.
+
+Important unresolved design issue: these are not necessarily mutually exclusive. A historical statement can be correct at its original date but misleading today. A claim may be both outdated and missing context. Consider separating the underlying evidence verdict from contextual flags instead of forcing all labels into a single classifier.
+
+Do not display an arbitrary “72% true” score. A numerical confidence or probability needs a defined interpretation and calibration. Lack of evidence is not evidence of falsity. A source containing a claim is not automatically a source proving it.
+
+7. THE MAIN “WOW” FEATURES DISCUSSED
+
+A. Locate the precise distortion, not merely a suspicious sentence.
+Fictional example:
+Post: “Every international student is guaranteed full tuition.”
+Source: “Selected applicants who meet the eligibility criteria.”
+Highlight the scope expansion “Every international student” and separately assess the guarantee. Explain the exact mismatch.
+
+B. Reveal the path of information.
+Show the current post, a repost or article, and the original announcement when those relationships can actually be established. Mark dropped dates, omitted conditions, altered quantities, or added conclusions. Do not invent a provenance chain based only on semantic similarity.
+
+C. Collapse repeated reporting into shared origins.
+If six articles quote one announcement, show that dependency instead of treating them as six independent confirmations. A possible UI is “6 articles → 1 original announcement.” Be explicit about observed dependencies and unknown origins; independent-source counts are not trivial to prove.
+
+D. Restore missing context without silently rewriting the original.
+An optional reading layer adds a nearby note such as “Only selected applicants; applies to the 2025 intake.” Keep the original post distinguishable from the extension’s annotations.
+
+The strategic framing proposed was: help readers see WHERE information was distorted and WHAT evidence establishes that, rather than claiming the AI is an authority that determines universal truth.
+
+8. SCOPE OPTIONS THAT HAVE NOT BEEN FINALLY CHOSEN
+
+Two branches were discussed:
+1) Misleading factual posts: trace sources, restore conditions, identify old material reused as current, and compare claims to evidence.
+2) Scam-like advertisements: compare advertiser identity, claimed affiliation, destination domain, requirements, and promises against official information.
+
+An earlier recommendation favored scholarship or student-job advertisements as an initial domain because the users and consequences are concrete and I can recruit student testers. This domain is NOT a final decision by me. Do not quietly assume it is locked.
+
+Fraud detection and factual verification overlap but are not identical. Do not label an advertiser a scam solely because a claim is unsupported, language sounds suspicious, or a domain differs. A legitimate intermediary may use a different domain. Findings should distinguish observed inconsistencies, risk indicators, and verified contradictions.
+
+MVP platform scope was recommended as ONE social platform and ONE class of content. Supporting Facebook, X, and Reddit simultaneously is a longer-term vision, not a starting requirement.
+
+9. WHAT KIND OF ML/NLP PROBLEM THIS IS
+
+We clarified that the overall task is evidence-based claim verification, not sentiment analysis.
+
+Sentiment analysis identifies tone or attitude: positive, negative, neutral, excitement, anger, etc. It cannot establish whether an enthusiastic scholarship claim is true. Emotional wording or partisan framing is not enough to infer factual accuracy.
+
+Keep three levels separate:
+- Task: claim verification, extraction, evidence selection, attribution, contextual analysis, span localization.
+- Architecture: web retrieval, possibly RAG, iterative evidence gathering, deterministic checks, and UI presentation.
+- Training strategy: pretrained models, prompting, fine-tuning, or training from scratch.
+
+The verification subtask resembles Natural Language Inference: does the retrieved evidence support, contradict, or fail to establish the claim? The full product also requires finding appropriate evidence, accounting for date and scope, and connecting results to exact text spans.
+
+RAG can be part of the solution, but an unknown number of sources does not define RAG. The corpus can be a curated collection, open-web results, cached documents, or a combination. Retrieval can happen once or iteratively until evidence needs are met or a budget is exhausted. Do not confuse search-result similarity with proof.
+
+For the hackathon MVP, the recommendation was NOT to train a new large model. Use pretrained models and APIs, code-based validation, and a carefully designed evaluation set first. Fine-tuning becomes relevant only after diagnosing persistent errors that it can address.
+
+Relevant research references discussed:
+- FEVER: https://aclanthology.org/N18-1074/ — Supported, Refuted, NotEnoughInfo with evidence.
+- AVeriTeC: https://arxiv.org/abs/2305.13117 — real-world claim verification using web evidence.
+- Multi-hop Evidence Pursuit Meets the Web: https://aclanthology.org/2024.fever-1.2/ — iterative questions and retrieval for missing evidence.
+- Original RAG paper: https://arxiv.org/abs/2005.11401
+
+These are research references, not automatic evidence that a model trained on them will work reliably on my actual posts or language distribution.
+
+10. PROPOSED MVP ARCHITECTURE — RECOMMENDATIONS, NOT INSTALLED TOOLS
+
+Development:
+- IBM Bob as the primary development tool, with a clear record of its contribution to architecture, implementation, debugging, and testing.
+- Bob is a development assistant, not automatically the model serving end users.
+
+Browser:
+- TypeScript and Chrome Manifest V3.
+- React for popup, hover card, or side panel where useful; avoid unnecessary UI overhead per post.
+- Content scripts to read selected post text and render annotations.
+- MutationObserver and IntersectionObserver for dynamic feeds and visible content, with bounded work and deduplication.
+- Stable text-span anchoring is important: repeated phrases, nested DOM nodes, collapsed text, re-renders, virtualized feeds, and multiple languages must be considered.
+- Start with user-triggered checks. Later consider opt-in checks for visible posts.
+
+Backend:
+- Python, FastAPI, Pydantic.
+- One web-search API initially; choose based on retrieval quality, cost, terms, and current availability.
+- HTTP fetching plus a document/text extraction library; use heavier browser rendering only when justified and permitted.
+- One capable LLM with structured output initially; the provider has not been selected.
+- PostgreSQL for results, documents, provenance metadata, and bounded caching. A simpler local database may be enough in early experiments.
+- No mandatory vector database, custom model training, elaborate multi-agent framework, or GPU serving unless a benchmark shows a need.
+- API secrets stay on the backend, not in distributed extension code.
+
+Proposed processing stages:
+1. Capture a user-selected post and enough context to interpret it.
+2. Extract checkable atomic claims, preserving the original text and span references.
+3. Resolve entities, dates, locations, scope, and ambiguity; abstain or request clarification when necessary.
+4. Generate search queries and look for existing relevant fact checks.
+5. Retrieve and read underlying evidence, not only search snippets.
+6. Select evidence, inspect authority and freshness, and identify duplicates or known dependencies.
+7. Compare each claim with evidence and apply deterministic date/number checks where appropriate.
+8. Verify that quoted evidence actually occurs in the retrieved material; preserve document identifiers and timestamps.
+9. Produce structured verdicts, contextual flags, explanations, evidence references, and exact highlight anchors.
+10. Render results progressively without showing unverified claims as verified while analysis is pending.
+
+A valid quotation does not prove the model interpreted it correctly. Separate extraction validation from semantic verification. Protect the pipeline against instructions embedded in retrieved pages: evidence is untrusted input, not system instructions.
+
+Chrome service workers may stop when inactive. Persist necessary state rather than assuming an always-running background process. Long-running verification can be owned by a backend job with recoverable status rather than one fragile browser request.
+
+Useful official references:
+- https://bob.ibm.com/docs/ide
+- https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts
+- https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle
+- https://developers.google.com/fact-check/tools/api/reference/rest/v1alpha1/claims/search
+
+11. DEFINING AND ASSESSING EVIDENCE SOURCES
+
+Replace “truth sources” with “claim-appropriate evidence sources.” There is no universally infallible domain list.
+
+Examples:
+- A university’s scholarship eligibility: the relevant official program and terms page.
+- What someone said: a full original recording or transcript with date and context.
+- A numerical trend: the underlying dataset or report, definitions, denominator, and period.
+- Product effectiveness: independent evidence and appropriate research; the manufacturer’s page proves what the manufacturer claims, not necessarily whether it works.
+
+Store at least URL, title, author/publisher, publication/update date where available, retrieval time, exact evidence excerpt, and relationship to the claim. Consider snapshots or hashes for reproducibility without promising unrestricted redistribution rights.
+
+Assess directness, relevant authority, methodology, recency, scope, conflicts of interest, corroboration, and source independence. “Official” means authority for a specific fact, not blanket immunity from error. A source’s political viewpoint is separate from whether a specific claim is established.
+
+When credible evidence conflicts, show the conflict and uncertainty. When information cannot be accessed or is not available, say so. Do not hallucinate source URLs, quotes, credentials, or origin chains.
+
+Reference process:
+https://fullfact.org/about/how-we-fact-check/
+
+12. EVALUATION AND RELIABILITY
+
+Build an evaluation set before investing in training. Each example should contain:
+- Post text and context.
+- Atomic claims and exact spans.
+- Relevant evidence and dates.
+- Human-reviewed verdicts and contextual flags.
+- Expected explanation and highlight location where feasible.
+
+Use clear positives, clear contradictions, incomplete conditions, outdated information, ambiguous or unverifiable claims, legitimate ads, and dependency/duplicate-source cases. Include paraphrases and hard negatives. Keep development examples separate from held-out evaluation examples; avoid testing on the same examples used to tune prompts.
+
+Measure separately:
+- Claim extraction quality.
+- Evidence retrieval relevance/coverage.
+- Evidence attribution and quotation correctness.
+- Verdict precision/recall by class, especially false accusations and false reassurance.
+- Abstention behavior and coverage.
+- Highlight/span correctness.
+- Robustness to prompt injection, stale sources, inaccessible pages, and platform re-renders.
+- User comprehension and decision time with versus without the extension.
+
+Compare against a strong practical baseline: the same claim checked with a general-purpose search-enabled LLM, with a comparable evidence/time budget. Do not compare a heavily engineered system against an intentionally weak baseline. Citation existence, verdict accuracy, and explanation faithfulness are different metrics.
+
+13. PERFORMANCE, RESOURCE USAGE, LATENCY, AND COST
+
+I specifically asked about RAM, GPU, and CPU usage and whether performance can be estimated before the whole product is complete.
+
+Recommended approach: design a resource budget, build one vertical slice early, and measure continuously. Do not invent measurements or promise exact resource consumption before testing.
+
+Distinguish:
+- Client: DOM observation, annotation rendering, UI, cache, network requests.
+- Backend: page fetching/parsing, orchestration, storage, and hosted inference/API usage.
+- Remote model provider: model inference compute.
+
+With remote inference, no local GPU is required for AI inference; the browser may still use GPU resources for rendering. Remote inference shifts compute and creates network latency, API cost, and data-handling decisions; it does not make computation disappear.
+
+Controls discussed:
+- User-triggered checks initially.
+- Process only relevant visible content if automatic mode is added.
+- Bound concurrency, queue size, document size, search rounds, model context, and retries.
+- Cancel or deprioritize obsolete tasks.
+- Cache by normalized claim plus relevant context/date, with expiration and invalidation.
+- Avoid retaining an unbounded history of feed nodes, highlights, and source documents in memory.
+- Reuse results safely; equivalent wording alone does not guarantee equivalent date or scope.
+
+Measure from the first one-post prototype:
+- Client RAM delta against the same browsing workload without the extension, including tab/content-script overhead, not only the extension service worker.
+- CPU under idle, scrolling, checking, and repeated checks.
+- Main-thread blocking and scroll responsiveness.
+- Heap retention after repeated scrolling and cleanup.
+- Backend RAM/CPU under a stated concurrency.
+- Latency broken into search, fetch, extraction, inference, validation, and UI stages; report median and p95 with sample size and environment.
+- Cold versus cached results.
+- API queries and tokens per post; cost per check and projected daily use with explicit assumptions.
+
+Use Chrome Task Manager and DevTools Performance/Memory for browser profiling and appropriate backend process/load instrumentation. Do not assume token throughput or RAM scales linearly without measurement.
+
+14. MARKET RESEARCH ALREADY DISCUSSED — UPDATE BEFORE NEW CLAIMS
+
+The earlier discussion found substantial existing competition. Product capabilities below were read from official descriptions, not independently tested. Availability, pricing, and features may have changed. Do not claim these tools lack a feature merely because the pages we read did not mention it.
+
+Closest functional competitors:
+1. Factiverse — claim identification, supporting/disputing evidence, and text verification. Its AI Editor announcement described sentence-level red/green highlights and source results. This overlaps substantially with my initial concept.
+   https://www.factiverse.ai/
+   https://www.factiverse.ai/solutions/text
+   https://www.factiverse.ai/blog/get-in-credible-with-ai-editor
+
+2. Originality.ai Automated Fact Checker — input text, document, URL, or API; per-sentence factual checks, potentially true/false assessments, explanations, and citations. Primarily positioned toward content review/publishing.
+   https://originality.ai/automated-fact-checker
+
+3. Factually — a consumer-facing site advertising pasted text/link/social-post verification. Its real-world quality was not tested.
+   https://www.factually-ai.com/
+
+Related competitors/tools:
+4. NewsGuard — reliability ratings for news sources, icons next to links on social/search pages, hover summaries, and detailed source labels. Website/source ratings are not the same as checking every assertion in a post.
+   https://www.newsguardtech.com/how-it-works/
+   https://www.newsguardtech.com/newsguard-faq/
+
+5. Ground News — aggregates coverage and compares source bias, factuality ratings, ownership, and perspectives; offers an extension. Comparing coverage is not automatically claim-level verification.
+   https://ground.news/about
+
+6. Google Fact Check Explorer — searches already published fact checks; it does not independently investigate every new claim.
+   https://toolbox.google.com/factcheck/explorer
+
+7. Full Fact AI — professional monitoring, claim identification, and repeat-claim matching tools; human fact-checkers remain involved.
+   https://fullfact.org/ai/
+
+8. InVID–WeVerify — verification toolkit for images/video and social content: keyframes, OCR, reverse search, and investigative features. It is not simply an automatic true/false classifier.
+   https://weverify.eu/verification-plugin/
+
+A hackathon precedent is Red-Flag, a browser extension addressing misinformation, bias, and manipulated media, listed with a second-place award at SCDS TechFest Hackathon 2025:
+https://devpost.com/software/red-flag-extension
+
+Important correction from our conversation: an earlier assistant initially treated inline highlighting as a promising differentiator. Later market research found Factiverse already used claim-level colored highlighting. Therefore “AI fact-checking with colored highlights and sources” is NOT a defensible novelty claim by itself.
+
+Possible differentiation hypotheses to test:
+- Pinpointing the exact scope/date/condition distortion rather than coloring an entire sentence.
+- Evidence comparison and context restoration directly inside a social feed.
+- Showing documented source dependencies and avoiding fake corroboration from duplicated reporting.
+- A focused, well-evaluated domain or underserved language/user group.
+- Better abstention, attribution, responsiveness, or comprehension than existing workflows.
+
+These remain hypotheses, not established market gaps or guaranteed research novelty.
+
+15. HACKATHON STRATEGY LESSONS FROM THE EARLIER DISCUSSION
+
+- AI wrappers are not automatically bad. A small API-based tool can be valuable if it completes a useful workflow; many agents or a large model do not guarantee quality.
+- Winning a competition does not prove willingness to pay, retention, or sustainable unit economics.
+- Judges see a short submission/demo; real users need reliable operation over time.
+- A useful self-check is: “If a person pasted the same data into a search-enabled chatbot, what concrete value would my product still provide?”
+- For my project, the likely answers are exact inline localization, evidence traceability, context restoration, documented source dependencies, and lower interaction friction. These must be demonstrated, not merely asserted.
+- The previous research assembled 15 award-listed projects across the three tracks. Awards varied from overall wins to sponsor/track prizes and honorable mentions; those levels should not be conflated.
+
+Representative patterns and references:
+AI for Good:
+- DispatchAI: end-to-end emergency-call support; UC Berkeley AI Hackathon 2024 Grand Prize. https://devpost.com/software/dispatch-ai
+- Fable: accessible reading experience; HackDuke 2025 overall/accessibility awards. https://devpost.com/software/fable-m1d4bq
+- Mochi: in-browser cognitive accessibility; Chrome challenge Real-World App award. https://devpost.com/software/mochi-6i7vuk
+- BlindSight: spatial sensing plus actionable feedback; Bitcamp 2026 app-development track award. https://devpost.com/software/blindnav-yzd8fh
+- Access Now: accessibility fixes with measurable checks; IC Hack 25 accessibility honorable mention. https://devpost.com/software/access-now
+
+AI for Business:
+- Department of Incidents: incident investigation and multi-person authorization; Auth0 challenge Grand Prize. https://devpost.com/software/department-of-incidents
+- codebreaker: vulnerability reproduction, tests, patches, and reviewable PRs; LA Hacks 2026 first overall. https://devpost.com/software/codebreaker-la
+- CommSync: fragmented business communications; Startup Excellence award. https://devpost.com/software/commsync
+- EIR: coordinated hospital workflows; enterprise fleet category award. https://devpost.com/software/eir-healthcare-agent-fleet
+- Smart Invoice Reader: invoice extraction tailored to local business workflows; Featherless sponsor award. https://devpost.com/software/smart-invoice-reader
+
+Wildcard:
+- Hey, Chef!: real-time multimodal cooking interaction; SB Hacks XI second place. https://devpost.com/software/hey-chef
+- TuneTree: preference feedback and editable music output; DevFest 2026 entertainment track. https://devpost.com/software/tunetree
+- The Crooked Tankard: deterministic game logic plus AI variety; Chrome challenge innovation award. https://devpost.com/software/the-crooked-tankard
+- YouTube Study Kit: timestamped learning notes and source-linked revision; Chrome challenge honorable mention. https://devpost.com/software/youtube-study-kit-6vutf4
+- Docagram: text-to-diagram workflow inside the browser; Chrome challenge honorable mention. https://devpost.com/software/deverywhere
+
+The transferable lesson is a specific problem, an integrated working experience, and observable evidence of improvement. These examples do not establish a causal formula for winning.
+
+Mentor context:
+I have not previously used hackathon mentors and worry about bias, favoritism, or information leakage to other teams. We discussed using mentors selectively for focused technical feedback and scope/demo critique, asking about expertise and confidentiality expectations, and not assuming mentor status guarantees confidentiality. I can share only the minimum needed to get useful help. Familiarity with a rival team is not proof of misconduct. Do not promise that a mentor can guarantee prizes or provide privileged judging information.
+
+16. WHAT IS CONFIRMED VS STILL OPEN
+
+Confirmed user preferences:
+- Pursue the social-content annotation and evidence-hover concept.
+- Strong first visual impression, followed by real working functionality.
+- Precise multicolor inline highlights and a cursor-adjacent source card.
+- Attractive flat-color UI without gradients.
+- Understand the technical problem deeply enough to pitch and defend it.
+- Avoid a shallow generic chatbot wrapper.
+
+Recommended but not finalized:
+- AI for Good track.
+- Chrome extension as the first deliverable.
+- One platform and one domain.
+- Hosted inference with a light client.
+- No training in the first MVP.
+- Python/FastAPI plus TypeScript/React.
+
+Still unresolved:
+- Final target users, initial domain, platform, and language(s).
+- Team composition and available weekly time.
+- API budget, search provider, model provider, deployment environment.
+- Exact evidence/verdict policy and whether five UI labels should be split into verdicts plus flags.
+- Feasible provenance/dependency detection method.
+- Scope of images, screenshots, video, and OCR; text-first is the proposed starting point.
+- Data access, permissions, privacy, and platform/store constraints.
+- Evaluation dataset, annotations, measurable success targets, and realistic baseline.
+- Whether the product should remain general verification or specialize in a domain such as scholarship/job ads.
+
+17. HOW TO CONTINUE HELPING ME
+
+Do not ask me to repeat information in this prompt. Ask only high-leverage missing questions and continue independent analysis where possible.
+
+If I do not give a narrower next request, begin by:
+1. Giving a concise, candid assessment of the concept under the four competition criteria, without inventing scoring weights or success probabilities.
+2. Identifying the three biggest unresolved risks and the smallest experiment that can test each.
+3. Recommending one practical MVP scope and explaining the tradeoffs against the broader vision.
+4. Proposing the smallest end-to-end architecture, with named responsibilities and structured data between stages.
+5. Separating a quick engineering experiment, a compelling three-minute demo, and a defensible evaluation. All three matter, but they are not the same artifact.
+6. Giving the next concrete steps in priority order, with explicit assumptions rather than false precision about time or cost.
+
+When I request deeper work, help produce:
+- A verified competitor matrix and specific differentiation tests.
+- An evidence policy with edge cases and abstention rules.
+- A claim/evidence/provenance/highlight JSON schema.
+- A practical retrieval-and-verification plan with budgets and stopping rules.
+- A robust extension text-anchoring and hover-interaction design.
+- An evaluation protocol and a resource/cost benchmark plan.
+- A phased implementation roadmap and a three-minute demo storyboard.
+- A clear explanation of what IBM Bob actually contributed.
+
+Keep browsing claims grounded in current primary documentation or research. Link sources. Mark proposed architecture, mock data, performance targets, market-gap hypotheses, and measured results distinctly. Do not fabricate citations, live demonstrations, model accuracy, independent-source counts, or claims of being first in the market.
+
+My central product question is:
+Can we help a reader SEE exactly how a social-media claim differs from its evidence, inspect that evidence immediately, and recover the missing context—without turning an uncertain AI judgment into another misleading authority?

@@ -78,8 +78,8 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Trigger | `RECOMMENDED` | User clicks Check. No automatic feed scanning in the MVP. |
 | Language | `RECOMMENDED` | English (the submission must be in English). |
 | Model training | `RECOMMENDED` | No training or fine-tuning in the MVP. |
-| LLM provider | `OPEN` | Choose by dev-set results. Include an IBM Granite model (watsonx.ai) in the comparison. |
-| API budget | `OPEN` | Unknown as of 2026-10-31. |
+| LLM provider | `DECIDED` for development (D-016); final provider `OPEN` | Development and logic tests use a **free Groq model**, behind the provider interface. The provider for the submission is still chosen by dev-set results, with an IBM Granite model (watsonx.ai) in the comparison. |
+| API budget | `DECIDED` for now (D-016) | **0 USD.** Free tiers only until the team decides otherwise. |
 | Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. |
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
@@ -110,6 +110,11 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-013 | 2026-11-15 | **Agent workflow, three details.**<br>**(a)** All four members install Bob Shell, so every lane can run a worker loop.<br>**(b)** Truyen Anh's Claude on the Max plan (B2) reviews and merges, and is the only session allowed to merge.<br>**(c)** To keep B2 inside its limit, each member's own Claude coordinates that member's lane and pre-checks before a PR is opened.<br>Still open: lanes, budgets, the `CLAUDE.md` rule change, and whether "merge" in (b) covers `main` (Claude assumed it does not). | Le Tuan (teammates to confirm) | `DECIDED` |
 | D-014 | 2026-11-15 | **The B2 planner designs and approves issues.** The team does not approve issues by hand. Truyen Anh's Claude (B2) writes the backlog, checks each issue against a written checklist and labels it `approved`, inside the scope that §2 and §8–§10 fix. Any member can veto by removing the label or adding `blocked`. This replaces the "a human labels `approved`" rule in the signed `HUMAN.md`; see its section 11. | Le Tuan (teammates to confirm) | `DECIDED` |
 | D-015 | 2026-11-15 | **The repo is private.** Le Tuan left the handling of the public pilot data to Claude, which changed the repo's visibility to private and rewrote no history. This restores D-006 (a) from now on; it does not undo the time the files were public. | Le Tuan (delegated to Claude) | `DECIDED` |
+| D-016 | 2026-11-16 | **LLM provider for development: a free Groq model. API budget: 0 USD for now.**<br>**(a)** The logic is tested on a free tier before any money is spent. Which Groq model, and its rate limits, are not chosen or checked yet.<br>**(b)** The real adapter sits behind the provider interface, with the key in the backend `.env`. Tests keep using the deterministic fake provider and never the network.<br>**(c)** The provider for the submission stays `OPEN`: it is chosen by dev-set results, with a watsonx.ai Granite model in the comparison (the Technical Execution criterion names IBM technologies).<br>**(d)** Until the provider's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. | Le Tuan | `DECIDED` |
+| D-017 | 2026-11-16 | **D-008 resolved: the backend fetches the linked pages (hop 1 and hop 2).**<br>**Why:** the extension then needs no host permission for arbitrary sites, the fetched text never enters a page, and one code path can be tested with local fixture documents. Fetching inside the user's browser, or reading a tab the user opened, would widen D-006 ("only text the user selects") and add permissions that slow a Chrome Web Store review.<br>**Cost, accepted:** about 21% of hop-1 pages blocked server-side fetches in R1. Such a source is shown as Slate, "Source unavailable — not judged" (§5 rule 6).<br>**Rules:** an honest User-Agent; no paywall or bot-check bypass; `http` and `https` only, and no private or loopback addresses outside development; size and time limits; the backend stores the URL and a hash, never the page text. | Claude (Le Tuan-delegated) | `DECIDED` |
+| D-018 | 2026-11-16 | **Contract conventions**, written into `contracts/README.md`.<br>**(a)** Offsets count UTF-16 code units; `end` is exclusive. (Le Tuan)<br>**(b)** `color` has five values: `matches`, `changed`, `contradicts`, `time_mismatch`, `not_found`. (Le Tuan)<br>**(c)** `POST /checks` takes `{"post_text", "source_url"}`, frozen in `contracts/check_request.example.json`. `post.post_id` and `post.created_at` are optional; `post.platform` is `"web"` for a selection on an ordinary page. (Claude, delegated)<br>**(d)** Source-link discovery: the nearest `http(s)` link in the selection's container whose **origin** differs from the page's origin; if there is none, the paste-URL prompt. The fixture serves the feed and the source pages from two local ports, so the product needs no special case for it. (Claude, delegated)<br>**(e)** The development backend is `http://127.0.0.1:8000`. The deployment host stays `OPEN`. | Le Tuan; (c) and (d) Claude (Le Tuan-delegated) | `DECIDED` |
+| D-019 | 2026-11-16 | **Scope, after the 2026-11-12 proposals** (§15).<br>**Accepted:** the "lost at which hop" scene on the open-access path only; the "Copy evidence note" button; stage-by-stage progress in the UI; Docling for open-access PDFs; a Granite adapter behind the provider interface; dropping the Wührl et al. check and the SPICED run.<br>**Stretch, only after the walking skeleton and the pipeline stages are merged:** Granite Guardian as a second groundedness check; the "works anywhere" moment on a real page; writer mode.<br>**Not decided here:** IBM Cloud Code Engine (deployment host, `OPEN`); freezing the held-out set early or below ~40 posts, which changes D-006 (b) and is a sampling decision for the humans.<br>**(Le Tuan) Image posts are in the contest build**, with OCR in the browser so the image stays on the device. This widens D-006 and the data-handling rule in `CLAUDE.md`, which a human edits before any image code is approved. It is planned after the walking skeleton.<br>**(Le Tuan) Chrome Web Store:** publish if time allows; it never blocks the submission. | Le Tuan; the accept/stretch split by Claude (Le Tuan-delegated); teammates to confirm | `DECIDED` |
+| D-020 | 2026-11-16 | **Owners and process.**<br>**(a)** Workstream owners are the lanes in `tools/agents/config.sh`. Each member gives the minimum hours; the effort goes into keeping the agent workflow fed with scope and decisions.<br>**(b)** `HUMAN.md` H1 to H10 are agreed. The first night runs every lane, as far as B2's review capacity allows (this replaces the one-lane pilot in H9).<br>**(c)** Lock files do not count toward the reviewer's 1500-line diff limit.<br>**(d)** Lane C1's test command runs `fixture/check.sh` once it exists.<br>**(e)** **Brian** chooses the low-rights sources and writes the posts for the real fixture (D-006 demo stage (a)). Whether Brian then still counts as a blind labeler is `OPEN`. | Le Tuan (reported to Claude; teammates to confirm) | `DECIDED` |
 
 ---
 
@@ -634,17 +639,18 @@ These must be **demonstrated** (§11), not asserted.
 
 ## 14. Open questions
 
-- API budget ceiling (even a rough tier).
+- API budget ceiling: 0 USD for now (D-016). A ceiling for the submission period is still open.
 - Workstream owners and weekly hours per member.
-- LLM provider. Is a watsonx.ai Granite model adequate on the dev set?
+- LLM provider for the submission (development uses Groq, D-016). Is a watsonx.ai Granite model adequate on the dev set? Which Groq model, its rate limits and its data terms?
 - Docling vs trafilatura for source extraction (measure).
-- **D-008 (next):** where is hop 1 fetched?
+- ~~**D-008:** where is hop 1 fetched?~~ Resolved by D-017 (the backend). The options are kept below for the record.
   - Options: the backend; the extension inside the user's browser; or reading the article tab the user opened.
   - Why it matters: ~21% of hop-1 pages block server-side fetches (R1).
   - Trade-offs: privacy, site terms, and copyright for paywalled text.
 - Dataset licence: Wührl et al. (email the authors).
 - Eligibility answer from BeMyApp, for each member.
-- Deployment host.
+- Deployment host. Candidates Le Tuan named on 2026-11-16: Azure for Students, Vercel, Render. Not compared yet; IBM Cloud Code Engine was proposed on 2026-11-12.
+- **Brian and blind labeling (D-020 (e)):** Brian now writes the real-fixture posts. Does that conflict with Brian as a blind labeler of the held-out set?
 - Is work done before Nov 2 (manual dataset, documents) acceptable? We believe yes since it is not code, but it is not addressed in the rules. We may ask the organizers.
 - Real posts from an open platform (e.g. Bluesky) for qualitative checks? Its developer guidelines require honouring deletions, and a 2024 Bluesky dataset drew strong community backlash (secondary sources). This is not planned; it would need its own decision.
 - Platform-specific one-click adapters after the MVP: needs a policy review per platform.
@@ -1377,3 +1383,33 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Not tested:** a live worker run on a real issue, the planner, the reviewer, the merge into `dev`.
 
 **Plan updates.** §1–§14 unchanged.
+
+### 2026-11-16 — Le Tuan (+ Claude) — First live worker run, and decisions D-016 to D-020
+
+**Input.** Truyen Anh's planner (B2) finished its first run. Le Tuan answered the planner's open questions, delegated four of them to Claude ("full authority"), and pasted the output of the first live worker run.
+
+**Planner result** (`VERIFIED` with `gh`): issues #3 to #8 are `approved` (A1 2, B1 2, C1 1, D1 1), and #2 `BACKLOG PLAN` lists 13 questions for humans. No issue depends on an open decision.
+
+**First live worker run** (`VERIFIED`, Le Tuan's laptop, lane A1, issue #3):
+- Bob finished in 74 s and cost **0.735 Bobcoins**; the cost was read from Bob's JSON output. Bob wrote `backend/` with 13 tests and a run log with `STATUS: DONE`.
+- The loop then reported "local tests failed (exit 127)". **The fault was in Claude's script, not in Bob's code:** `clean_env run_with_timeout ...` asks `env` to start a shell function, which cannot work. `reviewer_loop.sh` had the same line. Fixed with a new helper, `clean_run`, in `lib.sh`.
+- With the fix, Claude ran the lane's test command in the A1 worktree: 13 passed, and `GH_TOKEN` was absent from the test's environment. Claude emptied the false "tests failed" feedback file so that Bob is not told to repair working code.
+- No PR exists yet. The next pass of the loop picks #3 up again as a claimed issue without a PR.
+
+**Recorded as decided:** D-016 to D-020 (§2). D-017, D-018 (c) and (d), and the accept/stretch split in D-019 are Claude's choices under Le Tuan's delegation; a member may object, and that becomes a new decision.
+
+**Done by Claude.**
+- `contracts/README.md`: conventions for the request, offsets, `color` values and optional `post` fields. New `contracts/check_request.example.json` (`MOCK`). `contracts/` is protected; Le Tuan commits it as the human approval.
+- `tools/agents/`: `clean_run`; lock files left out of the diff limit; the C1 test command.
+- `HUMAN.md` section 11: one row for D-020.
+- A comment on issue #2 for the planner, summarising D-016 to D-020.
+
+**Tool versions reported:** Le Tuan Python 3.14.4; Brian and Lok Sang Node v23.11.0. Both meet the planner's minimums (Python 3.11, Node 20). They also reported "v26.13.1" for a second tool, which Claude could not identify.
+
+**Flags from Claude** (`HYPOTHESIS`, judgments):
+- **Image posts in the contest build** add a second input path eight days before the freeze, while the text path does not run end to end yet. The planner is told to schedule it after the walking skeleton.
+- **Groq in the submission** would leave the product without IBM technology, which the Technical Execution criterion names. D-016 (c) keeps the Granite comparison for that reason.
+
+**Not tested:** the reviewer loop, the merge into `dev`, the new diff-limit filter on a real PR (tested on a sample diff only), anything on macOS or Windows.
+
+**Plan updates.** §1: LLM provider and API budget rows. §2: D-016 to D-020. §14: four items edited, one added. §3–§13 unchanged.

@@ -103,7 +103,8 @@ review_pr() { # NUMBER BRANCH SHA TITLE
     { echo "Mechanical checks failed. No tests were run and no model was called."; echo; cat "$d/mech.txt"; } > "$d/body.md"
     verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
   fi
-  lines="$(gh pr diff "$pr" 2>/dev/null | wc -l | tr -d ' ')"
+  # Lock files are generated, so they do not count toward the limit (D-020). The reviewer model still gets the full diff.
+  lines="$(gh pr diff "$pr" 2>/dev/null | awk '/^diff --git /{skip = ($0 ~ /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/)} !skip' | wc -l | tr -d ' ')"
   if [ "$lines" -gt "$MAX_DIFF_LINES" ]; then
     echo "The diff is $lines lines, above the $MAX_DIFF_LINES-line limit for an automated review. A human reviews it or splits the issue." > "$d/body.md"
     verdict "$pr" "$short" "NEEDS-HUMAN" "needs-human" "$d/body.md"; return 0
@@ -116,7 +117,7 @@ review_pr() { # NUMBER BRANCH SHA TITLE
   # 2. tests, in the review clone, without secrets
   refresh_clone "$sha" || { log "PR #$pr: cannot prepare the review clone"; return 1; }
   tcmd="$(lane_test_cmd "$code")"
-  ( cd "$RC" && clean_env run_with_timeout "$TEST_TIMEOUT" bash -c "$tcmd" ) > "$d/tests.txt" 2>&1; trc=$?
+  ( cd "$RC" && clean_run "$TEST_TIMEOUT" bash -c "$tcmd" ) > "$d/tests.txt" 2>&1; trc=$?
   { echo "Command: $tcmd"; echo "Exit code: $trc"; echo "--- last 120 lines ---"; tail -120 "$d/tests.txt"; } > "$RC/.review/tests.txt"
   gh issue view "$issue" --json title,body --jq '"# \(.title)\n\n\(.body)"' > "$RC/.review/issue.md"
   git -C "$RC" diff "origin/$BASE_BRANCH...$sha" > "$RC/.review/pr.diff"

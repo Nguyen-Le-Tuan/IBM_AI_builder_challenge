@@ -39,6 +39,13 @@ clean_env() {
   for v in $SECRET_ENV_VARS; do args+=(-u "$v"); done
   env "${args[@]}" "$@"
 }
+# The same with a time limit. `env` and `timeout` can only start programs, not shell functions,
+# so `clean_env run_with_timeout ...` fails with exit 127 (seen on the first live run, 2026-11-16).
+clean_run() { # SECONDS CMD...
+  local s="$1" args=() v; shift
+  for v in $SECRET_ENV_VARS; do args+=(-u "$v"); done
+  run_with_timeout "$s" env "${args[@]}" "$@"
+}
 
 # Guard for the Bob worker. Under `bob run` every tool call is pre-approved, and the deniedCommands list in Bob's
 # settings is not enforced there (tested 2026-11-15 with Bob Shell 2.1.0: `curl --version` ran). So Bob is started with:

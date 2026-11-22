@@ -27,7 +27,7 @@ lane_test_cmd() {
   case "$1" in
     A1)    echo "cd backend && { test -d .venv || python3 -m venv .venv; } && .venv/bin/pip install -q -r requirements.txt && .venv/bin/python -m pytest -q" ;;
     B1|D1) echo "cd extension && npm ci --silent && npm test --silent" ;;
-    C1)    echo "test -d fixture" ;;
+    C1)    echo "test -d fixture && { test ! -f fixture/check.sh || sh fixture/check.sh; }" ;;   # check.sh arrives with T03 (D-020)
     *)     echo "false" ;;
   esac
 }
