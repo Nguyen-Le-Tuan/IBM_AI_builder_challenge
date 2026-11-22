@@ -110,6 +110,89 @@ test("rangeForSpan – across elements: span 7-15 gives 'prevents', cross-node",
 });
 
 // ---------------------------------------------------------------------------
+// Regression: reviewer Finding 1 – element-node boundaries
+// Example A: setEnd(p2, 0) with text in a sibling before p2
+// Example B: setStart(p1, 1) with offset past p1's last child
+// Example C: (element, 0) end boundary on a nested element
+// ---------------------------------------------------------------------------
+test("rangeForSpan – regression A: setEnd(nextSibling, 0) finds text in preceding sibling subtree", () => {
+  const doc = makeDoc();
+  // <div><p id="p1">One two</p><p id="p2">three four</p></div>
+  doc.body.innerHTML = "<div><p id='p1'>One two</p><p id='p2'>three four</p></div>";
+  const p1 = doc.body.querySelector("#p1")!;
+  const p2 = doc.body.querySelector("#p2")!;
+  const root = doc.createRange();
+  // Start at the text node in p1, end at (p2, 0) — before all of p2's children
+  root.setStart(p1.firstChild!, 0);
+  root.setEnd(p2, 0);
+  // root.toString() should be "One two" (p2's content not included)
+  assert.equal(root.toString(), "One two");
+
+  const r = rangeForSpan(root, { start: 4, end: 7 }, doc);
+  assert.ok(r !== null, "range must not be null for (p2, 0) end boundary");
+  assert.equal(r!.toString(), "two");
+});
+
+test("rangeForSpan – regression B: setStart(element, childCount) finds text in following sibling subtree", () => {
+  const doc = makeDoc();
+  // <div><p id="p1">One two</p><p id="p2">three four</p></div>
+  doc.body.innerHTML = "<div><p id='p1'>One two</p><p id='p2'>three four</p></div>";
+  const p1 = doc.body.querySelector("#p1")!;
+  const p2 = doc.body.querySelector("#p2")!;
+  const root = doc.createRange();
+  // Start at (p1, 1) — after p1's only child — end at (p2, 1)
+  root.setStart(p1, 1);
+  root.setEnd(p2, 1);
+  // root.toString() should be "three four" (p1's content not included)
+  assert.equal(root.toString(), "three four");
+
+  const r = rangeForSpan(root, { start: 0, end: 5 }, doc);
+  assert.ok(r !== null, "range must not be null for (p1, childCount) start boundary");
+  assert.equal(r!.toString(), "three");
+});
+
+test("rangeForSpan – regression C: (element, 0) end boundary on a nested element", () => {
+  const doc = makeDoc();
+  // <div><p><b>bold</b>after</p></div>
+  doc.body.innerHTML = "<div><p><b>bold</b>after</p></div>";
+  const b = doc.body.querySelector("b")!;
+  const p = doc.body.querySelector("p")!;
+  const root = doc.createRange();
+  // Start at start of <b>'s text, end at (p, 0) — before <b> element itself
+  // This range is degenerate (empty), so root.toString() === ""
+  // Instead, use setEnd(b, 0) — before <b>'s first child:
+  // root spans from (p, 0) start to (b, 0) end — still empty
+  // Better example: start = (div, 0), end = (p, 0) — before <p>
+  const div = doc.body.querySelector("div")!;
+  root.setStart(div, 0);
+  root.setEnd(p, 0);
+  // root.toString() === "" (before p's children)
+  assert.equal(root.toString(), "");
+  // For a valid range, rangeForSpan should return null (no text in range)
+  assert.equal(rangeForSpan(root, { start: 0, end: 1 }, doc), null,
+    "range with no text must yield null for any span");
+});
+
+test("rangeForSpan – regression C2: setEnd(p, 1) captures only first child of p", () => {
+  const doc = makeDoc();
+  // <div><p><b>bold</b><span>span</span></p></div>
+  doc.body.innerHTML = "<div><p><b>bold</b><span>after</span></p></div>";
+  const p = doc.body.querySelector("p")!;
+  const root = doc.createRange();
+  // Start = (p, 0), End = (p, 1) — only the <b> child is included
+  root.setStart(p, 0);
+  root.setEnd(p, 1);
+  assert.equal(root.toString(), "bold");
+
+  const r = rangeForSpan(root, { start: 0, end: 4 }, doc);
+  assert.ok(r !== null);
+  assert.equal(r!.toString(), "bold");
+
+  // Span beyond "bold" must return null (only 4 chars in range)
+  assert.equal(rangeForSpan(root, { start: 0, end: 9 }, doc), null);
+});
+
+// ---------------------------------------------------------------------------
 // Regression: element child-offset boundaries respected (reviewer Finding 1)
 // ---------------------------------------------------------------------------
 test("rangeForSpan – root uses element child offsets: setStart(p,1) setEnd(p,2) selects only <b> child", () => {

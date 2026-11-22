@@ -21,105 +21,92 @@ export function highlightName(color: HighlightColor): string {
  * Each segment is { node, start, length } where start/length are offsets
  * into the text node's .data that lie within the range.
  *
- * Works when root's startContainer/endContainer are element nodes
- * (e.g. from selectNodeContents) or text nodes (setStart/setEnd).
- * Correctly handles element child offsets: only children at or after
- * startOffset (and before endOffset) are visited.
+ * Uses compareDocumentPosition to resolve element-node boundaries correctly,
+ * including (element, 0) end boundaries and (element, childCount) start boundaries.
  */
 function collectTextSegments(root: Range): Array<{ node: Text; start: number; length: number }> {
   const segments: Array<{ node: Text; start: number; length: number }> = [];
-
-  /**
-   * Returns the first text node at or after the given container+offset position.
-   * - If container is a text node: returns it.
-   * - If container is an element: walks forward from childNodes[offset] until a
-   *   child's subtree contains a text node, skipping children with no text
-   *   (e.g. <br> elements). Returns null only when no text node exists from
-   *   that position onwards within container.
-   */
-  function firstTextNodeAtOrAfter(container: Node, offset: number): Text | null {
-    if (container.nodeType === 3 /* TEXT_NODE */) return container as Text;
-    for (let i = offset; i < container.childNodes.length; i++) {
-      const t = firstTextIn(container.childNodes[i]!);
-      if (t) return t;
-    }
-    return null;
-  }
-
-  /** Returns the first text node inside a subtree (depth-first). */
-  function firstTextIn(node: Node): Text | null {
-    if (node.nodeType === 3) return node as Text;
-    for (let i = 0; i < node.childNodes.length; i++) {
-      const t = firstTextIn(node.childNodes[i]!);
-      if (t) return t;
-    }
-    return null;
-  }
-
-  /**
-   * Returns the last text node strictly before the given container+offset position.
-   * - If container is a text node: returns it (the offset is into it; it is the end node).
-   * - If container is an element and offset === 0: no text before, returns null.
-   * - If container is an element: walks backward from childNodes[offset-1] until a
-   *   child's subtree contains a text node, skipping children with no text
-   *   (e.g. <br> elements). Returns null only when no text node exists before
-   *   that position within container.
-   */
-  function lastTextNodeBefore(container: Node, offset: number): Text | null {
-    if (container.nodeType === 3 /* TEXT_NODE */) return container as Text;
-    if (offset === 0) return null;
-    for (let i = offset - 1; i >= 0; i--) {
-      const t = lastTextIn(container.childNodes[i]!);
-      if (t) return t;
-    }
-    return null;
-  }
-
-  /** Returns the last text node inside a subtree (depth-first, rightmost). */
-  function lastTextIn(node: Node): Text | null {
-    if (node.nodeType === 3) return node as Text;
-    for (let i = node.childNodes.length - 1; i >= 0; i--) {
-      const t = lastTextIn(node.childNodes[i]!);
-      if (t) return t;
-    }
-    return null;
-  }
-
-  const firstNode = firstTextNodeAtOrAfter(root.startContainer, root.startOffset);
-  const lastNode = lastTextNodeBefore(root.endContainer, root.endOffset);
-
-  // If there are no text nodes in the range, return empty.
-  if (!firstNode || !lastNode) return segments;
-
   const ancestor = root.commonAncestorContainer;
 
-  // Walk depth-first collecting text nodes in document order.
-  // We collect nodes from firstNode to lastNode (inclusive) by tracking whether
-  // we have started (seen firstNode) and stopping after lastNode.
-  let started = false;
-  let done = false;
+  // compareDocumentPosition bit constants
+  const DOCUMENT_POSITION_FOLLOWING = 4;
+  const DOCUMENT_POSITION_CONTAINS = 8;
+  const DOCUMENT_POSITION_CONTAINED_BY = 16;
+
+  /**
+   * Returns true if text node `t` is at or after the range's start position.
+   *
+   * - If startContainer is a text node: true when t === startContainer (we
+   *   clip segStart to startOffset) or t follows startContainer.
+   * - If startContainer is an element: the start position is before
+   *   childNodes[startOffset]. True when startOffset is past all children
+   *   (t must follow the container), or when t is a descendant of or follows
+   *   childNodes[startOffset].
+   */
+  function isAtOrAfterStart(t: Text): boolean {
+    const sc = root.startContainer;
+    const so = root.startOffset;
+    if (sc === t) return true;
+    if (sc.nodeType === 3 /* text node */) {
+      return !!(sc.compareDocumentPosition(t) & DOCUMENT_POSITION_FOLLOWING);
+    }
+    // sc is an element
+    if (so >= sc.childNodes.length) {
+      // position is after all children of sc; t must follow sc, not be a descendant of it
+      const pos = sc.compareDocumentPosition(t);
+      return !!(pos & DOCUMENT_POSITION_FOLLOWING) && !(pos & DOCUMENT_POSITION_CONTAINED_BY);
+    }
+    const startRef = sc.childNodes[so]!;
+    if (t === startRef) return true;
+    const pos = startRef.compareDocumentPosition(t);
+    // t follows startRef, or t is a descendant of startRef
+    return !!(pos & DOCUMENT_POSITION_FOLLOWING) || !!(pos & DOCUMENT_POSITION_CONTAINED_BY);
+  }
+
+  /**
+   * Returns true if text node `t` has content that is strictly before the
+   * range's end position.
+   *
+   * - If endContainer is a text node: true when t === endContainer (endOffset > 0
+   *   is guaranteed by the outer span validation) or t precedes endContainer.
+   * - If endContainer is an element: the end position is before childNodes[endOffset].
+   *   False when endOffset === 0 (nothing included). Otherwise true when t is a
+   *   descendant of or precedes childNodes[endOffset - 1].
+   */
+  function isBeforeEnd(t: Text): boolean {
+    const ec = root.endContainer;
+    const eo = root.endOffset;
+    if (ec === t) return true; // segEnd will be clipped to eo
+    if (ec.nodeType === 3 /* text node */) {
+      return !!(t.compareDocumentPosition(ec) & DOCUMENT_POSITION_FOLLOWING);
+    }
+    // ec is an element
+    if (eo === 0) {
+      // position is before all children of ec; t must precede ec entirely (not be inside it)
+      return !!(t.compareDocumentPosition(ec) & DOCUMENT_POSITION_FOLLOWING);
+    }
+    const endRef = ec.childNodes[eo - 1]!;
+    if (t === endRef) return true;
+    const pos = t.compareDocumentPosition(endRef);
+    // endRef follows t (t precedes endRef), or endRef is an ancestor of t (t is inside endRef)
+    return !!(pos & DOCUMENT_POSITION_FOLLOWING) || !!(pos & DOCUMENT_POSITION_CONTAINS);
+  }
 
   function walk(node: Node): void {
-    if (done) return;
     if (node.nodeType === 3 /* TEXT_NODE */) {
-      const text = node as Text;
-      if (!started) {
-        if (text === firstNode) started = true;
-        else return; // not yet reached the first node
-      }
-      const dataLen = text.data.length;
+      const t = node as Text;
+      if (!isAtOrAfterStart(t) || !isBeforeEnd(t)) return;
+      const dataLen = t.data.length;
       let segStart = 0;
       let segEnd = dataLen;
-      if (root.startContainer === text) segStart = root.startOffset;
-      if (root.endContainer === text) segEnd = root.endOffset;
+      if (root.startContainer === t) segStart = root.startOffset;
+      if (root.endContainer === t) segEnd = root.endOffset;
       if (segStart < segEnd) {
-        segments.push({ node: text, start: segStart, length: segEnd - segStart });
+        segments.push({ node: t, start: segStart, length: segEnd - segStart });
       }
-      if (text === lastNode) done = true;
     } else {
       const children = node.childNodes;
       for (let i = 0; i < children.length; i++) {
-        if (done) return;
         walk(children[i]!);
       }
     }
