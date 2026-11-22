@@ -123,10 +123,12 @@ on_signal() { # NAME
   done
   while [ -n "$WATCH_PID" ] && kill -0 "$WATCH_PID" 2>/dev/null && [ "$n" -lt 40 ]; do sleep 1; n=$(( n + 1 )); done
   end_children TERM; sleep 1; end_children KILL
+  [ -n "$STOP_HOOK" ] && "$STOP_HOOK"
   log "stopped ($1).${STOP_NOTE:+ $STOP_NOTE}"
   exit 130
 }
 STOP_NOTE=""   # one line a loop adds to its "stopped" message
+STOP_HOOK=""   # a function a loop wants run once its step has ended, before it exits (the reviewer posts its digest)
 force_stop() { trap - INT TERM HUP; end_children KILL; log "forced stop"; exit 130; }
 install_stop_handler() { trap 'on_signal INT' INT; trap 'on_signal TERM' TERM; trap 'on_signal HUP' HUP; }
 

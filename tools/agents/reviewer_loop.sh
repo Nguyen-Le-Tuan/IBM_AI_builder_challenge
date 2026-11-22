@@ -4,6 +4,7 @@
 #   tools/agents/reviewer_loop.sh                  # dry run: prints what it would do, changes nothing
 #   tools/agents/reviewer_loop.sh --once
 #   tools/agents/reviewer_loop.sh --live --armed-by "Truyen Anh" --keep-awake
+#   tools/agents/reviewer_loop.sh --live --armed-by "Truyen Anh" --rereview 9    # review PR 9 once more, see below
 #
 # For each open, team-authored PR that has no verdict on its current head:
 #   1. mechanical checks, no model: branch name, author, lane paths, protected paths, linked approved issue,
@@ -22,7 +23,7 @@
 
 . "$(dirname "$0")/lib.sh"
 
-LIVE=0; ONCE=0; AWAKE=0; ARMED_BY=""
+LIVE=0; ONCE=0; AWAKE=0; ARMED_BY=""; REREVIEW=""
 ORIG_ARGS=("$@")
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,6 +31,8 @@ while [ $# -gt 0 ]; do
     --once) ONCE=1 ;;
     --keep-awake) AWAKE=1 ;;
     --armed-by) ARMED_BY="${2:-}"; shift ;;
+    --rereview) case "${2:-}" in ''|*[!0-9]*) die "--rereview needs a pull request number, got '${2:-}'" ;; esac
+                REREVIEW="$REREVIEW $2"; shift ;;
     *) die "unknown option: $1" ;;
   esac
   shift
@@ -45,8 +48,32 @@ if [ "$LIVE" = 1 ]; then
 fi
 [ "$BASE_BRANCH" != "main" ] || die "BASE_BRANCH is main; this loop never merges into main"
 [ "$AWAKE" = 1 ] && keep_awake "$0" "${ORIG_ARGS[@]}"
-acquire_lock "reviewer" || die "another reviewer loop is already running on this machine (tools/agents/stop.sh --now ends it)"
+
+# --rereview N (workflow review P8, 2026-11-22). The loop reviews each head once per machine, so after a human took
+# `needs-human` off a PR, or fixed something outside it, nothing happened unless someone deleted a counter file by
+# hand. This forgets the head reviewed here and the count of failed rounds, and takes off the loop's own two verdict
+# labels. `needs-human` stays: a human removes it, which says the question is settled.
+# It works while a reviewer loop is running: that loop reviews the PR at its next check, and this call then ends.
+for n in $REREVIEW; do
+  if [ "$DRY_RUN" = 1 ]; then
+    log "DRY-RUN would forget the review of PR #$n on this machine and remove its labels review:pass and review:changes"
+  else
+    rm -f "$STATE_DIR/counters/reviewed-pr-$n" "$STATE_DIR/counters/review-fails-pr-$n"
+    pr_label_remove "$n" "review:pass"; pr_label_remove "$n" "review:changes"
+    log "PR #$n is reviewed again at the next check: forgot the head reviewed on this machine and its failed rounds, removed review:pass and review:changes (armed by $ARMED_BY)"
+    has_label pr "$n" needs-human && warn "PR #$n still carries needs-human: remove that label, or the loop keeps skipping the PR"
+  fi
+done
+if ! acquire_lock "reviewer"; then
+  if [ -n "$REREVIEW" ]; then good "a reviewer loop is already running on this machine; it picks up PR(s)$REREVIEW at its next check. Nothing else to do here."; exit 0; fi
+  die "another reviewer loop is already running on this machine (tools/agents/stop.sh --now ends it)"
+fi
 install_stop_handler
+# The digest is posted when the loop ends, also when it ends by Ctrl+C, a closed terminal or stop.sh --now (P8).
+post_digest() {
+  if [ "$DRY_RUN" != 1 ] && [ -n "$BOARD_ISSUE" ]; then say "posting the digest on the AGENT BOARD issue #$BOARD_ISSUE"; "$AG_DIR/status.sh" --post >/dev/null 2>&1; fi
+}
+STOP_HOOK=post_digest
 
 RC="$STATE_DIR/review-clone"
 if [ "$LIVE" = 1 ]; then
@@ -300,5 +327,5 @@ EOF
   [ "$ONCE" = 1 ] && break
   if [ "$did" = 1 ]; then nap 30 "next GitHub check"; else nap "$POLL_SECONDS" "next GitHub check for PRs"; fi
 done
-if [ "$DRY_RUN" != 1 ] && [ -n "$BOARD_ISSUE" ]; then say "posting the digest on the AGENT BOARD issue #$BOARD_ISSUE"; "$AG_DIR/status.sh" --post >/dev/null 2>&1; fi
+post_digest
 good "reviewer finished"
