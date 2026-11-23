@@ -33,7 +33,7 @@ PAGE_URL = "https://news.example/coffee-study"
 
 # MOCK HTML copied character for character from the brief
 HTML = """\
-<!doctype html><html><head><title> News Example:
+<!doctype html><html><head><title> News Example: 
 coffee study </title><style>p { color: red }</style><script>var x = "<p>hidden</p>";</script></head>
 <body><h1>Coffee and memory</h1><p>Daily coffee was associated with a lower
 incidence of dementia, <a href="https://journal.example/abs/123">published in Journal Example</a>.</p>
@@ -267,11 +267,13 @@ def test_fetch_page_unsupported_type(content_type):
 
 
 def test_fetch_page_uppercase_text_html():
-    # TEXT/HTML; Charset="UTF-8" should be accepted as HTML
+    # TEXT/HTML; Charset="UTF-8" should be accepted as HTML (not as text/plain)
     body = b"<p>MOCK</p>"
     fake = FakeFetcher({PAGE_URL: ok(body, content_type='TEXT/HTML; Charset="UTF-8"')})
     page = fetch_page(PAGE_URL, fake)
     assert page.available is True
+    # Only HTML parsing produces "MOCK" without the tags; text/plain would give "<p>MOCK</p>"
+    assert page.text == "MOCK"
 
 
 # ---------------------------------------------------------------------------
@@ -412,16 +414,37 @@ def test_unavailable_pages_carry_nothing():
 # ---------------------------------------------------------------------------
 
 def test_one_call_no_second_try():
-    # In all scenarios where the fetcher IS called, it is called exactly once
+    # In all scenarios where the fetcher IS called, it is called exactly once.
+    # Success case
     body = HTML.encode("utf-8")
     fake = FakeFetcher({PAGE_URL: ok(body)})
     fetch_page(PAGE_URL, fake)
-    assert len(fake.calls) == 1
+    assert len(fake.calls) == 1, "success: fetcher called more than once"
 
-    # error scenario: also called exactly once
+    # FetchError: also called exactly once
     fake2 = FakeFetcher({PAGE_URL: FetchError("MOCK error")})
     fetch_page(PAGE_URL, fake2)
-    assert len(fake2.calls) == 1
+    assert len(fake2.calls) == 1, "fetch_failed: fetcher called more than once"
+
+    # Non-200 status (http_status)
+    fake3 = FakeFetcher({PAGE_URL: FetchResponse(url=PAGE_URL, status=404, content_type="text/html", body=b"MOCK")})
+    fetch_page(PAGE_URL, fake3)
+    assert len(fake3.calls) == 1, "http_status: fetcher called more than once"
+
+    # Too large (too_large)
+    fake4 = FakeFetcher({PAGE_URL: ok(b"a" * (MAX_PAGE_BYTES + 1), content_type="text/plain")})
+    fetch_page(PAGE_URL, fake4)
+    assert len(fake4.calls) == 1, "too_large: fetcher called more than once"
+
+    # Unsupported type (unsupported_type)
+    fake5 = FakeFetcher({PAGE_URL: ok(b"MOCK", content_type="application/pdf")})
+    fetch_page(PAGE_URL, fake5)
+    assert len(fake5.calls) == 1, "unsupported_type: fetcher called more than once"
+
+    # Redirect to non-http (not_http after redirect)
+    fake6 = FakeFetcher({PAGE_URL: FetchResponse(url="file:///etc/passwd", status=200, content_type="text/html", body=b"MOCK")})
+    fetch_page(PAGE_URL, fake6)
+    assert len(fake6.calls) == 1, "non-http redirect: fetcher called more than once"
 
 
 # ---------------------------------------------------------------------------
