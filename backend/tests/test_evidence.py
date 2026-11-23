@@ -222,10 +222,14 @@ def test_select_evidence_k_zero_short():
 
 
 def test_select_evidence_k_zero_long():
-    # MOCK long text
-    text = ("MOCK filler text. " * 400)
-    assert len(text) > SHORT_DOC_CHARS
-    assert select_evidence("coffee", "d1", text, k=0) == []
+    # MOCK long text — use a text where the claim matches so k=0 is the only
+    # reason for returning [].  First confirm the default k gives a result.
+    source_text, _ = _make_long_ranked_text()
+    assert len(source_text) > SHORT_DOC_CHARS
+    # Sanity: default k returns a non-empty result (the claim does match)
+    assert select_evidence("Coffee prevents memory loss", "d2", source_text) != []
+    # k=0 must return [] regardless of matches
+    assert select_evidence("Coffee prevents memory loss", "d2", source_text, k=0) == []
 
 
 # ---------------------------------------------------------------------------
