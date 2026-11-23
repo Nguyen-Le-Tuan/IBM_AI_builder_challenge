@@ -302,13 +302,10 @@ def test_duplicates_collapsed():
 def test_at_most_max_claims():
     # MOCK: fictional NATO phonetic alphabet post
     words_post = "alpha bravo charlie delta echo foxtrot golf hotel india juliet"
-    # Answer lists 10 words in reverse order (juliet first, alpha last)
-    # juliet(55-61), india(49-54), hotel(43-48), golf(37-41), foxtrot(29-36),
-    # echo(24-28), delta(18-23), charlie(10-17), bravo(5-10 wait let's check)
-    # Actually let me list the positions:
+    # Answer lists 10 words in reverse order (juliet first, alpha last).
+    # Positions in the post:
     # alpha(0-5), bravo(6-11), charlie(12-19), delta(20-25), echo(26-30),
-    # foxtrot(31-38), golf(39-43), hotel(44-49), india(50-55), juliet(56-62) -- check
-    # We'll trust the span-based sort; just verify count and which are included/excluded.
+    # foxtrot(31-38), golf(39-43), hotel(44-49), india(50-55), juliet(56-62)
     words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet"]
     answer = {"claims": [{"quote": w} for w in reversed(words)]}
     f = fake(answer)
