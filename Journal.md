@@ -119,6 +119,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-023 | 2026-11-23 | **Issue #6 (T04, hover-card module skeleton) moved from lane D1 to lane B1. The move did not work.** The D1 loop claimed #6 at 2026-11-22T20:11Z and had pushed no branch and opened no pull request by 2026-11-23T05:10Z, so it had most likely stopped. The hover card blocks B1's hover hit-testing, the B1 loop had no writable row, and the planned feature freeze is 2026-11-24.<br>**What changed (05:07Z):** labels `approved` and `lane:B1` (`lane:D1` and `in-progress` removed); title prefix `[B1]`; two phrases in the body that named lane D1, plus a short "Lane" section. Scope, files and criteria unchanged. Claude made the change from Le Tuan's GitHub account at his request and told the planner in a comment on #2: no new D1 issue until Lok Sang says his loop runs.<br>**Outcome:** the B1 loop claimed #6 at 05:59Z and Bob wrote both files, but at 06:02Z the loop refused to commit them and set `needs-human`. `path_owner` in `tools/agents/lib.sh` gives a file to the lane with the longest matching path prefix, so `extension/src/card/` belongs to D1 only, whatever the issue's label says. Claude's reason for the move, "B1 owns `extension/`, so `config.sh` need not change", was wrong: it checked the reviewer's message, not the worker's path rule. The cost was one B1 Bob run; nothing was committed. Bob's two files are stashed in the B1 worker's worktree on Truyen Anh's machine.<br>**Still open:** how #6 continues (back to D1, a change to `config.sh`, or another route) is a new decision. | Le Tuan | `DECIDED` (did not work) |
 | D-024 | 2026-11-23 | **Issue #6 (T04) goes back to lane D1, and D1's failure to start on WSL is fixed in PR #60.** Le Tuan chose this after Lok Sang reported in the team chat why the D1 loop would not start.<br>**What changed (16:45Z):** the title, body and labels of #6 are back to their state when D1 claimed it at 2026-11-22T20:11Z: `approved`, `in-progress`, `lane:D1` (`lane:B1` and `needs-human` removed). The worker resumes a claimed issue that has no open pull request, so the D1 loop picks up #6 when it starts. Claude made the change from Le Tuan's GitHub account at his request.<br>**Why D1 did not start:** with `--keep-awake`, the loop exited at once with "Failed to inhibit: Access denied as the requested operation requires interactive authentication". `keep_awake` in `tools/agents/lib.sh` ran `exec systemd-inhibit`, and systemd refused the inhibitor. With `--live`, the loop checks the `gh` login before that step, so logging in to GitHub again could not help. PR #60 makes `--keep-awake` warn instead of stopping the loop. Until it is on `main`, D1 starts without `--keep-awake`, with Windows set to never sleep while plugged in. Why the loop stopped after its 20:11Z claim is still unknown.<br>**Not used:** Bob's B1 attempt, stashed on Truyen Anh's machine. | Le Tuan | `DECIDED` |
 | D-025 | 2026-11-23 | **Feature freeze moved from Nov 24 to Nov 28, 2026.** After the end of Nov 28 (ET), the planner approves only issues labeled `fix`, and only `fix` pull requests are allowed (`AGENTS.md` §5). Until then the planner approves in-scope issues as before. The Nov 24 date was the §12 roadmap's recommendation of 2026-10-31, never a §2 decision. IBM's deadline is unchanged: Dec 2, 2026, 5 PM ET. Claude had proposed keeping Nov 24 with a closed finish list until Nov 27 (draft PR #62, closed). | Le Tuan | `DECIDED` |
+| D-026 | 2026-11-23 | **Two one-off exceptions for issue #6 (T04, hover-card skeleton).**<br>**(a) Run limit.** #6 may exceed the three-run rule of `AGENTS.md` §4. The earlier D1 runs passed the lane's tests but failed at `git commit` on the worker's laptop, not at review. This is recorded in #6's body, so the reviewer sees it.<br>**(b) A commit on a lane branch by Claude.** Claude merged `origin/dev` into `D1/T04-hover-card-module-skeleton` (24e93e7), against the rule that only the loop scripts commit on lane branches. The branch had two merge bases with `dev`, so GitHub reported PR #69 as conflicting. The merge had no conflict and added no code.<br>Neither exception extends to other issues or branches. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1563,3 +1564,38 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - **`prompts/agent_workflow/planner_b2.md`:** the freeze rule.
 - **`AGENTS.md`:** no change; its `fix` row names no date.
 - **The planner:** told in a comment on #2.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Afternoon: lanes unblocked, D1's silent commit failure, two exceptions
+
+**Input.** Le Tuan asked Claude to keep the day's loops running and to unblock what agents could unblock.
+
+**What happened** (`VERIFIED` 2026-11-23 with `gh`, `git`, the A1 log, and the D1 log that Lok Sang pasted):
+- **PR #51 on `main`** at 17:12Z, approved by Truyen Anh: D-022 to D-025 apply.
+- **A1:**
+  - Le Tuan merged PR #59 (#58, `fetch_page`) into `dev` by hand at 17:01Z, after the reviewer said `needs-human` (four Bob runs). A hand merge skips the reviewer's clean-up, so at 17:05Z the A1 worker re-claimed #58 and parked it; Claude closed it. Review findings 2 and 3 of PR #59 are left for a follow-up row.
+  - #61 (the HTTP fetcher) had failed the planner's own check twice. Claude checked its two unverified points on Python 3.14.4 and httpx 0.28.1, and Le Tuan approved it. A1 built it (PR #63), and the reviewer merged it.
+- **Planner rows:** the planner wrote #65 (A1, results in process memory) and #66 (C1, the "See more" page). Both merged (PRs #67, #68). Brian's C1 loop ran.
+- **D1:**
+  - Lok Sang's loop ran. Bob's work passed the lane's tests four times but was never committed. Lok Sang's `git status` showed every file staged and nothing committed.
+  - `submit_work` returns 1 without a log line when `git commit` fails, and the next pass runs Bob again. After four runs the loop parked #6. The four runs that reached the tests cost 2.861 Bobcoins, all for one issue, and nothing reached GitHub.
+  - Cause, `HYPOTHESIS` with support: git had no user name and email on the WSL laptop. After Lok Sang set them, `tools/agents/submit.sh` committed and opened PR #64.
+- **PR #64 and the two exceptions (D-026):**
+  - The reviewer said `needs-human`: six run logs, against the three-run rule, and a 1px border that did not enclose the card.
+  - Le Tuan allowed the extra runs (D-026 (a)) and sent the border back to Bob. To do that, Claude posted a human `REVIEW` comment with the border finding only, so that Bob would not touch `bob_log/`.
+  - At 18:05:42Z PR #64 was merged into `dev` by hand from Le Tuan's account, 36 seconds after D1 had started the fix. The fix arrived as PR #69. Its branch had two merge bases with `dev`, so GitHub reported a conflict and the reviewer saw 82 files outside the lane.
+  - With Le Tuan's permission, Claude merged `dev` into the branch (D-026 (b)). PR #69 then held two files and was mergeable.
+- **Tooling:**
+  - PR #60 now also reports a failed commit, parks the issue instead of running Bob again, and checks git's identity in `preflight.sh`. Tested on Ubuntu; not tested on WSL.
+  - PR #22 (P1–P9) got a review with eight findings, four of them to fix before merge.
+
+**Lessons.**
+- **Do not merge a PR into `dev` by hand while it carries `review:changes`.** A loop may be fixing it at that moment.
+- **Close the issue after a hand merge.** A hand merge does not close the issue. The worker then re-claims it.
+- **Check git's user name and email on every new laptop.** `preflight.sh` in PR #60 does this.
+
+**Open.**
+- PR #69 waits for the reviewer.
+- PRs #60 and #22 need an approval from a member other than their author.
+- The planner rows asked for on #2 are not written yet: the Groq adapter, the pipeline in `POST /checks`, the hover card near the pointer, and hover hit-testing.
+
+**Plan updates.** §2: D-026. §1 and §3–§14 unchanged.
