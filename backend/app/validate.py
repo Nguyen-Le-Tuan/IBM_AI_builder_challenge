@@ -1,0 +1,72 @@
+"""Validate findings against their source documents.
+
+Pure function: no model, no network, no file I/O.
+Standard library + pydantic + app.quotes + app.schemas only.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Mapping
+
+from app.quotes import quote_in_source
+from app.schemas import Finding
+
+NUMBER_PATTERN = r"\d+(?:[.,]\d+)*"
+
+
+def numbers_in(text: str) -> set[str]:
+    """Return every number token in *text* as written (digits with separators)."""
+    return set(re.findall(NUMBER_PATTERN, text))
+
+
+def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[Finding]:
+    """Return the validated subset of *findings*, each cross-checked against its source.
+
+    *source_texts* maps doc_id → full source text.
+    The input list and its Finding objects are never mutated.
+    """
+    result: list[Finding] = []
+
+    for f in findings:
+        # 1. Unknown source — drop.
+        if f.source_doc not in source_texts:
+            continue
+
+        # 2. Time mismatch — drop (no dates available to verify).
+        if f.color == "time_mismatch":
+            continue
+
+        # 3. Verbatim check.
+        found = quote_in_source(f.source_quote, source_texts[f.source_doc])
+
+        # 4. Not found + omission — drop.
+        if not found and f.anchor_reason == "omission":
+            continue
+
+        # 5. Not found: downgrade.
+        if not found:
+            result.append(
+                f.model_copy(
+                    update={
+                        "color": "not_found",
+                        "source_quote_verified": False,
+                        "explanation": None,
+                        "context_note": None,
+                        "anchor_reason": None,
+                    }
+                )
+            )
+            continue
+
+        # 6. Contradicted quantity: check that distinct numbers exist on both sides.
+        if f.type == "quantity_contradicted":
+            post_numbers = numbers_in(f.post_quote or "")
+            source_numbers = numbers_in(f.source_quote)
+            if not post_numbers or not source_numbers or post_numbers == source_numbers:
+                continue
+
+        # 7. Verified.
+        result.append(f.model_copy(update={"source_quote_verified": True}))
+
+    return result
