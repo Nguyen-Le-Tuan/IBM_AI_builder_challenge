@@ -6,6 +6,8 @@ import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
 import { findSourceUrl } from "./source-link.js";
+import { createSourcePrompt } from "./source-prompt.js";
+import type { SourcePrompt } from "./source-prompt.js";
 
 export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
 
@@ -53,7 +55,8 @@ export function browserHighlightDeps(doc: Document, scope: HighlightScope): High
 export function initContentScript(
   doc: Document,
   sendMessage: SendMessage,
-  highlightDeps: HighlightDeps | null = null
+  highlightDeps: HighlightDeps | null = null,
+  askForSource: boolean = false
 ): ContentController {
   const checkButton = createCheckButton(doc, handleCheck);
   let keptRange: Range | null = null;
@@ -65,46 +68,23 @@ export function initContentScript(
   // List of the last successful paint.
   let paintedList: PaintedFinding[] = [];
 
-  function handleCheck() {
-    if (keptText === null) return;
+  // Prompt is created once when askForSource is true.
+  const prompt: SourcePrompt | null = askForSource ? createSourcePrompt(doc) : null;
 
-    // 1. Capture at the press.
-    const root = keptRange!;
-    const text = keptText;
-    let sourceUrl: string | null = null;
-    try {
-      sourceUrl = findSourceUrl(root, doc.location.href);
-    } catch {
-      sourceUrl = null;
-    }
-
-    // 2. Number the press.
-    pressCounter += 1;
-    const thisPressId = pressCounter;
-
-    // 3. Clear the previous result at once.
-    if (highlightDeps !== null) {
-      clearHighlights(highlightDeps.registry);
-      paintedList = [];
-    }
-
+  function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
       post_text: text,
       source_url: sourceUrl,
     };
-    // 4. Send the message; hide button as today.
-    checkButton.hide();
     try {
       const result = sendMessage(message);
       if (result && typeof result.then === "function") {
         result.then(
           (response: unknown) => {
-            // 5 & 6. All conditions and painting are inside try/catch so no
-            // exception can escape as an unhandled rejection.
             try {
               if (highlightDeps === null) return;
-              if (thisPressId !== pressCounter) return;
+              if (pressId !== pressCounter) return;
               const annotation = annotationFromResponse(response);
               if (annotation === null) return;
               if (root.toString() !== text) return;
@@ -125,6 +105,58 @@ export function initContentScript(
       }
     } catch {
       // synchronous throw — swallow silently
+    }
+  }
+
+  function handleCheck() {
+    // 1. If there is no kept text, return.
+    if (keptText === null) return;
+
+    // 2. If a prompt exists and is open, close it.
+    if (prompt !== null && prompt.isOpen()) {
+      prompt.close();
+    }
+
+    // 3. Capture the kept range and text, and compute the source link.
+    const root = keptRange!;
+    const text = keptText;
+    let sourceUrl: string | null = null;
+    try {
+      sourceUrl = findSourceUrl(root, doc.location.href);
+    } catch {
+      sourceUrl = null;
+    }
+
+    // 4. Number the press.
+    pressCounter += 1;
+    const thisPressId = pressCounter;
+
+    // 5. Clear the previous highlights.
+    if (highlightDeps !== null) {
+      clearHighlights(highlightDeps.registry);
+      paintedList = [];
+    }
+
+    // 6. Hide the Check button.
+    checkButton.hide();
+
+    // 7. If a link was found, or there is no prompt, send at once.
+    if (sourceUrl !== null || prompt === null) {
+      sendCheck(root, text, sourceUrl, thisPressId);
+    } else {
+      // Open the prompt; capture root, text and pressId for the callbacks.
+      try {
+        prompt.open({
+          onSubmit: (url: string) => {
+            sendCheck(root, text, url, thisPressId);
+          },
+          onCancel: () => {
+            // nothing
+          },
+        });
+      } catch {
+        // If prompt.open throws, nothing is sent and no exception leaves handleCheck.
+      }
     }
   }
 
@@ -179,6 +211,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
   initContentScript(
     document,
     (m) => chrome.runtime.sendMessage(m),
-    browserHighlightDeps(document, globalThis as unknown as HighlightScope)
+    browserHighlightDeps(document, globalThis as unknown as HighlightScope),
+    true
   );
 }
