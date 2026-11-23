@@ -1,3 +1,5 @@
+import { placeCheckButton } from "./button-position.js";
+
 export interface CheckButton {
   element: HTMLElement;
   show(rect: { left: number; bottom: number }): void;
@@ -50,8 +52,40 @@ export function createCheckButton(doc: Document, onCheck: () => void): CheckButt
     show(rect: { left: number; bottom: number }) {
       host.removeAttribute("hidden");
       host.style.display = "";
-      host.style.left = `${rect.left}px`;
-      host.style.top = `${rect.bottom + 6}px`;
+
+      let size = { width: 0, height: 0 };
+      try {
+        const br = host.getBoundingClientRect();
+        size = { width: br.width, height: br.height };
+      } catch {
+        // use fallback size
+      }
+
+      let viewport = { width: 0, height: 0 };
+      try {
+        const de = doc.documentElement;
+        const dv = doc.defaultView;
+        const cw = de.clientWidth;
+        const iw = dv ? dv.innerWidth : 0;
+        const ch = de.clientHeight;
+        const ih = dv ? dv.innerHeight : 0;
+        const usableW: number[] = [];
+        if (Number.isFinite(cw) && cw > 0) usableW.push(cw);
+        if (Number.isFinite(iw) && iw > 0) usableW.push(iw);
+        const usableH: number[] = [];
+        if (Number.isFinite(ch) && ch > 0) usableH.push(ch);
+        if (Number.isFinite(ih) && ih > 0) usableH.push(ih);
+        viewport = {
+          width: usableW.length > 0 ? Math.min(...usableW) : 0,
+          height: usableH.length > 0 ? Math.min(...usableH) : 0,
+        };
+      } catch {
+        // use zero viewport so placeCheckButton uses wanted position
+      }
+
+      const pos = placeCheckButton(rect, viewport, size);
+      host.style.left = `${pos.left}px`;
+      host.style.top = `${pos.top}px`;
     },
     hide() {
       host.setAttribute("hidden", "");
