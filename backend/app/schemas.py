@@ -18,8 +18,8 @@ class PostRef(BaseModel):
     model_config = {"extra": "forbid"}
 
     platform: str
-    post_id: str
-    created_at: str
+    post_id: Optional[str] = None
+    created_at: Optional[str] = None
 
 
 class SourceDoc(BaseModel):

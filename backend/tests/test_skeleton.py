@@ -69,7 +69,9 @@ def test_post_checks_returns_202():
     resp = client.post("/checks", json={"post_text": "MOCK text"})
     assert resp.status_code == 202
     body = resp.json()
-    assert body == {"check_id": "chk_01", "status": "complete"}
+    assert set(body) == {"check_id", "status"}
+    assert body["status"] == "complete"
+    assert re.fullmatch(r"chk_[0-9a-f]{32}", body["check_id"]) is not None
     assert "post_text" not in resp.text
     assert "MOCK text" not in resp.text
 
@@ -94,9 +96,14 @@ def test_post_checks_empty_post_text_returns_422():
 
 def test_get_check_known_id_returns_200():
     raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
-    resp = client.get("/checks/chk_01")
+    post_resp = client.post("/checks", json={"post_text": "MOCK text"})
+    assert post_resp.status_code == 202
+    check_id = post_resp.json()["check_id"]
+    resp = client.get(f"/checks/{check_id}")
     assert resp.status_code == 200
-    assert resp.json() == raw
+    expected = dict(raw)
+    expected["check_id"] = check_id
+    assert resp.json() == expected
 
 
 def test_get_check_unknown_id_returns_404():
@@ -115,7 +122,10 @@ def test_post_checks_has_mock_header():
 
 
 def test_get_check_has_mock_header():
-    resp = client.get("/checks/chk_01")
+    post_resp = client.post("/checks", json={"post_text": "MOCK text"})
+    assert post_resp.status_code == 202
+    check_id = post_resp.json()["check_id"]
+    resp = client.get(f"/checks/{check_id}")
     assert resp.headers.get("x-mock-data") == "true"
 
 
