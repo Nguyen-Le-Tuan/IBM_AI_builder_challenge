@@ -186,13 +186,27 @@ run_with_timeout() { # SECONDS CMD...
   else log "warning: no timeout command on this machine; running without a time limit"; "$@"; fi
 }
 
+is_wsl() { [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; }
+WSL_AWAKE_NOTE="on WSL, --keep-awake cannot stop Windows from sleeping; set Windows to never sleep while plugged in (Settings > System > Power)"
+
 # Re-run the calling script under an idle/sleep inhibitor. Closing the lid can still suspend the laptop.
+# --keep-awake never stops a loop from starting: when no inhibitor can be taken (none installed, systemd
+# refuses one without interactive authentication, as on WSL or over SSH), the loop runs without one and says so.
 keep_awake() { # SCRIPT ARGS...
   [ "${AGENTS_AWAKE:-}" = 1 ] && return 0
   export AGENTS_AWAKE=1
+  if is_wsl; then
+    log "warning: $WSL_AWAKE_NOTE"
+    return 0
+  fi
   if command -v systemd-inhibit >/dev/null 2>&1; then
-    exec systemd-inhibit --what=idle:sleep --who=iehl-agents --why="agent loop" "$@"
-  elif command -v caffeinate >/dev/null 2>&1; then
+    if systemd-inhibit --what=idle:sleep --who=iehl-agents --why="keep-awake check" true >/dev/null 2>&1; then
+      exec systemd-inhibit --what=idle:sleep --who=iehl-agents --why="agent loop" "$@"
+    fi
+    log "warning: systemd-inhibit refused a sleep inhibitor, so the loop runs without one; set the power settings by hand"
+    return 0
+  fi
+  if command -v caffeinate >/dev/null 2>&1; then
     exec caffeinate -i "$@"
   fi
   log "warning: no systemd-inhibit or caffeinate; set the power settings by hand"
