@@ -5,8 +5,8 @@ export interface Span {
 
 export interface PostRef {
   platform: string;
-  post_id: string;
-  created_at: string;
+  post_id?: string;
+  created_at?: string;
 }
 
 export interface SourceDoc {
