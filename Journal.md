@@ -1470,3 +1470,65 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - `HUMAN.md` is a humans-only file, so a human ticks the section 5 checkbox.
 
 **Plan updates.** §1–§14 unchanged.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Proposal: a finish list between the feature freeze and a code cut-off
+
+**Status.** `RECOMMENDED`. Le Tuan asked Claude to draft this proposal. Nothing in it is decided until the team agrees and a D-025 row in §2 records who agreed. The edit to `prompts/agent_workflow/planner_b2.md` in the same pull request takes effect only then.
+
+**Why** (`VERIFIED` 2026-11-23 with `gh` and `git`, `dev` at 71c1520, `main` at 752dece):
+- **The freeze is our own buffer.** The Nov 24 date comes from the §12 roadmap of 2026-10-31, which is `RECOMMENDED`; no §2 row decides it. IBM's only deadline is the end of the Contest Period: Dec 2, 2026, 5 PM ET (rules read 2026-10-30).
+- **Two rules enforce it today:**
+  - `planner_b2.md`: after 2026-11-24 the planner approves only issues labeled `fix`;
+  - `AGENTS.md` §5: `fix` PRs are the only PRs allowed after the freeze.
+
+  The reviewer prompt points at `AGENTS.md` §2 and §4 only. No loop checks the `fix` rule; this was read in the prompts, not tested.
+- **The backend still returns `MOCK` results.** On `dev`, `POST /checks` and `GET /checks/{id}` answer with the `MOCK` annotation.
+  - Extraction, evidence selection, comparison, validation and assembly exist as tested functions, and `fetch_page` is in PR #59.
+  - No issue, approved or planned, connects these steps to the endpoint. The planner's milestones never named that step.
+  - There is no HTTP fetcher and no real provider adapter yet.
+- **The hover card is not built.** #6, its skeleton, is in progress in lane D1. The card near the pointer and hover hit-testing are planned rows that wait for it.
+- **Consequence:** if the freeze holds as written, the build we submit paints `MOCK` findings only and may have no hover card. The held-out evaluation and the baseline (§11) also need the real pipeline.
+- **Pace:** with every loop running, from 2026-11-22 14:54 to 2026-11-23 01:13 EST, 20 pull requests merged into `dev`. Overnight on Nov 22–23 only lane A1 ran.
+
+**Proposal.**
+1. **The scope freeze stays at the end of Nov 24.** After it, nothing new enters the plan except the finish list below.
+2. **The finish list, in this order.** Its issues may be written, approved, built and merged after the freeze, until the code cut-off.
+
+   | # | Lane | Work | State on 2026-11-23 |
+   |---|---|---|---|
+   | 1 | D1 | #6, T04 hover-card skeleton | in progress; lane D1 has not run since 2026-11-22T20:11Z (PR #60) |
+   | 2 | D1 | Hover card near the pointer (the old T09) | planned; waits for #6 |
+   | 3 | B1 | Hover hit-testing (the old T10) | planned; waits for row 2 |
+   | 4 | A1 | #58, T32 `fetch_page` | PR #59 is `needs-human` (four Bob runs, two findings) |
+   | 5 | A1 | Results of a check in process memory (D-022) | planned; waits for PR #51 |
+   | 6 | A1 | HTTP fetcher (the second part of `resolve_sources`) | planned |
+   | 7 | A1 | Groq adapter behind the provider interface (D-016) | planned; a human puts the key in the backend `.env` |
+   | 8 | A1 | **New row:** `POST /checks` runs fetch, evidence selection, extraction, comparison, validation and assembly; `GET /checks/{id}` returns that result | not planned. It is the MVP of §8–§10, not new scope |
+   | 9 | C1 | The "See more" fixture page (D-022) | waits for PR #51; only while it delays none of rows 1–8 |
+
+3. **Code cut-off: Friday 2026-11-27, 12:00 ET.** After it, only issues and pull requests labeled `fix`, until the submission. Rows 1–8 should be merged by Wednesday Nov 25, so that the evaluation, the user test and the video use the real build.
+4. **Not in the list:** hop 2, the other D-019 items, image posts, platform adapters and Chrome Web Store publishing. They come after the submission, or through a new decision.
+
+**Open question for the team.** The provider for the submission is still `OPEN`. Row 7 is Groq because D-016 chose Groq for development. The judging rewards IBM technology, and D-019 accepted a Granite adapter. If the team wants Granite in the submission, add it as a row 7b. It needs a way to reach Granite with a budget of 0 USD, which is not found yet.
+
+**Before any decision.** Under today's rules the planner may still write and approve in-scope rows until the end of Nov 24. A comment on #2 asking for rows 2, 3, 6, 7 and 8 now loses nothing whichever option the team picks.
+
+**Options.**
+- **A. Keep the freeze as written.** The submission shows `MOCK` results.
+- **B. This proposal (Claude's recommendation).** The scope stays fixed, the end-to-end check is finished, and the cut-off is hard.
+- **C. Move the whole freeze to Nov 27.** The planner may approve anything in scope until then, hop 2 included.
+
+**Risks.**
+- **Loops must run.** The list needs the loops running. Rows 1–3 wait on lane D1.
+- **Budget.** Claude does not know each member's Bobcoin balance. Lane A1 spent 6.762 Bobcoins on eight runs in the run that ended 2026-11-23T07:17Z.
+- **Thanksgiving, Thursday Nov 26.** Someone still has to review `dev` into `main`.
+- **Rows 4 and 7 wait on a human:** a decision on PR #59, and the Groq key.
+
+**If the team agrees.**
+- **§2:** Le Tuan adds D-025, with the list and who agreed.
+- **`planner_b2.md`:** the freeze rule, as edited in this pull request.
+- **`AGENTS.md` §5,** the `fix` row (humans only). Proposed wording: "The only PRs allowed after the code cut-off (D-025). Between the feature freeze and the cut-off, PRs for the issues on the D-025 finish list are allowed too."
+- **#2:** a comment once this is on `main`, so the planner writes the missing rows in the list's order.
+
+**Plan updates.** None until the team decides. If option B is chosen, §12 (W3 and W4) gets the cut-off date.
+

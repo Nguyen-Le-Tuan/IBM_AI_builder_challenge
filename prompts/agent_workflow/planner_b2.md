@@ -40,7 +40,7 @@ Rules:
 - **Work that needs an open decision:** write the issue, label it `needs-human` instead of `approved`, and name the decision it waits for.
 - **Work that can sit behind an interface:** do it now. A pipeline stage that calls a model is built against a small provider interface with a deterministic fake for its tests, so it needs no provider and no key.
 - **No issue may require** a secret, a paid service, the network in tests, a social platform, held-out or pilot data, or a change to a protected path (`AGENTS.md` section 2.4).
-- After the feature freeze (2026-11-24) approve only issues labeled `fix`.
+- **Feature freeze and code cut-off (D-025).** Until the end of 2026-11-24, approve as usual. From 2026-11-25 until the code cut-off, 2026-11-27 at 12:00 ET, approve only issues labeled `fix` and the rows of the D-025 finish list (Journal §2), written in the list's order. After the cut-off, approve only issues labeled `fix`.
 
 ## 4. Backlog shape
 
