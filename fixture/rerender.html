@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MOCK fixture: re-rendered post</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<p class="mock-banner">MOCK test page. Every post, author, article and study here is fictional.</p>
+<main class="feed">
+<article class="post" data-post-id="p11" data-mock="true">
+  <header class="post-header"><span class="post-author">Sample Account G</span> <span class="mock-badge">MOCK</span></header>
+  <div class="post-body" data-state="short"><p class="post-text">Good news for coffee drinkers: a new study links daily coffee to a lower risk of memory loss.</p></div>
+  <button type="button" class="post-expand">See more</button>
+  <a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>
+</article>
+</main>
+<script>
+  // MOCK: when the post expands, its text is rendered again from scratch, as feeds built with React do.
+  // The old text nodes are removed and new ones take their place. No network request.
+  var FIRST = "Good news for coffee drinkers: a new study links daily coffee to a lower risk of memory loss.";
+  var SECOND = "The study was done in aged mice, not in people. It reports an association and did not test whether coffee causes the difference.";
+  var body = document.querySelector(".post-body");
+  var expand = document.querySelector(".post-expand");
+  expand.addEventListener("click", function () {
+    var first = document.createElement("p");
+    first.className = "post-text";
+    first.textContent = FIRST;
+    var second = document.createElement("p");
+    second.className = "post-text";
+    second.textContent = SECOND;
+    body.replaceChildren(first, second);
+    body.setAttribute("data-state", "full");
+    expand.remove();
+  });
+</script>
+</body>
+</html>
