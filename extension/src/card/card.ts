@@ -13,11 +13,24 @@ export function labelFor(color: string): CardLabel {
 }
 
 const STYLES = `
+/* changed */
+:host(.theme-changed) {
+  --card-bg: #FFF4D6;
+  --card-border: #E0B84C;
+  --card-text: #3D2F00;
+}
+/* unrecognised */
+:host(.theme-unrecognised) {
+  --card-bg: #EEF0F2;
+  --card-border: #B8BEC6;
+  --card-text: #2B3138;
+}
 :host {
   display: block;
   max-width: 360px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 14px;
+  border: 1px solid var(--card-border);
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
@@ -30,7 +43,6 @@ const STYLES = `
   border-bottom: 1px solid var(--card-border);
   background: var(--card-bg);
   color: var(--card-text);
-  border-radius: 8px 8px 0 0;
 }
 .card-icon {
   font-size: 16px;
@@ -40,9 +52,6 @@ const STYLES = `
 }
 .card-body {
   background: #fff;
-  border: 1px solid var(--card-border);
-  border-top: none;
-  border-radius: 0 0 8px 8px;
   padding: 10px 12px;
 }
 .card-quotes {
@@ -66,7 +75,7 @@ const STYLES = `
 blockquote {
   margin: 0;
   padding: 6px 8px;
-  border-left: 3px solid var(--card-border);
+  border-left: 1px solid var(--card-border);
   font-style: italic;
   word-break: break-word;
   color: var(--card-text);
@@ -85,18 +94,6 @@ blockquote {
   border-top: 1px solid #e0e0e0;
   padding-top: 8px;
 }
-/* changed */
-.theme-changed {
-  --card-bg: #FFF4D6;
-  --card-border: #E0B84C;
-  --card-text: #3D2F00;
-}
-/* unrecognised */
-.theme-unrecognised {
-  --card-bg: #EEF0F2;
-  --card-border: #B8BEC6;
-  --card-text: #2B3138;
-}
 `;
 
 export function createCard(finding: Finding, doc: Document): HTMLElement {
@@ -105,6 +102,7 @@ export function createCard(finding: Finding, doc: Document): HTMLElement {
 
   const host = doc.createElement("div");
   host.setAttribute("data-ieh-card", "");
+  host.className = themeClass;
 
   const shadow = host.attachShadow({ mode: "open" });
 
@@ -113,9 +111,9 @@ export function createCard(finding: Finding, doc: Document): HTMLElement {
   style.textContent = STYLES;
   shadow.appendChild(style);
 
-  // wrapper with theme class applied to header
+  // header
   const header = doc.createElement("header");
-  header.className = `card-header ${themeClass}`;
+  header.className = "card-header";
 
   const iconSpan = doc.createElement("span");
   iconSpan.className = "card-icon";
@@ -132,7 +130,7 @@ export function createCard(finding: Finding, doc: Document): HTMLElement {
 
   // body
   const body = doc.createElement("div");
-  body.className = `card-body ${themeClass}`;
+  body.className = "card-body";
 
   // quotes
   const quotesDiv = doc.createElement("div");
