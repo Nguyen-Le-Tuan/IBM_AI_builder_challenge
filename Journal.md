@@ -1501,7 +1501,7 @@ The rest (mobile, images and video, posts without links) should be stated as pos
    | 3 | B1 | Hover hit-testing (the old T10) | planned; waits for row 2 |
    | 4 | A1 | #58, T32 `fetch_page` | PR #59 is `needs-human` (four Bob runs, two findings) |
    | 5 | A1 | Results of a check in process memory (D-022) | planned; waits for PR #51 |
-   | 6 | A1 | HTTP fetcher (the second part of `resolve_sources`) | planned |
+   | 6 | A1 | #61, T33 HTTP fetcher (the second part of `resolve_sources`) | written by the planner at 16:54Z (lane:A1); waits for #58 |
    | 7 | A1 | Groq adapter behind the provider interface (D-016) | planned; a human puts the key in the backend `.env` |
    | 8 | A1 | **New row:** `POST /checks` runs fetch, evidence selection, extraction, comparison, validation and assembly; `GET /checks/{id}` returns that result | not planned. It is the MVP of §8–§10, not new scope |
    | 9 | C1 | The "See more" fixture page (D-022) | waits for PR #51; only while it delays none of rows 1–8 |
@@ -1511,7 +1511,7 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 
 **Open question for the team.** The provider for the submission is still `OPEN`. Row 7 is Groq because D-016 chose Groq for development. The judging rewards IBM technology, and D-019 accepted a Granite adapter. If the team wants Granite in the submission, add it as a row 7b. It needs a way to reach Granite with a budget of 0 USD, which is not found yet.
 
-**Before any decision.** Under today's rules the planner may still write and approve in-scope rows until the end of Nov 24. A comment on #2 asking for rows 2, 3, 6, 7 and 8 now loses nothing whichever option the team picks.
+**Before any decision.** Under today's rules the planner may still write and approve in-scope rows until the end of Nov 24. A comment on #2 asking for rows 2, 3, 7 and 8 now loses nothing (row 6 is already #61) whichever option the team picks.
 
 **Options.**
 - **A. Keep the freeze as written.** The submission shows `MOCK` results.
