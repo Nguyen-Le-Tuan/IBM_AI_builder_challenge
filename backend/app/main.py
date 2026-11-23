@@ -51,7 +51,7 @@ def create_app(store: Optional[JobStore] = None, results: Optional[ResultStore] 
     def create_check(body: CheckRequest) -> JSONResponse:
         """Accept a check request and return the MOCK accepted response.
 
-        D-006: post_text is never stored, no-log, printed or returned.
+        D-006: post_text is never stored, logged, printed or returned.
         """
         # Validate source_url when provided
         if body.source_url is not None and not is_http_url(body.source_url):
