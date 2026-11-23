@@ -697,6 +697,10 @@ def test_fixed_message_cause_is_none():
     cases: list[tuple[str, dict[str, httpx.Response]]] = [
         ("ftp://files.example/x", {}),
         ("http://127.0.0.1:8200/x", {"http://127.0.0.1:8200/x": page()}),
+        # refused redirect to loopback IP
+        (URL, {URL: redirect("http://127.0.0.1:8200/x", status=302), "http://127.0.0.1:8200/x": page()}),
+        # refused redirect to private hostname
+        (URL, {URL: redirect("https://inside.example/", status=302), "https://inside.example/": page()}),
         ("https://inside.example/x", {"https://inside.example/x": page()}),
         ("https://mixed.example/x", {"https://mixed.example/x": page()}),
         ("https://empty.example/x", {"https://empty.example/x": page()}),
@@ -711,9 +715,14 @@ def test_fixed_message_cause_is_none():
         assert err.__suppress_context__ is True, f"__suppress_context__ False for {test_url}"
 
 
-def test_transport_error_cause_is_none():
+@pytest.mark.parametrize("exc_class", [
+    httpx.ConnectTimeout,
+    httpx.ReadTimeout,
+    httpx.ConnectError,
+])
+def test_transport_error_cause_is_none(exc_class):
     def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("MOCK")
+        raise exc_class("MOCK")
 
     transport = httpx.MockTransport(handler)
     resolver, _ = make_resolver()
