@@ -97,7 +97,7 @@ This file tracks what the team still has to do. The reasoning behind each task l
 | [ ] | Service worker relay + backend job polling | A + B | |
 | [ ] | Selection mode on real pages: floating "Check" button + context menu, `Range` anchoring, nearest-link discovery or a paste-URL prompt | B | Replaces the platform adapter (D-006) |
 
-## Week 3 — Nov 19–24: Provenance + evaluation (feature freeze ~Nov 24)
+## Week 3 — Nov 19–28: Provenance + evaluation (feature freeze at the end of Nov 28, D-025)
 
 | Status | Task | Owner | Notes |
 |---|---|---|---|
@@ -107,7 +107,7 @@ This file tracks what the team still has to do. The reasoning behind each task l
 | [ ] | Baseline run: search-enabled chatbot, same rubric, blind scoring | C | Journal §11 |
 | [ ] | Resource / latency / cost measurements (p50/p95, n, environment; cold vs cached) | A + B | |
 | [ ] | External check on the Wührl et al. subset (if the licence allows) | C | |
-| [ ] | **Feature freeze** | ALL | ~Nov 24 (Thanksgiving is Nov 26) |
+| [ ] | **Feature freeze** | ALL | End of Nov 28 (D-025, 2026-11-23; first planned for ~Nov 24) |
 
 ## Week 4 — Nov 25–Dec 2: Pitch and submission
 
