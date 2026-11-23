@@ -104,6 +104,8 @@ def test_html_to_text_malformed():
     title, text, links = html_to_text("<p>Open <b>bold <a href='/x'>link", PAGE_URL)
     # Does not raise; text is exactly "Open bold link"
     assert text == "Open bold link"
+    # Unclosed anchor: link is still recorded (finding #2)
+    assert Link(url="https://news.example/x", anchor_text="link") in links
 
 
 # ---------------------------------------------------------------------------
@@ -315,6 +317,15 @@ def test_fetch_page_unknown_charset_fallback():
     page = fetch_page(PAGE_URL, fake)
     assert page.available is True
     assert page.text == "MOCK text"
+
+
+def test_fetch_page_charset_undefined():
+    # charset=undefined raises UnicodeError in some Python builds; must still return available page
+    body = b"MOCK"
+    fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; charset=undefined")})
+    page = fetch_page(PAGE_URL, fake)
+    assert page.available is True
+    assert page.text == "MOCK"
 
 
 def test_fetch_page_charset_single_quotes():

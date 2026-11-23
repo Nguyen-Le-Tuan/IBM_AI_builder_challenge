@@ -216,6 +216,21 @@ class _PageParser(HTMLParser):
             self._anchor_text_buf.append(data)
 
     def result(self) -> tuple[Optional[str], str, list[Link]]:
+        # If an anchor is still open (never got a closing </a>), record it now
+        if self._in_anchor and self._anchor_href is not None:
+            try:
+                resolved = urljoin(self._base_url, self._anchor_href)
+            except ValueError:
+                resolved = None
+            if resolved is not None and is_http_url(resolved):
+                anchor_text = re.sub(r"\s+", " ", "".join(self._anchor_text_buf)).strip()
+                if resolved not in self._links_seen:
+                    self._links_seen[resolved] = Link(url=resolved, anchor_text=anchor_text)
+                    self._links_order.append(resolved)
+            self._in_anchor = False
+            self._anchor_href = None
+            self._anchor_text_buf = []
+
         # Flush any remaining paragraph
         self._flush_para()
         text = "\n\n".join(self._paragraphs)
@@ -298,7 +313,7 @@ def fetch_page(url: str, fetcher: Fetcher) -> FetchedPage:
             break
     try:
         decoded = response.body.decode(charset, errors="replace")
-    except LookupError:
+    except (LookupError, UnicodeError):
         decoded = response.body.decode("utf-8", errors="replace")
 
     # Step 8: extract text
