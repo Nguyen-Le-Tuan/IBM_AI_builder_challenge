@@ -110,16 +110,24 @@ def test_annotation_example_round_trips():
 
 
 # ---------------------------------------------------------------------------
-# Criterion 7: GET /checks/chk_01 still returns 200 equal to the MOCK example
+# Criterion 7: GET /checks/<job id> returns 200 equal to the MOCK example
 # ---------------------------------------------------------------------------
 
 def test_get_check_still_returns_mock_example():
-    """GET /checks/chk_01 answers 200 with body equal to the MOCK example JSON."""
+    """POST then GET answers 200 with body equal to the MOCK example JSON
+    (with check_id replaced by the job's id)."""
     from fastapi.testclient import TestClient
-    from app.main import app
+    from app.main import create_app
+    from app.store import JobStore
 
     raw = json.loads(_EXAMPLE_PATH.read_text(encoding="utf-8"))
-    client = TestClient(app)
-    resp = client.get("/checks/chk_01")
+    store = JobStore()
+    client = TestClient(create_app(store))
+    post_resp = client.post("/checks", json={"post_text": "MOCK text"})
+    assert post_resp.status_code == 202
+    check_id = post_resp.json()["check_id"]
+    resp = client.get(f"/checks/{check_id}")
     assert resp.status_code == 200
-    assert resp.json() == raw
+    expected = dict(raw)
+    expected["check_id"] = check_id
+    assert resp.json() == expected
