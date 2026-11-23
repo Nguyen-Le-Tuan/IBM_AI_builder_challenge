@@ -390,9 +390,16 @@ submit_work() {
     gh issue edit "$issue" --add-label needs-human
     return 5
   fi
+  # Return 6 when the commit fails: the work stays staged in DIR, and running Bob again would not fix it.
+  # Seen on lane D1 (WSL, 2026-11-23): git had no user.name or user.email, the commit failed four times without a
+  # word in the log, and every next pass ran Bob again.
+  if [ "$DRY_RUN" != 1 ] && ! git -C "$dir" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then
+    warn "$code #$issue: git has no user.name or user.email on this laptop, so nothing was committed. Set them (git config --global user.name ... and user.email ...), then run tools/agents/submit.sh $code $issue from $dir"
+    return 6
+  fi
   tid="$(printf '%s' "$title" | grep -o 'T[0-9][0-9]*' | head -1)"
   act git -C "$dir" commit -q -m "${tid:-#$issue}: $(printf '%s' "$title" | sed 's/^\[[A-Z][0-9]*\][[:space:]]*//; s/^T[0-9][0-9]*[[:space:]]*//')" \
-      -m "Issue: #$issue" -m "$note" || return 1
+      -m "Issue: #$issue" -m "$note" || { warn "$code #$issue: git commit failed (git's message is on the terminal above); the work stays staged in $dir"; return 6; }
   sha="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)"
   say "committed $sha; pushing $branch"
   act git -C "$dir" push -q -u origin "$branch" || { warn "$code #$issue: git push failed"; return 1; }

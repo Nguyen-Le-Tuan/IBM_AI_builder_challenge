@@ -297,6 +297,11 @@ do_work() {
     log "$CODE #$W_ISSUE: Bob changed nothing"
     [ "$attempts" -ge "$MAX_ATTEMPTS" ] && park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
   fi
+  if [ "$rc" = 6 ]; then
+    # The work passed the tests but could not be committed. Park it instead of running Bob again on the next pass.
+    park_issue "$W_ISSUE" "Bob's work passed the lane's tests, but \`git commit\` failed on this laptop, so nothing was pushed. The work is staged in the lane's worktree (\`$(basename "$wt")\`, next to the repo folder). Fix the cause on this laptop (the loop's log and terminal say why; often git's user.name and user.email are not set), then run \`tools/agents/submit.sh $CODE $W_ISSUE\` from that folder and remove \`needs-human\`. Restarting the loop instead runs Bob again."
+    [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
+  fi
   return 0
 }
 

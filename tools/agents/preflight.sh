@@ -32,6 +32,8 @@ else fail "gh is signed in as $me, but lane $CODE belongs to $(lane_login "$CODE
 vis="$(gh repo view --json visibility --jq .visibility 2>/dev/null)"
 if [ -n "$vis" ]; then ok "repo $REPO_SLUG is reachable ($vis)"; else fail "cannot reach $REPO_SLUG with this account"; fi
 if git -C "$REPO_ROOT" fetch --quiet origin 2>/dev/null; then ok "git can fetch from origin"; else fail "git cannot fetch from origin (run: gh auth setup-git)"; fi
+if git -C "$REPO_ROOT" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then ok "git has a user name and email, so the loop can commit"
+else fail "git has no user.name or user.email, so the loop cannot commit: git config --global user.name \"Your Name\" and git config --global user.email <your GitHub noreply address>"; fi
 
 if git -C "$REPO_ROOT" rev-parse -q --verify "origin/$BASE_BRANCH" >/dev/null 2>&1; then
   ok "branch $BASE_BRANCH exists on origin"
