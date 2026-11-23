@@ -170,7 +170,7 @@ test("parsePastedUrl: refuses URL with control character", () => {
 });
 
 test("parsePastedUrl: refuses URL whose normalised form exceeds 2048 chars", () => {
-  // MOCK - percent-encoded form of 700 × 'é' (U+00E9) is 700×3 = 2100 bytes
+  // MOCK - percent-encoded form of 700 × 'é' (U+00E9) is 700×6 = 4200 chars (each é → %C3%A9), normalised form is 4221
   const url = "https://news.example/" + "é".repeat(700);
   assert.equal(parsePastedUrl(url), null);
 });
@@ -316,7 +316,8 @@ test("createSourcePrompt: Enter key on field submits", () => {
 test("createSourcePrompt: refused value - panel stays open, error shown, then success", () => {
   const { doc } = makeWindow();
   const prompt = createSourcePrompt(doc);
-  const { handlers, submitted, cancelled } = makeHandlers();
+  const h = makeHandlers();
+  const { handlers, submitted } = h;
 
   prompt.open(handlers);
   const field = getField(prompt);
@@ -328,7 +329,7 @@ test("createSourcePrompt: refused value - panel stays open, error shown, then su
   submit.click();
 
   assert.equal(submitted.length, 0);
-  assert.equal(cancelled, 0, "onCancel must not be called after a refused submission");
+  assert.equal(h.cancelled, 0, "onCancel must not be called after a refused submission");
   assert.equal(prompt.isOpen(), true);
   assert.ok(!error.hasAttribute("hidden"), "error should not be hidden");
   assert.equal(error.textContent, PROMPT_ERROR_TEXT);
@@ -338,7 +339,7 @@ test("createSourcePrompt: refused value - panel stays open, error shown, then su
   submit.click();
 
   assert.equal(submitted.length, 1);
-  assert.equal(cancelled, 0, "onCancel must not be called after a successful submission");
+  assert.equal(h.cancelled, 0, "onCancel must not be called after a successful submission");
   assert.ok(error.hasAttribute("hidden"), "error should be hidden after success");
   assert.equal(error.textContent, "");
 });
