@@ -16,8 +16,9 @@ check() {
   fi
 }
 
-# AC1: fixture/ holds exactly seven files and nothing else
-check '[ $(find fixture -type f | wc -l) -eq 7 ]' "AC1: exactly seven files in fixture/"
+# AC1: fixture/ holds exactly eight files and nothing else
+check '[ $(find fixture -type f | wc -l) -eq 8 ]' "AC1: exactly eight files in fixture/"
+check 'test -f fixture/rerender.html' "AC1: fixture/rerender.html exists"
 check 'test -f fixture/index.html' "AC1: fixture/index.html exists"
 check 'test -f fixture/styles.css' "AC1: fixture/styles.css exists"
 check 'test -f fixture/sources/coffee-news.html' "AC1: fixture/sources/coffee-news.html exists"
@@ -172,6 +173,122 @@ check 'grep -qF '"'"'.post-more .post-text {'"'"' fixture/styles.css' "T25: styl
 check 'grep -q '"'"'max-width'"'"' fixture/styles.css' "AC9: styles.css has max-width"
 check '! grep -q '"'"'url('"'"' fixture/styles.css' "AC9: styles.css has no url("
 check '! grep -q '"'"'@import'"'"' fixture/styles.css' "AC9: styles.css has no @import"
+
+# AC (T35): rerender.html
+# AC: line count exactly 38
+check '[ $(wc -l < fixture/rerender.html) -eq 38 ]' "T35: rerender.html has 38 lines"
+
+# AC: exact line content checks (whole-line, one occurrence each)
+RR_L1='<!doctype html>'
+RR_L2='<html lang="en">'
+RR_L3='<head>'
+RR_L4='<meta charset="utf-8">'
+RR_L5='<title>MOCK fixture: re-rendered post</title>'
+RR_L6='<link rel="stylesheet" href="styles.css">'
+RR_L7='</head>'
+RR_L8='<body>'
+RR_L9='<p class="mock-banner">MOCK test page. Every post, author, article and study here is fictional.</p>'
+RR_L10='<main class="feed">'
+RR_L11='<article class="post" data-post-id="p11" data-mock="true">'
+RR_L12='  <header class="post-header"><span class="post-author">Sample Account G</span> <span class="mock-badge">MOCK</span></header>'
+RR_L13='  <div class="post-body" data-state="short"><p class="post-text">Good news for coffee drinkers: a new study links daily coffee to a lower risk of memory loss.</p></div>'
+RR_L14='  <button type="button" class="post-expand">See more</button>'
+RR_L15='  <a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>'
+RR_L16='</article>'
+RR_L17='</main>'
+RR_L18='<script>'
+RR_L19='  // MOCK: when the post expands, its text is rendered again from scratch, as feeds built with React do.'
+RR_L20='  // The old text nodes are removed and new ones take their place. No network request.'
+RR_L21='  var FIRST = "Good news for coffee drinkers: a new study links daily coffee to a lower risk of memory loss.";'
+RR_L22='  var SECOND = "The study was done in aged mice, not in people. It reports an association and did not test whether coffee causes the difference.";'
+RR_L23='  var body = document.querySelector(".post-body");'
+RR_L24='  var expand = document.querySelector(".post-expand");'
+RR_L25='  expand.addEventListener("click", function () {'
+RR_L26='    var first = document.createElement("p");'
+RR_L27='    first.className = "post-text";'
+RR_L28='    first.textContent = FIRST;'
+RR_L29='    var second = document.createElement("p");'
+RR_L30='    second.className = "post-text";'
+RR_L31='    second.textContent = SECOND;'
+RR_L32='    body.replaceChildren(first, second);'
+RR_L33='    body.setAttribute("data-state", "full");'
+RR_L34='    expand.remove();'
+RR_L35='  });'
+RR_L36='</script>'
+RR_L37='</body>'
+RR_L38='</html>'
+
+check '[ $(grep -cxF "$RR_L1" fixture/rerender.html) -eq 1 ]' "T35: RR_L1 exact once"
+check '[ $(grep -cxF "$RR_L2" fixture/rerender.html) -eq 1 ]' "T35: RR_L2 exact once"
+check '[ $(grep -cxF "$RR_L3" fixture/rerender.html) -eq 1 ]' "T35: RR_L3 exact once"
+check '[ $(grep -cxF "$RR_L4" fixture/rerender.html) -eq 1 ]' "T35: RR_L4 exact once"
+check '[ $(grep -cxF "$RR_L5" fixture/rerender.html) -eq 1 ]' "T35: RR_L5 exact once"
+check '[ $(grep -cxF "$RR_L6" fixture/rerender.html) -eq 1 ]' "T35: RR_L6 exact once"
+check '[ $(grep -cxF "$RR_L7" fixture/rerender.html) -eq 1 ]' "T35: RR_L7 exact once"
+check '[ $(grep -cxF "$RR_L8" fixture/rerender.html) -eq 1 ]' "T35: RR_L8 exact once"
+check '[ $(grep -cxF "$RR_L9" fixture/rerender.html) -eq 1 ]' "T35: RR_L9 exact once"
+check '[ $(grep -cxF "$RR_L10" fixture/rerender.html) -eq 1 ]' "T35: RR_L10 exact once"
+check '[ $(grep -cxF "$RR_L11" fixture/rerender.html) -eq 1 ]' "T35: RR_L11 exact once"
+check '[ $(grep -cxF "$RR_L12" fixture/rerender.html) -eq 1 ]' "T35: RR_L12 exact once"
+check '[ $(grep -cxF "$RR_L13" fixture/rerender.html) -eq 1 ]' "T35: RR_L13 exact once"
+check '[ $(grep -cxF "$RR_L14" fixture/rerender.html) -eq 1 ]' "T35: RR_L14 exact once"
+check '[ $(grep -cxF "$RR_L15" fixture/rerender.html) -eq 1 ]' "T35: RR_L15 exact once"
+check '[ $(grep -cxF "$RR_L16" fixture/rerender.html) -eq 1 ]' "T35: RR_L16 exact once"
+check '[ $(grep -cxF "$RR_L17" fixture/rerender.html) -eq 1 ]' "T35: RR_L17 exact once"
+check '[ $(grep -cxF "$RR_L18" fixture/rerender.html) -eq 1 ]' "T35: RR_L18 exact once"
+check '[ $(grep -cxF "$RR_L19" fixture/rerender.html) -eq 1 ]' "T35: RR_L19 exact once"
+check '[ $(grep -cxF "$RR_L20" fixture/rerender.html) -eq 1 ]' "T35: RR_L20 exact once"
+check '[ $(grep -cxF "$RR_L21" fixture/rerender.html) -eq 1 ]' "T35: RR_L21 exact once"
+check '[ $(grep -cxF "$RR_L22" fixture/rerender.html) -eq 1 ]' "T35: RR_L22 exact once"
+check '[ $(grep -cxF "$RR_L23" fixture/rerender.html) -eq 1 ]' "T35: RR_L23 exact once"
+check '[ $(grep -cxF "$RR_L24" fixture/rerender.html) -eq 1 ]' "T35: RR_L24 exact once"
+check '[ $(grep -cxF "$RR_L25" fixture/rerender.html) -eq 1 ]' "T35: RR_L25 exact once"
+check '[ $(grep -cxF "$RR_L26" fixture/rerender.html) -eq 1 ]' "T35: RR_L26 exact once"
+check '[ $(grep -cxF "$RR_L27" fixture/rerender.html) -eq 1 ]' "T35: RR_L27 exact once"
+check '[ $(grep -cxF "$RR_L28" fixture/rerender.html) -eq 1 ]' "T35: RR_L28 exact once"
+check '[ $(grep -cxF "$RR_L29" fixture/rerender.html) -eq 1 ]' "T35: RR_L29 exact once"
+check '[ $(grep -cxF "$RR_L30" fixture/rerender.html) -eq 1 ]' "T35: RR_L30 exact once"
+check '[ $(grep -cxF "$RR_L31" fixture/rerender.html) -eq 1 ]' "T35: RR_L31 exact once"
+check '[ $(grep -cxF "$RR_L32" fixture/rerender.html) -eq 1 ]' "T35: RR_L32 exact once"
+check '[ $(grep -cxF "$RR_L33" fixture/rerender.html) -eq 1 ]' "T35: RR_L33 exact once"
+check '[ $(grep -cxF "$RR_L34" fixture/rerender.html) -eq 1 ]' "T35: RR_L34 exact once"
+check '[ $(grep -cxF "$RR_L35" fixture/rerender.html) -eq 1 ]' "T35: RR_L35 exact once"
+check '[ $(grep -cxF "$RR_L36" fixture/rerender.html) -eq 1 ]' "T35: RR_L36 exact once"
+check '[ $(grep -cxF "$RR_L37" fixture/rerender.html) -eq 1 ]' "T35: RR_L37 exact once"
+check '[ $(grep -cxF "$RR_L38" fixture/rerender.html) -eq 1 ]' "T35: RR_L38 exact once"
+
+# AC: </main> comes before <script> (line order)
+check 'ml=$(grep -nF "$RR_L17" fixture/rerender.html); ml=${ml%%:*}; sl=$(grep -nF "$RR_L18" fixture/rerender.html); sl=${sl%%:*}; [ "$ml" -lt "$sl" ]' "T35: </main> before <script>"
+
+# AC: order of key script lines
+check 'l=$(grep -nF "$RR_L31" fixture/rerender.html); l=${l%%:*}; l2=$(grep -nF "$RR_L32" fixture/rerender.html); l2=${l2%%:*}; [ "$l" -lt "$l2" ]' "T35: second.textContent before replaceChildren"
+check 'l=$(grep -nF "$RR_L32" fixture/rerender.html); l=${l%%:*}; l2=$(grep -nF "$RR_L34" fixture/rerender.html); l2=${l2%%:*}; [ "$l" -lt "$l2" ]' "T35: replaceChildren before expand.remove()"
+
+# AC: exactly one <script> line, exactly one </script> line
+check '[ $(grep -cxF "<script>" fixture/rerender.html) -eq 1 ]' "T35: exactly one <script> line"
+check '[ $(grep -cxF "</script>" fixture/rerender.html) -eq 1 ]' "T35: exactly one </script> line"
+
+# AC: no <script src=...
+check '! grep -q '"'"'<script[^>]*src='"'"' fixture/rerender.html' "T35: no <script src= in rerender.html"
+
+# AC: forbidden strings absent
+for BANNED in fetch XMLHttpRequest WebSocket innerHTML localStorage sessionStorage indexedDB; do
+  check '! grep -q '"'"''"$BANNED"''"'"' fixture/rerender.html' "T35: no $BANNED in rerender.html"
+done
+check '! grep -q '"'"'eval('"'"' fixture/rerender.html' "T35: no eval( in rerender.html"
+check '! grep -q '"'"'<img'"'"' fixture/rerender.html' "T35: no <img in rerender.html"
+check '! grep -q '"'"'gradient'"'"' fixture/rerender.html' "T35: no gradient in rerender.html"
+check '! grep -q '"'"'https://'"'"' fixture/rerender.html' "T35: no https:// in rerender.html"
+check '! grep -q '"'"'import'"'"' fixture/rerender.html' "T35: no import in rerender.html"
+
+# AC: every http:// line contains 8200
+HTTP_LINES_RR=$(grep -c 'http://' fixture/rerender.html 2>/dev/null; true)
+KNOWN_LINES_RR=$(grep -c 'http://127\.0\.0\.1:8200/' fixture/rerender.html 2>/dev/null; true)
+check '[ '"$HTTP_LINES_RR"' -eq '"$KNOWN_LINES_RR"' ]' "T35: all http:// lines in rerender.html are 8200"
+
+# AC: index.html does not contain rerender.html, still has no <script
+check '! grep -q '"'"'rerender\.html'"'"' fixture/index.html' "T35: index.html does not reference rerender.html"
+check '! grep -q '"'"'<script'"'"' fixture/index.html' "T35: index.html still has no <script"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
