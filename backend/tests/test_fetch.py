@@ -117,6 +117,7 @@ def test_fetch_page_available():
     fake = FakeFetcher({PAGE_URL: ok(body)})
     page = fetch_page(PAGE_URL, fake)
 
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.reason is None
     assert page.final_url == PAGE_URL
@@ -182,6 +183,7 @@ def test_fetch_page_not_http():
 def test_fetch_page_fetch_failed_error():
     fake = FakeFetcher({PAGE_URL: FetchError("MOCK timeout")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "fetch_failed"
     assert page.final_url is None
@@ -191,6 +193,7 @@ def test_fetch_page_fetch_failed_missing_key():
     # Address not in table also gives fetch_failed
     fake = FakeFetcher({})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "fetch_failed"
     assert page.final_url is None
@@ -211,6 +214,7 @@ def test_fetch_page_redirect_to_non_http():
         )
     })
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "not_http"
     assert page.final_url == "file:///etc/passwd"
@@ -231,6 +235,7 @@ def test_fetch_page_http_status(status_code):
         )
     })
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "http_status"
 
@@ -244,6 +249,7 @@ def test_fetch_page_too_large():
     big_body = b"a" * (MAX_PAGE_BYTES + 1)
     fake = FakeFetcher({PAGE_URL: ok(big_body, content_type="text/plain")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "too_large"
 
@@ -253,6 +259,7 @@ def test_fetch_page_exactly_max_bytes():
     exact_body = b"a" * MAX_PAGE_BYTES
     fake = FakeFetcher({PAGE_URL: ok(exact_body, content_type="text/plain")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
 
 
@@ -264,6 +271,7 @@ def test_fetch_page_exactly_max_bytes():
 def test_fetch_page_unsupported_type(content_type):
     fake = FakeFetcher({PAGE_URL: ok(b"MOCK body", content_type=content_type)})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is False
     assert page.reason == "unsupported_type"
 
@@ -273,6 +281,7 @@ def test_fetch_page_uppercase_text_html():
     body = b"<p>MOCK</p>"
     fake = FakeFetcher({PAGE_URL: ok(body, content_type='TEXT/HTML; Charset="UTF-8"')})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     # Only HTML parsing produces "MOCK" without the tags; text/plain would give "<p>MOCK</p>"
     assert page.text == "MOCK"
@@ -286,6 +295,7 @@ def test_fetch_page_charset_latin1():
     body = "Café".encode("latin-1")
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; charset=iso-8859-1")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "Café"
     assert page.sha256 == hashlib.sha256(body).hexdigest()
@@ -296,6 +306,7 @@ def test_fetch_page_charset_latin1_uppercase():
     body = "Café".encode("latin-1")
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; Charset=ISO-8859-1")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "Café"
 
@@ -305,6 +316,7 @@ def test_fetch_page_no_charset_fallback():
     body = b"caf\xff"
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text.startswith("caf")
     assert "\ufffd" in page.text
@@ -315,6 +327,7 @@ def test_fetch_page_unknown_charset_fallback():
     body = b"MOCK text"
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; charset=no-such-charset")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "MOCK text"
 
@@ -324,6 +337,7 @@ def test_fetch_page_charset_undefined():
     body = b"MOCK"
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; charset=undefined")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "MOCK"
 
@@ -333,6 +347,7 @@ def test_fetch_page_charset_single_quotes():
     body = "Café".encode("latin-1")
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain; charset='iso-8859-1'")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "Café"
 
@@ -369,6 +384,7 @@ def test_fetch_page_links_after_redirect():
         )
     })
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.final_url == final
     # /related resolved against final base → https://www.news.example/related
@@ -383,6 +399,7 @@ def test_fetch_page_plain_text():
     body = "  line one\r\nline two  \r\n".encode("utf-8")
     fake = FakeFetcher({PAGE_URL: ok(body, content_type="text/plain")})
     page = fetch_page(PAGE_URL, fake)
+    assert len(fake.calls) == 1
     assert page.available is True
     assert page.text == "line one\nline two"
     assert page.title is None
@@ -485,3 +502,39 @@ def test_fetch_py_no_forbidden_strings():
     ]
     for token in forbidden:
         assert token not in source, f"fetch.py must not contain: {token!r}"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Later title elements are not text
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("html,expected", [
+    # A later title is not text
+    (
+        "<title>A</title><title>B</title><p>x</p>",
+        ("A", "x", []),
+    ),
+    # An empty first title stays first; later title does not replace it
+    (
+        "<title></title><title>B</title><p>x</p>",
+        (None, "x", []),
+    ),
+    # A later title between paragraphs is not text
+    (
+        "<title>A</title><p>x</p><title>B</title><p>y</p>",
+        ("A", "x\n\ny", []),
+    ),
+    # A later title inside a link: its data is neither text nor anchor text
+    (
+        '<title>A</title><p><a href="/l">x<title>B</title></a></p>',
+        ("A", "x", [Link(url="https://news.example/l", anchor_text="x")]),
+    ),
+    # A title does not end a paragraph
+    (
+        "<title>A</title><p>a<title>B</title>b</p>",
+        ("A", "ab", []),
+    ),
+])
+def test_html_to_text_later_titles_skipped(html, expected):
+    result = html_to_text(html, PAGE_URL)
+    assert result == expected

@@ -135,10 +135,13 @@ class _PageParser(HTMLParser):
         if self._skip_depth > 0:
             return
 
-        # Handle title: only the first <title> element is used
-        if tag_lower == "title" and not self._title_seen:
+        # Handle title: set _in_title for every <title> so its data is never
+        # written to paragraphs or anchor text; only the first collects to
+        # _title_buf (later ones are dropped by handle_data).
+        if tag_lower == "title":
             self._in_title = True
-            self._title_buf = []
+            if not self._title_seen:
+                self._title_buf = []
             return
 
         # Handle anchor
@@ -170,14 +173,15 @@ class _PageParser(HTMLParser):
         if self._skip_depth > 0:
             return
 
-        # Handle title end
+        # Handle title end: clear _in_title; only the first title sets the result
         if tag_lower == "title":
             if self._in_title:
-                raw = "".join(self._title_buf)
-                collapsed = re.sub(r"\s+", " ", raw).strip()
-                self._title = collapsed if collapsed else None
                 self._in_title = False
-                self._title_seen = True
+                if not self._title_seen:
+                    raw = "".join(self._title_buf)
+                    collapsed = re.sub(r"\s+", " ", raw).strip()
+                    self._title = collapsed if collapsed else None
+                    self._title_seen = True
             return
 
         # Handle anchor end
@@ -205,7 +209,9 @@ class _PageParser(HTMLParser):
             return
 
         if self._in_title:
-            self._title_buf.append(data)
+            # Only accumulate for the first title element
+            if not self._title_seen:
+                self._title_buf.append(data)
             return
 
         # Normal text data
