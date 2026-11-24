@@ -251,9 +251,27 @@ readonly_model() {
 }
 
 # --- Counters and budgets (plain files under the state dir) ---
-counter_get() { cat "$STATE_DIR/counters/$1" 2>/dev/null || echo 0; }
-counter_set() { printf '%s\n' "$2" > "$STATE_DIR/counters/$1"; }
-counter_inc() { local n; n=$(( $(counter_get "$1") + 1 )); counter_set "$1" "$n"; echo "$n"; }
+# A counter file that does not exist reads as 0. An empty one is a write that a
+# full disk cut short (this happened to lane A1 on 2026-11-24): counter_get then
+# fails, so the caps that read it fail closed instead of counting again from 0.
+counter_get() { # NAME -> prints the value; returns 1 if the file exists but holds nothing
+  local f="$STATE_DIR/counters/$1" v
+  [ -e "$f" ] || { echo 0; return 0; }
+  v="$(cat "$f" 2>/dev/null)" && [ -n "$v" ] || return 1
+  printf '%s\n' "$v"
+}
+COUNTER_WRITE_FAILED=0   # counter_set sets it to 1 when a write fails (not from inside a $(...) subshell)
+counter_set() { # NAME VALUE; writes a hidden temporary file, then renames it over the
+  # counter, so a write that fails keeps the old value; returns 1 when it fails
+  local f="$STATE_DIR/counters/$1" tmp
+  if tmp="$(mktemp "$STATE_DIR/counters/.$1.XXXXXX" 2>/dev/null)"; then
+    if printf '%s\n' "$2" > "$tmp" 2>/dev/null && mv -f "$tmp" "$f" 2>/dev/null; then return 0; fi
+    rm -f "$tmp"
+  fi
+  warn "could not write the counter $1 in $STATE_DIR/counters (is the disk full?)"
+  COUNTER_WRITE_FAILED=1; return 1
+}
+counter_inc() { local n; n="$(counter_get "$1")" || return 1; n=$(( n + 1 )); counter_set "$1" "$n" || return 1; echo "$n"; }
 num_add() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.3f", a + b }'; }
 num_ge() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 >= b + 0) }'; }
 

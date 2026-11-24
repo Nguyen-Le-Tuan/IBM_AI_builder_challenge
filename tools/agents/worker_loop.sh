@@ -178,7 +178,9 @@ do_work() {
     log "DRY-RUN command: bob run --format stream-json --mode $BOB_MODE --max-cost $BOB_MAX_COST --max-turns $BOB_MAX_TURNS --trust $BOB_EXTRA_FLAGS <prompt>"
     return 0
   fi
-  attempts="$(counter_inc "attempts-issue-$W_ISSUE")"
+  attempts="$(counter_inc "attempts-issue-$W_ISSUE")" || {
+    warn "$CODE #$W_ISSUE: cannot count this issue's attempts in $STATE_DIR/counters/attempts-issue-$W_ISSUE, so Bob does not run. If the file is empty, a full disk cut its last write: put the right number in it (or delete it to count from 0), then start the loop again"
+    COUNTER_WRITE_FAILED=1; return 0; }
   if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
     park_issue "$W_ISSUE" "$MAX_ATTEMPTS Bob runs did not get this issue through review."
     [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
@@ -216,10 +218,14 @@ do_work() {
       --max-cost "$BOB_MAX_COST" --max-turns "$BOB_MAX_TURNS" --trust $BOB_EXTRA_FLAGS \
       "$(cat "$run_dir/prompt.md")"
   rc="$WATCH_RC"
-  counter_inc "runs-$NIGHT" >/dev/null
+  counter_inc "runs-$NIGHT" >/dev/null || COUNTER_WRITE_FAILED=1
   cost="$(bob_cost "$run_dir/bob.out")"
-  total="$(num_add "$(counter_get "cost-$NIGHT")" "${cost:-$BOB_MAX_COST}")"   # unknown cost counts as the cap
-  counter_set "cost-$NIGHT" "$total"
+  if spent="$(counter_get "cost-$NIGHT")"; then
+    total="$(num_add "$spent" "${cost:-$BOB_MAX_COST}")"   # unknown cost counts as the cap
+    counter_set "cost-$NIGHT" "$total" || COUNTER_WRITE_FAILED=1
+  else
+    total="unknown"; COUNTER_WRITE_FAILED=1
+  fi
   [ "$rc" = 124 ] && warn "$CODE #$W_ISSUE: Bob hit the ${BOB_TIMEOUT}s time limit"
   log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, tonight $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
 
@@ -307,7 +313,19 @@ do_work() {
 
 PASS_NO=0
 budget_line() { printf 'runs %s/%s, %s/%s Bobcoins' "$(counter_get "runs-$NIGHT")" "$MAX_RUNS_PER_NIGHT" "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; }
+counters_broken() { # true when a night counter failed to write or does not hold a number
+  local r c
+  [ "$COUNTER_WRITE_FAILED" = 1 ] && return 0
+  r="$(counter_get "runs-$NIGHT")" && c="$(counter_get "cost-$NIGHT")" || return 0
+  case "$r" in ''|*[!0-9]*) return 0 ;; esac
+  case "$c" in ''|*[!0-9.]*) return 0 ;; esac
+  return 1
+}
 while :; do
+  if counters_broken; then   # the caps fail closed
+    warn "$CODE: a budget counter in $STATE_DIR/counters could not be written or read (is the disk full?), so this lane stops rather than count its caps again from 0. Free some disk space; if runs-$NIGHT or cost-$NIGHT is empty, put the right number in it. Then start the loop again"
+    break
+  fi
   if stop_requested; then log "$CODE: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
   if [ "$(counter_get "runs-$NIGHT")" -ge "$MAX_RUNS_PER_NIGHT" ] || num_ge "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; then
     warn "$CODE: nightly cap reached ($(budget_line)); stopping this lane"
