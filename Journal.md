@@ -120,6 +120,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-024 | 2026-11-23 | **Issue #6 (T04) goes back to lane D1, and D1's failure to start on WSL is fixed in PR #60.** Le Tuan chose this after Lok Sang reported in the team chat why the D1 loop would not start.<br>**What changed (16:45Z):** the title, body and labels of #6 are back to their state when D1 claimed it at 2026-11-22T20:11Z: `approved`, `in-progress`, `lane:D1` (`lane:B1` and `needs-human` removed). The worker resumes a claimed issue that has no open pull request, so the D1 loop picks up #6 when it starts. Claude made the change from Le Tuan's GitHub account at his request.<br>**Why D1 did not start:** with `--keep-awake`, the loop exited at once with "Failed to inhibit: Access denied as the requested operation requires interactive authentication". `keep_awake` in `tools/agents/lib.sh` ran `exec systemd-inhibit`, and systemd refused the inhibitor. With `--live`, the loop checks the `gh` login before that step, so logging in to GitHub again could not help. PR #60 makes `--keep-awake` warn instead of stopping the loop. Until it is on `main`, D1 starts without `--keep-awake`, with Windows set to never sleep while plugged in. Why the loop stopped after its 20:11Z claim is still unknown.<br>**Not used:** Bob's B1 attempt, stashed on Truyen Anh's machine. | Le Tuan | `DECIDED` |
 | D-025 | 2026-11-23 | **Feature freeze moved from Nov 24 to Nov 28, 2026.** After the end of Nov 28 (ET), the planner approves only issues labeled `fix`, and only `fix` pull requests are allowed (`AGENTS.md` §5). Until then the planner approves in-scope issues as before. The Nov 24 date was the §12 roadmap's recommendation of 2026-10-31, never a §2 decision. IBM's deadline is unchanged: Dec 2, 2026, 5 PM ET. Claude had proposed keeping Nov 24 with a closed finish list until Nov 27 (draft PR #62, closed). | Le Tuan | `DECIDED` |
 | D-026 | 2026-11-23 | **Three one-off exceptions for issue #6 (T04, hover-card skeleton).**<br>**(a) Run limit.** #6 may exceed the three-run rule of `AGENTS.md` §4. The earlier D1 runs passed the lane's tests but failed at `git commit` on the worker's laptop, not at review. This is recorded in #6's body, so the reviewer sees it.<br>**(b) A commit on a lane branch by Claude.** Claude merged `origin/dev` into `D1/T04-hover-card-module-skeleton` (24e93e7), against the rule that only the loop scripts commit on lane branches. The branch had two merge bases with `dev`, so GitHub reported PR #69 as conflicting. The merge had no conflict and added no code.<br>**(c) A second pull request for #6, merged by hand.** PR #64 was merged into `dev` while lane D1 was fixing its border, so the fix came as PR #69. Le Tuan merges PR #69 into `dev` by hand. The reviewer found all eight criteria met and 243 tests passing. Its three findings on head 24e93e7 are process findings, and (a), (b) and this item settle them: the run-limit note in #6's body, Claude's merge commit, and a second PR for one issue.<br>No exception extends to other issues or branches. | Le Tuan | `DECIDED` |
+| D-027 | 2026-11-25 | **Planner question 22 answered: how the check endpoints run the pipeline.** Le Tuan chose the B2 planner's recommended option for each of the four parts of question 22 in `BACKLOG PLAN` (#2), so the planner can write the row "run the pipeline in the check endpoints" (Le Tuan's priority row 4 of 2026-11-23). None of the four changes the contract: `kind` and `published_at` are plain strings in `backend/app/schemas.py`.<br>**(a) `SourceDoc.published_at`:** the date read from the fetched page, from `<meta property="article:published_time">`, else from the first `<time datetime>`; an empty string when the page has neither.<br>**(b) `SourceDoc.kind`:** `web_page` for every fetched page, until hop 2 classifies sources.<br>**(c) An unavailable source** (D-017, §5 rule 6): it gets an optional reason on `SourceDoc`, added only through a `contract-change` pull request that a human approves. Until that is merged, an unavailable source gives no source and no finding, so the extension paints nothing.<br>**(d) `POST /checks` runs the pipeline before it answers.** No `pending` status. The extension waits a few seconds, which is enough for the demo.<br>Answered on #2 on 2026-11-25. As the planner's scope fence requires, it takes effect when this row is on `main`. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1601,3 +1602,30 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - The planner rows asked for on #2 are not written yet: the Groq adapter, the pipeline in `POST /checks`, the hover card near the pointer, and hover hit-testing.
 
 **Plan updates.** §2: D-026. §1 and §3–§14 unchanged.
+
+### 2026-11-25 — Le Tuan (+ Claude) — Workflow check; question 22 answered (D-027)
+
+- **State at 15:56Z**, `VERIFIED` with `gh` and the A1 log:
+  - Nothing has happened on GitHub since 2026-11-24T16:50Z, when the planner opened #77. The last merges into `dev` were PRs #73 (T36, the Groq adapter) and #74 (T37), at 01:01Z and 01:02Z on 2026-11-24.
+  - The planner wrote #75 and #76 (D1, hover card content and placement) and #77 (A1, hop-2 candidates) but never checked them: none has `approved`, `needs-human` or a check comment. `BACKLOG PLAN` has not changed since 2026-11-23T20:51Z.
+  - So no lane has approved work. The A1 loop ran 130 passes after its restart at about 04:55Z, with no Bob run.
+  - `dev` is 35 commits ahead of `main`. There has been no `dev` → `main` pull request since PR #19 (2026-11-22), so the human review of `dev` (D-012) has not covered about 28 merged PRs.
+  - PRs #22, #60 and #70 into `main` have no approval yet.
+- **2026-11-24, a full disk on lane A1.** From about 00:18Z to 00:45Z the disk of Le Tuan's laptop was full.
+  - Bob's run on #72 died with "database or disk is full", and the loop reported it as a quota or sign-in problem.
+  - Two counter writes were cut short. The night counters became empty files, so the caps counted again from 0 with 3 runs and 3.324 Bobcoins already spent.
+  - PR #60 now writes counters atomically and stops the lane when a counter cannot be written or read (commit b89f5b6).
+- **The planner as a cloud routine.** Truyen Anh's Claude could not create a scheduled cloud routine for the B2 planner: claude.ai answered 403 `repo_access_denied`.
+  - On 2026-11-24 Claude checked the repository owner's settings: the Claude GitHub App was already installed on the Nguyen-Le-Tuan account, with access to all repositories, so the app was not the cause. Nothing was changed.
+  - Likely cause, `HYPOTHESIS`: Truyen Anh's claude.ai account is not linked to GitHub.
+  - Not known: whether `gh` inside a cloud run can create and label issues.
+- **Question 22 answered (D-027):** Le Tuan chose the planner's recommendation for all four parts. Claude posted the answer on #2.
+
+**Open.**
+- The planner must run again: check #75 to #77, then write the pipeline row from D-027 once this row is on `main`.
+- PR #70 (D-026, D-027) needs an approval from a member other than Le Tuan.
+- D-027 (c): a `contract-change` pull request for the optional reason on `SourceDoc`, by a human.
+- A `dev` → `main` pull request and its human review before the freeze.
+- Question 16 (the provider for the submission and the deployment host) is still `OPEN`.
+
+**Plan updates.** §2: D-027. §1 and §3–§14 unchanged.
