@@ -1,5 +1,5 @@
 import { isCheckSelectionMessage } from "../shared/messages.js";
-import type { CheckResult } from "../shared/messages.js";
+import type { CheckResult, CheckFromMenuMessage } from "../shared/messages.js";
 import {
   runCheck,
   BACKEND_BASE_URL,
@@ -7,6 +7,50 @@ import {
   DEFAULT_MAX_POLLS,
 } from "./relay.js";
 import type { RelayDeps } from "./relay.js";
+
+export const MENU_ID = "ieh-check-selection";
+export const MENU_TITLE = "Check with Inline Evidence Highlights";
+
+export interface MenuItem { id: string; title: string; contexts: ["selection"]; }
+export interface MenuClick { menuItemId: number | string; frameId?: number; }
+export interface MenuTab { id?: number; }
+export type CreateMenuItem = (item: MenuItem, done: () => void) => void;
+export type SendToFrame = (tabId: number, message: CheckFromMenuMessage, frameId: number) => Promise<unknown>;
+
+export function menuItem(): MenuItem {
+  return { id: MENU_ID, title: MENU_TITLE, contexts: ["selection"] };
+}
+
+export function registerMenu(create: CreateMenuItem, readLastError: () => unknown): void {
+  try {
+    create(menuItem(), () => {
+      readLastError();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export function handleMenuClick(info: MenuClick, tab: MenuTab | undefined, send: SendToFrame): boolean {
+  if (info.menuItemId !== MENU_ID) {
+    return false;
+  }
+  if (info.frameId !== undefined && info.frameId !== 0) {
+    return false;
+  }
+  const id = tab?.id;
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
+    return false;
+  }
+  try {
+    send(id, { type: "CHECK_FROM_MENU" }, 0).catch(() => {
+      // caught: failed sends are not unhandled rejections
+    });
+  } catch {
+    // ignore throws from send
+  }
+  return true;
+}
 
 export function handleMessage(
   message: unknown,
@@ -34,4 +78,17 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
       maxPolls: DEFAULT_MAX_POLLS,
     })
   );
+  chrome.runtime.onInstalled.addListener(() => {
+    registerMenu(
+      (item, done) => {
+        chrome.contextMenus.create(item, done);
+      },
+      () => chrome.runtime.lastError
+    );
+  });
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    handleMenuClick(info, tab, (tabId, message, frameId) =>
+      chrome.tabs.sendMessage(tabId, message, { frameId })
+    );
+  });
 }

@@ -19,3 +19,13 @@ export function isCheckSelectionMessage(value: unknown): value is CheckSelection
   if (typeof v["source_url"] !== "string" && v["source_url"] !== null) return false;
   return true;
 }
+
+export interface CheckFromMenuMessage {
+  type: "CHECK_FROM_MENU";
+}
+
+export function isCheckFromMenuMessage(value: unknown): value is CheckFromMenuMessage {
+  if (value === null || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return v["type"] === "CHECK_FROM_MENU";
+}

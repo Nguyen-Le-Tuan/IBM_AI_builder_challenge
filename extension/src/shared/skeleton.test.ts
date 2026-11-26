@@ -24,10 +24,10 @@ test("build produces dist/manifest.json, dist/service-worker.js and dist/content
   }
 });
 
-test("manifest.json has manifest_version 3, no permissions key, and host_permissions for the backend", () => {
+test("manifest.json has manifest_version 3, exactly the contextMenus permission, and host_permissions for the backend", () => {
   const manifest = JSON.parse(readFileSync(resolve(cwd, "manifest.json"), "utf-8"));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal("permissions" in manifest, false, "manifest must not have permissions");
+  assert.deepEqual(manifest.permissions, ["contextMenus"]);
   assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1:8000/*"]);
 });
 
