@@ -6,18 +6,46 @@ export interface CardLabel {
 }
 
 export function labelFor(color: string): CardLabel {
-  if (color === "changed") {
-    return { label: "Changed from source", icon: "≠" };
+  switch (color) {
+    case "matches":       return { label: "Matches source",      icon: "✓" };
+    case "changed":       return { label: "Changed from source", icon: "≠" };
+    case "contradicts":   return { label: "Contradicts source",  icon: "✕" };
+    case "time_mismatch": return { label: "Time mismatch",       icon: "⏱" };
+    case "not_found":     return { label: "Not found in source", icon: "∅" };
+    default:              return { label: "Unrecognised label",  icon: "?" };
   }
-  return { label: "Unrecognised label", icon: "?" };
 }
 
 const STYLES = `
+/* matches */
+:host(.theme-matches) {
+  --card-bg: #E3F5EC;
+  --card-border: #6FBF97;
+  --card-text: #10391F;
+}
 /* changed */
 :host(.theme-changed) {
   --card-bg: #FFF4D6;
   --card-border: #E0B84C;
   --card-text: #3D2F00;
+}
+/* contradicts */
+:host(.theme-contradicts) {
+  --card-bg: #FDE3DE;
+  --card-border: #E08672;
+  --card-text: #4A160B;
+}
+/* time_mismatch */
+:host(.theme-time-mismatch) {
+  --card-bg: #ECE6FA;
+  --card-border: #9C88D4;
+  --card-text: #2A1D52;
+}
+/* not_found */
+:host(.theme-not-found) {
+  --card-bg: #EEF0F2;
+  --card-border: #B8BEC6;
+  --card-text: #2B3138;
 }
 /* unrecognised */
 :host(.theme-unrecognised) {
@@ -87,6 +115,11 @@ blockquote {
   color: #888;
   font-style: italic;
 }
+.card-unverified-note {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: #555;
+}
 .card-note {
   margin: 10px 0 0 0;
   font-size: 13px;
@@ -98,7 +131,16 @@ blockquote {
 
 export function createCard(finding: Finding, doc: Document): HTMLElement {
   const { label, icon } = labelFor(finding.color);
-  const themeClass = finding.color === "changed" ? "theme-changed" : "theme-unrecognised";
+  const themeClass = (() => {
+    switch (finding.color) {
+      case "matches":       return "theme-matches";
+      case "changed":       return "theme-changed";
+      case "contradicts":   return "theme-contradicts";
+      case "time_mismatch": return "theme-time-mismatch";
+      case "not_found":     return "theme-not-found";
+      default:              return "theme-unrecognised";
+    }
+  })();
 
   const host = doc.createElement("div");
   host.setAttribute("data-ieh-card", "");
@@ -165,9 +207,33 @@ export function createCard(finding: Finding, doc: Document): HTMLElement {
   sourceHeading.textContent = "Source";
   sourceSection.appendChild(sourceHeading);
 
-  const sourceBq = doc.createElement("blockquote");
-  sourceBq.textContent = finding.source_quote;
-  sourceSection.appendChild(sourceBq);
+  const isVerified = finding.source_quote_verified === true;
+
+  if (finding.source_quote === "") {
+    const missingP = doc.createElement("p");
+    missingP.className = "card-missing";
+    missingP.textContent = "No quote from the source";
+    sourceSection.appendChild(missingP);
+    if (!isVerified) {
+      const unverifiedNote = doc.createElement("p");
+      unverifiedNote.className = "card-unverified-note";
+      unverifiedNote.textContent = "This quote was not found word for word in the source.";
+      sourceSection.appendChild(unverifiedNote);
+    }
+  } else {
+    const sourceBq = doc.createElement("blockquote");
+    sourceBq.textContent = finding.source_quote;
+    if (!isVerified) {
+      sourceBq.className = "card-unverified";
+    }
+    sourceSection.appendChild(sourceBq);
+    if (!isVerified) {
+      const unverifiedNote = doc.createElement("p");
+      unverifiedNote.className = "card-unverified-note";
+      unverifiedNote.textContent = "This quote was not found word for word in the source.";
+      sourceSection.appendChild(unverifiedNote);
+    }
+  }
 
   quotesDiv.appendChild(sourceSection);
 

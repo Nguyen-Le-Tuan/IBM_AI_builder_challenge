@@ -145,3 +145,232 @@ test('style element in shadow root does not contain "gradient"', () => {
     'style must not contain "gradient"'
   );
 });
+
+// ── NEW TESTS for issue #75 ────────────────────────────────────────────────
+
+// AC-new-1: labelFor returns exact label+icon for all five colours
+test("labelFor returns exact label and icon for all five colour values", () => {
+  assert.deepEqual(labelFor("matches"),       { label: "Matches source",        icon: "✓" });
+  assert.deepEqual(labelFor("changed"),       { label: "Changed from source",   icon: "≠" });
+  assert.deepEqual(labelFor("contradicts"),   { label: "Contradicts source",    icon: "✕" });
+  assert.deepEqual(labelFor("time_mismatch"), { label: "Time mismatch",         icon: "⏱" });
+  assert.deepEqual(labelFor("not_found"),     { label: "Not found in source",   icon: "∅" });
+});
+
+// AC-new-1b: unrecognised values
+test('labelFor(""), labelFor("Changed"), labelFor("unknown"), labelFor("constructor") all return Unrecognised label / ?', () => {
+  for (const v of ["", "Changed", "unknown", "constructor"]) {
+    const r = labelFor(v);
+    assert.equal(r.label, "Unrecognised label", `label for "${v}"`);
+    assert.equal(r.icon,  "?",                  `icon for "${v}"`);
+  }
+});
+
+// AC-new-2: five labels are pairwise different; five icons are pairwise different
+test("five colour labels are pairwise different and five icons are pairwise different", () => {
+  const colours = ["matches", "changed", "contradicts", "time_mismatch", "not_found"] as const;
+  const labels = colours.map(c => labelFor(c).label);
+  const icons  = colours.map(c => labelFor(c).icon);
+  for (let i = 0; i < colours.length; i++) {
+    for (let j = i + 1; j < colours.length; j++) {
+      assert.notEqual(labels[i], labels[j], `labels[${i}] vs labels[${j}]`);
+      assert.notEqual(icons[i],  icons[j],  `icons[${i}]  vs icons[${j}]`);
+    }
+  }
+});
+
+// AC-new-3: className and shadow-root label/icon for all five colours + "unknown"
+function makeFinding(color: string): Finding {
+  return {
+    type: "test",
+    color,
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "some source",
+    source_quote_verified: true,
+    post_quote: "some post",
+  };
+}
+
+test("createCard sets correct className and shadow label/icon for each colour + unknown", () => {
+  const doc = makeDoc();
+  const cases: Array<[string, string]> = [
+    ["matches",       "theme-matches"],
+    ["changed",       "theme-changed"],
+    ["contradicts",   "theme-contradicts"],
+    ["time_mismatch", "theme-time-mismatch"],
+    ["not_found",     "theme-not-found"],
+    ["unknown",       "theme-unrecognised"],
+  ];
+  for (const [color, expectedClass] of cases) {
+    const card  = createCard(makeFinding(color), doc);
+    const shadow = card.shadowRoot!;
+    assert.equal(card.className, expectedClass, `className for color="${color}"`);
+    const { label, icon } = labelFor(color);
+    const labelEl = shadow.querySelector(".card-label");
+    const iconEl  = shadow.querySelector(".card-icon");
+    assert.ok(labelEl !== null, `.card-label missing for color="${color}"`);
+    assert.ok(iconEl  !== null, `.card-icon missing for color="${color}"`);
+    assert.equal(labelEl!.textContent, label, `.card-label text for color="${color}"`);
+    assert.equal(iconEl!.textContent,  icon,  `.card-icon text for color="${color}"`);
+  }
+});
+
+// AC-new-4: style contains all six theme selectors and no gradient
+test("STYLES contains all six :host theme selectors and no gradient", () => {
+  const doc = makeDoc();
+  const card = createCard(makeFinding("changed"), doc);
+  const shadow = card.shadowRoot!;
+  const styleText = shadow.querySelector("style")!.textContent!;
+  for (const sel of [
+    ":host(.theme-matches)",
+    ":host(.theme-changed)",
+    ":host(.theme-contradicts)",
+    ":host(.theme-time-mismatch)",
+    ":host(.theme-not-found)",
+    ":host(.theme-unrecognised)",
+  ]) {
+    assert.ok(styleText.includes(sel), `STYLES missing "${sel}"`);
+  }
+  assert.equal(styleText.includes("gradient"), false, "STYLES must not contain gradient");
+});
+
+// AC-new-5: source_quote_verified: false → card-unverified class + note paragraph
+test("source_quote_verified false: blockquote has card-unverified and note follows", () => {
+  const doc = makeDoc();
+  const f: Finding = {
+    type: "test",
+    color: "changed",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "in aged mice",
+    source_quote_verified: false,
+    post_quote: "some post",
+  };
+  const card = createCard(f, doc);
+  const shadow = card.shadowRoot!;
+
+  const bq = shadow.querySelector(".card-source blockquote");
+  assert.ok(bq !== null, ".card-source blockquote should exist");
+  assert.ok(bq!.classList.contains("card-unverified"), "blockquote should have class card-unverified");
+  assert.equal(bq!.textContent, "in aged mice");
+
+  const notes = shadow.querySelectorAll(".card-unverified-note");
+  assert.equal(notes.length, 1, "exactly one .card-unverified-note");
+  assert.equal(notes[0]!.textContent, "This quote was not found word for word in the source.");
+  assert.ok(bq!.nextElementSibling === notes[0], ".card-unverified-note is next sibling of blockquote");
+});
+
+// AC-new-6: both findings of annotation.example.json are verified — no unverified state
+test("annotation.example.json findings (both verified): no card-unverified or card-unverified-note", () => {
+  const doc = makeDoc();
+  for (const f of [finding1, finding2]) {
+    const card = createCard(f, doc);
+    const shadow = card.shadowRoot!;
+    assert.equal(shadow.querySelectorAll(".card-unverified").length, 0, "no .card-unverified");
+    assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 0, "no .card-unverified-note");
+  }
+});
+
+// AC-new-7a: missing source_quote_verified field → unverified state
+test("missing source_quote_verified field shows unverified state", () => {
+  const doc = makeDoc();
+  const base: Finding = {
+    type: "test",
+    color: "changed",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "some quote",
+    source_quote_verified: true,
+    post_quote: "some post",
+  };
+  const noField = { ...base } as unknown as Record<string, unknown>;
+  delete noField["source_quote_verified"];
+  const card = createCard(noField as unknown as Finding, doc);
+  const shadow = card.shadowRoot!;
+  assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 1, "unverified note expected when field missing");
+});
+
+// AC-new-7b: source_quote_verified as string "true" → unverified state
+test('source_quote_verified="true" (string) shows unverified state', () => {
+  const doc = makeDoc();
+  const f = {
+    type: "test",
+    color: "changed",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "some quote",
+    source_quote_verified: "true" as unknown as boolean,
+    post_quote: "some post",
+  } as Finding;
+  const card = createCard(f, doc);
+  const shadow = card.shadowRoot!;
+  assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 1, "unverified note expected when value is string 'true'");
+});
+
+// AC-new-8a: empty source_quote + verified → .card-missing, no blockquote, no unverified-note
+test("empty source_quote + verified: .card-missing present, no blockquote, no unverified-note", () => {
+  const doc = makeDoc();
+  const f: Finding = {
+    type: "test",
+    color: "changed",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "",
+    source_quote_verified: true,
+    post_quote: "some post",
+  };
+  const card = createCard(f, doc);
+  const shadow = card.shadowRoot!;
+  assert.equal(shadow.querySelectorAll(".card-source blockquote").length, 0, "no blockquote");
+  const missing = shadow.querySelectorAll(".card-missing");
+  assert.equal(missing.length, 1, "exactly one .card-missing");
+  assert.equal(missing[0]!.textContent, "No quote from the source");
+  assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 0, "no unverified-note");
+});
+
+// AC-new-8b: empty source_quote + unverified → .card-missing followed by .card-unverified-note
+test("empty source_quote + unverified: .card-missing followed by .card-unverified-note", () => {
+  const doc = makeDoc();
+  const f: Finding = {
+    type: "test",
+    color: "changed",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "",
+    source_quote_verified: false,
+    post_quote: "some post",
+  };
+  const card = createCard(f, doc);
+  const shadow = card.shadowRoot!;
+  assert.equal(shadow.querySelectorAll(".card-source blockquote").length, 0, "no blockquote");
+  const missing = shadow.querySelector(".card-missing");
+  assert.ok(missing !== null, ".card-missing should exist");
+  assert.equal(missing!.textContent, "No quote from the source");
+  const note = shadow.querySelector(".card-unverified-note");
+  assert.ok(note !== null, ".card-unverified-note should exist");
+  assert.ok(missing!.nextElementSibling === note, ".card-unverified-note is next sibling of .card-missing");
+});
+
+// AC-new-9: color not_found + unverified + HTML source_quote → no <b> element, textContent is literal
+test("color not_found, unverified, HTML in source_quote: no b element, textContent is literal", () => {
+  const doc = makeDoc();
+  const f: Finding = {
+    type: "test",
+    color: "not_found",
+    post_span: { start: 0, end: 1 },
+    source_doc: "d1",
+    source_quote: "<b>x</b>",
+    source_quote_verified: false,
+    post_quote: "some post",
+  };
+  const card = createCard(f, doc);
+  const shadow = card.shadowRoot!;
+  assert.equal(card.className, "theme-not-found");
+  const labelEl = shadow.querySelector(".card-label");
+  assert.equal(labelEl!.textContent, "Not found in source");
+  assert.equal(shadow.querySelectorAll("b").length, 0, "no <b> element in shadow root");
+  const bq = shadow.querySelector(".card-source blockquote");
+  assert.ok(bq !== null, ".card-source blockquote should exist");
+  assert.equal(bq!.textContent, "<b>x</b>");
+});
