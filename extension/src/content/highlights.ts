@@ -1,4 +1,5 @@
-import type { Annotation, Finding, Span } from "../shared/annotation";
+import type { Annotation, Finding, Span, SourceDoc, ProvenanceEdge } from "../shared/annotation";
+import type { CardChain } from "../card/provenance-strip.js";
 
 export const HIGHLIGHT_COLORS = ["matches", "changed", "contradicts", "time_mismatch", "not_found"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
@@ -9,7 +10,36 @@ export interface HighlightDeps {
   registry: { set(name: string, highlight: HighlightLike): unknown; delete(name: string): boolean };
   createHighlight: (ranges: Range[]) => HighlightLike;
 }
-export interface PaintedFinding { claim_id: string; finding: Finding; range: Range; }
+export interface PaintedFinding {
+  claim_id: string;
+  finding: Finding;
+  range: Range;
+  sourceUrl?: string;
+  chain?: CardChain;
+}
+
+export function sourceUrlOf(sources: readonly unknown[], docId: string): string | undefined {
+  for (const entry of sources) {
+    if (entry === null || typeof entry !== "object") continue;
+    const e = entry as Record<string, unknown>;
+    if (e["doc_id"] === docId) {
+      return typeof e["url"] === "string" ? e["url"] as string : undefined;
+    }
+  }
+  return undefined;
+}
+
+export function cardChainOf(annotation: Annotation): CardChain {
+  const rawSources: unknown = (annotation as unknown as Record<string, unknown>)["sources"];
+  const rawProvenance: unknown = (annotation as unknown as Record<string, unknown>)["provenance"];
+  const sources = Array.isArray(rawSources)
+    ? (rawSources as unknown[]).filter((e): e is object => e !== null && typeof e === "object") as SourceDoc[]
+    : [] as SourceDoc[];
+  const provenance = Array.isArray(rawProvenance)
+    ? (rawProvenance as unknown[]).filter((e): e is object => e !== null && typeof e === "object") as ProvenanceEdge[]
+    : [] as ProvenanceEdge[];
+  return { sources, provenance };
+}
 
 /** Returns the CSS Custom Highlight name for a given color. */
 export function highlightName(color: HighlightColor): string {
@@ -225,6 +255,7 @@ export function paintAnnotation(root: Range, annotation: Annotation, deps: Highl
   }
 
   // Build results in original claim/finding order
+  const chain = cardChainOf(annotation);
   const ordered: PaintedFinding[] = [];
   for (const claim of annotation.claims) {
     for (const finding of claim.findings) {
@@ -234,7 +265,13 @@ export function paintAnnotation(root: Range, annotation: Annotation, deps: Highl
       if (!entries) continue;
       const entry = entries.find((e) => e.finding === finding);
       if (entry) {
-        ordered.push({ claim_id: entry.claim_id, finding: entry.finding, range: entry.range });
+        ordered.push({
+          claim_id: entry.claim_id,
+          finding: entry.finding,
+          range: entry.range,
+          sourceUrl: sourceUrlOf(chain.sources, entry.finding.source_doc),
+          chain,
+        });
       }
     }
   }
