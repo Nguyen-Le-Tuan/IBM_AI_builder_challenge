@@ -345,10 +345,10 @@ test("createCardController: measured size and window width", () => {
     return { width: 300, height: 100, top: 0, left: 0, right: 300, bottom: 100, x: 0, y: 0, toJSON() { return {}; } } as DOMRect;
   };
 
-  // Override clientWidth to 900 (smaller than innerWidth 1000)
-  Object.defineProperty(doc.documentElement, "clientWidth", { value: 900, configurable: true });
-
   try {
+    // Override clientWidth to 900 (smaller than innerWidth 1000)
+    Object.defineProperty(doc.documentElement, "clientWidth", { value: 900, configurable: true });
+
     // First show: pointer.x=990, anchor bottom=220 → belowTop=228, side=below
     // viewport width: min(900, 1000)=900; left = min(990-150, 900-8-300)=min(840,592)=592 → 592
     const el1 = ctrl.show(
