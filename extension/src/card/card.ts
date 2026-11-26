@@ -1,4 +1,12 @@
 import type { Finding } from "../shared/annotation";
+import {
+  type NoteOptions,
+  canCopyNote,
+  evidenceNote,
+  NOTE_BUTTON_TEXT,
+  NOTE_COPIED_TEXT,
+  NOTE_FAILED_TEXT,
+} from "./evidence-note.js";
 
 export interface CardLabel {
   label: string;
@@ -127,9 +135,22 @@ blockquote {
   border-top: 1px solid #e0e0e0;
   padding-top: 8px;
 }
+.card-actions {
+  margin: 10px 0 0 0;
+}
+.card-copy {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: var(--card-text);
+  cursor: pointer;
+}
 `;
 
-export function createCard(finding: Finding, doc: Document): HTMLElement {
+export function createCard(finding: Finding, doc: Document, note?: NoteOptions): HTMLElement {
   const { label, icon } = labelFor(finding.color);
   const themeClass = (() => {
     switch (finding.color) {
@@ -249,6 +270,34 @@ export function createCard(finding: Finding, doc: Document): HTMLElement {
   }
 
   shadow.appendChild(body);
+
+  // copy evidence note button
+  if (note !== undefined && canCopyNote(finding, note.sourceUrl)) {
+    const actionsDiv = doc.createElement("div");
+    actionsDiv.className = "card-actions";
+
+    const btn = doc.createElement("button");
+    btn.setAttribute("type", "button");
+    btn.className = "card-copy";
+    btn.setAttribute("data-ieh-copy", "");
+    btn.textContent = NOTE_BUTTON_TEXT;
+
+    btn.addEventListener("click", () => {
+      let noteText: string;
+      try {
+        noteText = evidenceNote(finding, note.sourceUrl);
+        note.copy(noteText).then(
+          () => { btn.textContent = NOTE_COPIED_TEXT; },
+          () => { btn.textContent = NOTE_FAILED_TEXT; },
+        );
+      } catch {
+        btn.textContent = NOTE_FAILED_TEXT;
+      }
+    });
+
+    actionsDiv.appendChild(btn);
+    body.appendChild(actionsDiv);
+  }
 
   return host;
 }
