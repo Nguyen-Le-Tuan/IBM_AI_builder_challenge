@@ -161,19 +161,10 @@ def test_real_check_get_returns_correct_annotation():
     assert body["status"] == STATUS_COMPLETE
     # post platform
     assert body["post"] == {"platform": "web"}
-    # sources
-    assert len(body["sources"]) == 1
-    src = body["sources"][0]
-    assert src["doc_id"] == "d1"
-    assert src["url"] == URL
-    assert src["kind"] == "web_page"
-    assert src["published_at"] == "2026-11-08"
-    # provenance
-    assert len(body["provenance"]) == 1
-    prov = body["provenance"][0]
-    assert prov["from"] == "post"
-    assert prov["to"] == "d1"
-    assert prov["basis"] == "post_link"
+    # sources — exact equality so any unexpected optional field (e.g. retrieved_at) would fail
+    assert body["sources"] == [{"doc_id": "d1", "url": URL, "kind": "web_page", "published_at": "2026-11-08"}]
+    # provenance — exact equality so any unexpected optional field (e.g. anchor_text) would fail
+    assert body["provenance"] == [{"from": "post", "to": "d1", "basis": "post_link"}]
     # claims
     assert len(body["claims"]) == 1
     claim = body["claims"][0]
