@@ -47,8 +47,12 @@ for f in fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html f
   check '! grep -q '"'"'\.\./'"'"" $f" "AC4: $f has no ../"
 done
 
-# AC5: coffee-news.html still has the relative abstract link
-check 'grep -qF '"'"'<a href="coffee-abstract.html">published in Journal Example</a>'"'"' fixture/sources/coffee-news.html' "AC5: coffee-news.html has Journal Example link"
+# AC5: coffee-news.html links the abstract with the MOCK DOI in its query string (T46)
+check 'grep -qF '"'"'<a href="coffee-abstract.html?doi=10.5555/mock.coffee">published in Journal Example</a>'"'"' fixture/sources/coffee-news.html' "AC5: coffee-news.html has Journal Example link"
+
+# T46: no plain abstract link; DOI appears exactly once
+check '! grep -qF '"'"'href="coffee-abstract.html"'"'"' fixture/sources/coffee-news.html' "T46: coffee-news.html has no plain abstract link"
+check '[ $(grep -c '"'"'10.5555/mock.coffee'"'"' fixture/sources/coffee-news.html) -eq 1 ]' "T46: the MOCK DOI appears on exactly one line of coffee-news.html"
 
 # AC6: http:// lines in HTML pages and styles.css are only 8100/8200; no https://; no <script, <img, gradient
 for f in fixture/index.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/styles.css; do
