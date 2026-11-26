@@ -240,16 +240,19 @@ def test_hop2_candidates_own_doi_in_requested_url_only():
 # ---------------------------------------------------------------------------
 
 def test_hop2_candidates_max_cap():
+    assert MAX_HOP2_CANDIDATES == 3
     links = [
         _link(f"https://doi.org/10.5555/mock.{i}", f"paper {i}")
         for i in range(5)
     ]
     page = _page(links=links)
     candidates = hop2_candidates(page)
-    assert len(candidates) == MAX_HOP2_CANDIDATES
-    # Verify they are in page order
-    for idx, cand in enumerate(candidates):
-        assert cand.doi == f"10.5555/mock.{idx}"
+    assert len(candidates) == 3
+    assert [c.doi for c in candidates] == [
+        "10.5555/mock.0",
+        "10.5555/mock.1",
+        "10.5555/mock.2",
+    ]
 
 
 # ---------------------------------------------------------------------------
