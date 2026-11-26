@@ -160,15 +160,15 @@ def test_compared_with_d1_only_has_finding():
     assert claim.findings[0].source_doc == "d1"
 
 
-def test_compared_with_d1_only_no_finding():
-    """With no findings, relative_to is still ['d1'] (not ['d1','d2'])."""
+def test_no_finding_relative_to_both_sources():
+    """With no finding, relative_to lists both compared sources."""
     provider = FakeProvider({"extract_claims": CLAIMS1, "compare": '{"findings": []}'})
     fetcher = _base_fetcher()
     ann = run_check("chk_h2", POST, HOP1_URL, provider, fetcher)
 
     assert len(ann.claims) == 1
     claim = ann.claims[0]
-    assert claim.relative_to == ["d1"]
+    assert claim.relative_to == ["d1", "d2"]
 
 
 # ---------------------------------------------------------------------------

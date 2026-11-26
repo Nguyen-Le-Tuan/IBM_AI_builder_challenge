@@ -11,11 +11,14 @@ from app.evidence import select_evidence
 from app.fetch import FetchedPage, Fetcher, fetch_page
 from app.hop2 import primary_source
 from app.provider import Provider
-from app.schemas import Annotation, PostRef, ProvenanceEdge, SourceDoc
+from app.quotes import quote_in_source
+from app.schemas import Annotation, Finding, PostRef, ProvenanceEdge, SourceDoc
 from app.validate import validate
 
 SOURCE_DOC_ID = "d1"
 HOP2_DOC_ID = "d2"
+LOST_AT_POST = "d1→post"
+LOST_AT_ARTICLE = "d2→d1"
 HYPERLINK_BASIS = "hyperlink"
 SOURCE_KIND = "web_page"      # D-027 (b): every fetched page, until hop 2 classifies sources
 POST_PLATFORM = "web"         # D-018 (c); the request carries no platform
@@ -40,9 +43,10 @@ def source_doc(page: FetchedPage, doc_id: str = SOURCE_DOC_ID) -> Optional[Sourc
 
 def hop2_source(
     page: FetchedPage, fetcher: Fetcher
-) -> Optional[tuple[SourceDoc, ProvenanceEdge]]:
-    """Fetch the primary source of the hop-1 page and return (SourceDoc, ProvenanceEdge) or None.
+) -> Optional[tuple[SourceDoc, ProvenanceEdge, str]]:
+    """Fetch the primary source of the hop-1 page and return (SourceDoc, ProvenanceEdge, text) or None.
 
+    The third element is the hop-2 page's extracted text.
     Returns None when: the hop-1 page has no DOI candidate, the hop-2 page is
     unavailable or empty, the hop-2 URL resolves back to the hop-1 address, or
     the hop-2 body is identical bytes to hop 1.
@@ -75,7 +79,26 @@ def hop2_source(
         basis=HYPERLINK_BASIS,
         anchor_text=candidate.anchor_text or None,
     )
-    return (doc2, edge)
+    return (doc2, edge, page2.text)
+
+
+def lost_at_hop(finding: Finding, hop1_text: str) -> Optional[str]:
+    """Return the hop at which a condition was lost, or None.
+
+    Only omission findings (anchor_reason == "omission") get a value.
+    A d1 omission is always lost at the post step (d1→post).
+    A d2 omission is lost at d1→post when the quote is still in the hop-1 text,
+    otherwise at d2→d1.
+    """
+    if finding.anchor_reason != "omission":
+        return None
+    if finding.source_doc == SOURCE_DOC_ID:
+        return LOST_AT_POST
+    if finding.source_doc == HOP2_DOC_ID:
+        if quote_in_source(finding.source_quote, hop1_text):
+            return LOST_AT_POST
+        return LOST_AT_ARTICLE
+    return None
 
 
 def run_check(
@@ -89,7 +112,8 @@ def run_check(
 
     A ProviderError from extract_claims or compare passes through unchanged.
     The primary source of the hop-1 page is fetched once and shown as d2;
-    claims are compared with d1 only.
+    each claim is compared with d1 and, when present, d2 in one call, and
+    omission findings get lost_at_hop.
     """
     # Step 1: build PostRef (no post_id, no created_at, no platform in the request)
     post = PostRef(platform=POST_PLATFORM)
@@ -112,27 +136,32 @@ def run_check(
     # Step 5: extract claims
     claims = extract_claims(post_text, provider)
 
-    # Step 6: for each claim, select evidence, compare, validate (d1 only)
-    texts: Mapping[str, str] = {SOURCE_DOC_ID: page.text}
+    # Step 6: for each claim, select evidence from d1 and d2, compare once, validate
+    hop2_text = hop2[2] if hop2 is not None else None
+    texts: dict[str, str] = {SOURCE_DOC_ID: page.text}
+    if hop2_text is not None:
+        texts[HOP2_DOC_ID] = hop2_text
     findings_by_claim: dict[str, list] = {}
     for claim in claims:
         passages = select_evidence(claim.post_quote, SOURCE_DOC_ID, page.text)
+        if hop2_text is not None:
+            passages = passages + select_evidence(claim.post_quote, HOP2_DOC_ID, hop2_text)
         found = compare(claim, passages, provider)
-        findings_by_claim[claim.claim_id] = validate(found, texts)
+        validated = validate(found, texts)
+        findings_by_claim[claim.claim_id] = [
+            f.model_copy(update={"lost_at_hop": lost_at_hop(f, page.text)})
+            for f in validated
+        ]
 
-    # Step 7: assemble with d1 only, then patch in d2 if present
+    # Step 7: assemble with d1 and d2 when present
     post_edge = ProvenanceEdge(from_=POST_NODE, to=SOURCE_DOC_ID, basis=POST_LINK_BASIS)
-    annotation = assemble(
+    sources = [doc] + ([hop2[0]] if hop2 is not None else [])
+    edges = [post_edge] + ([hop2[1]] if hop2 is not None else [])
+    return assemble(
         check_id,
         post,
         claims,
         findings_by_claim,
-        [doc],
-        [post_edge],
+        sources,
+        edges,
     )
-    if hop2 is not None:
-        return annotation.model_copy(update={
-            "sources": [doc, hop2[0]],
-            "provenance": [post_edge, hop2[1]],
-        })
-    return annotation
