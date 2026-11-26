@@ -2,7 +2,7 @@ import { initHover } from "./hover.js";
 import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
-import { CheckSelectionMessage } from "../shared/messages.js";
+import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
@@ -16,6 +16,7 @@ export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
 export interface ContentController {
   kept(): { range: Range; text: string } | null;
   painted(): PaintedFinding[];
+  check(): void;
 }
 
 export interface HighlightScope {
@@ -52,6 +53,18 @@ export function browserHighlightDeps(doc: Document, scope: HighlightScope): High
       return new HighlightCtor(...ranges);
     },
   };
+}
+
+export function handleMenuMessage(message: unknown, controller: Pick<ContentController, "check">): boolean {
+  if (isCheckFromMenuMessage(message)) {
+    try {
+      controller.check();
+    } catch {
+      // ignore a failure of check()
+    }
+    return true;
+  }
+  return false;
 }
 
 export function initContentScript(
@@ -206,6 +219,13 @@ export function initContentScript(
     painted() {
       return paintedList;
     },
+    check() {
+      try {
+        handleCheck();
+      } catch {
+        // ignore a failure of handleCheck()
+      }
+    },
   };
 }
 
@@ -217,4 +237,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
     true
   );
   initHover(document, () => controller.painted(), createCardController(document));
+  chrome.runtime.onMessage.addListener((message) => {
+    handleMenuMessage(message, controller);
+  });
 }
