@@ -288,7 +288,16 @@ test("missing source_quote_verified field shows unverified state", () => {
   delete noField["source_quote_verified"];
   const card = createCard(noField as unknown as Finding, doc);
   const shadow = card.shadowRoot!;
-  assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 1, "unverified note expected when field missing");
+
+  const bq = shadow.querySelector(".card-source blockquote");
+  assert.ok(bq !== null, ".card-source blockquote should exist");
+  assert.ok(bq!.classList.contains("card-unverified"), "blockquote should have class card-unverified");
+  assert.equal(bq!.textContent, "some quote");
+
+  const notes = shadow.querySelectorAll(".card-unverified-note");
+  assert.equal(notes.length, 1, "unverified note expected when field missing");
+  assert.equal(notes[0]!.textContent, "This quote was not found word for word in the source.");
+  assert.ok(bq!.nextElementSibling === notes[0], ".card-unverified-note is next sibling of blockquote");
 });
 
 // AC-new-7b: source_quote_verified as string "true" → unverified state
@@ -305,7 +314,16 @@ test('source_quote_verified="true" (string) shows unverified state', () => {
   } as Finding;
   const card = createCard(f, doc);
   const shadow = card.shadowRoot!;
-  assert.equal(shadow.querySelectorAll(".card-unverified-note").length, 1, "unverified note expected when value is string 'true'");
+
+  const bq = shadow.querySelector(".card-source blockquote");
+  assert.ok(bq !== null, ".card-source blockquote should exist");
+  assert.ok(bq!.classList.contains("card-unverified"), "blockquote should have class card-unverified");
+  assert.equal(bq!.textContent, "some quote");
+
+  const notes = shadow.querySelectorAll(".card-unverified-note");
+  assert.equal(notes.length, 1, "unverified note expected when value is string 'true'");
+  assert.equal(notes[0]!.textContent, "This quote was not found word for word in the source.");
+  assert.ok(bq!.nextElementSibling === notes[0], ".card-unverified-note is next sibling of blockquote");
 });
 
 // AC-new-8a: empty source_quote + verified → .card-missing, no blockquote, no unverified-note
