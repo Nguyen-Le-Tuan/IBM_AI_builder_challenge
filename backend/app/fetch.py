@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from typing import runtime_checkable, Protocol
 
 from app.source_url import is_http_url
+from app.page_date import find_published_at
 
 MAX_PAGE_BYTES = 2_000_000
 FETCH_TIMEOUT_SECONDS = 10.0
@@ -71,6 +72,7 @@ class FetchedPage(BaseModel):
     available: bool
     reason: Optional[str] = None
     title: Optional[str] = None
+    published_at: str = ""
     text: str = ""
     links: list[Link] = []
     sha256: Optional[str] = None
@@ -325,11 +327,13 @@ def fetch_page(url: str, fetcher: Fetcher) -> FetchedPage:
     # Step 8: extract text
     if media_type == "text/html":
         title, text, links = html_to_text(decoded, final_url)
+        published_at = find_published_at(decoded)
     else:
         # text/plain
         title = None
         links = []
         text = decoded.replace("\r\n", "\n").strip()
+        published_at = ""
 
     # Step 9: return available page
     sha = hashlib.sha256(response.body).hexdigest()
@@ -339,6 +343,7 @@ def fetch_page(url: str, fetcher: Fetcher) -> FetchedPage:
         available=True,
         reason=None,
         title=title,
+        published_at=published_at,
         text=text,
         links=links,
         sha256=sha,
