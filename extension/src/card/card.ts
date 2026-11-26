@@ -7,6 +7,12 @@ import {
   NOTE_COPIED_TEXT,
   NOTE_FAILED_TEXT,
 } from "./evidence-note.js";
+import {
+  type CardChain,
+  chainSteps,
+  chainText,
+  lostHopText,
+} from "./provenance-strip.js";
 
 export interface CardLabel {
   label: string;
@@ -135,6 +141,17 @@ blockquote {
   border-top: 1px solid #e0e0e0;
   padding-top: 8px;
 }
+.card-chain {
+  margin: 8px 0 0 0;
+  font-size: 12px;
+  color: #555;
+  word-break: break-word;
+}
+.card-lost-hop {
+  margin: 4px 0 0 0;
+  font-size: 12px;
+  color: var(--card-text);
+}
 .card-actions {
   margin: 10px 0 0 0;
 }
@@ -150,7 +167,7 @@ blockquote {
 }
 `;
 
-export function createCard(finding: Finding, doc: Document, note?: NoteOptions): HTMLElement {
+export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain): HTMLElement {
   const { label, icon } = labelFor(finding.color);
   const themeClass = (() => {
     switch (finding.color) {
@@ -259,6 +276,28 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions):
   quotesDiv.appendChild(sourceSection);
 
   body.appendChild(quotesDiv);
+
+  // provenance chain strip
+  if (chain !== undefined) {
+    const steps = chainSteps(chain);
+    if (steps.length > 0) {
+      const chainP = doc.createElement("p");
+      chainP.className = "card-chain";
+      chainP.setAttribute("data-ieh-chain", "");
+      chainP.textContent = chainText(steps);
+      body.appendChild(chainP);
+    }
+  }
+
+  // lost-hop sentence
+  const hopText = lostHopText(finding);
+  if (hopText !== null) {
+    const hopP = doc.createElement("p");
+    hopP.className = "card-lost-hop";
+    hopP.setAttribute("data-ieh-lost-hop", "");
+    hopP.textContent = hopText;
+    body.appendChild(hopP);
+  }
 
   // note
   const noteText = finding.explanation ?? finding.context_note;
