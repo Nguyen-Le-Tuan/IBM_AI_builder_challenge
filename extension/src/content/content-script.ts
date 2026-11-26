@@ -1,3 +1,5 @@
+import { initHover } from "./hover.js";
+import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
 import { CheckSelectionMessage } from "../shared/messages.js";
@@ -208,10 +210,11 @@ export function initContentScript(
 }
 
 if (typeof chrome !== "undefined" && chrome.runtime?.id) {
-  initContentScript(
+  const controller = initContentScript(
     document,
     (m) => chrome.runtime.sendMessage(m),
     browserHighlightDeps(document, globalThis as unknown as HighlightScope),
     true
   );
+  initHover(document, () => controller.painted(), createCardController(document));
 }

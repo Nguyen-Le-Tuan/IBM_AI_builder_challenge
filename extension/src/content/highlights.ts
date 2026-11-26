@@ -188,7 +188,7 @@ export function clearHighlights(registry: HighlightDeps["registry"]): void {
   }
 }
 
-const PRIORITY: Record<HighlightColor, number> = {
+export const PRIORITY: Record<HighlightColor, number> = {
   contradicts: 5,
   changed: 4,
   time_mismatch: 3,
