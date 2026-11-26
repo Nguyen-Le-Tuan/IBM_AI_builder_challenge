@@ -1,0 +1,65 @@
+# Runs all three lane test commands from tools/agents/config.sh (lane_test_cmd) on every push to
+# dev or main and on every pull request into them. A backend change therefore also runs the
+# extension and fixture tests, which the loops do not do: each loop runs only its own lane's tests.
+#
+# Drafted by Claude for Le Tuan on 2026-11-26. `.github/` is a human-only path (AGENTS.md section 2),
+# so a human reviews and commits this file.
+#
+# No secret is used. The tests run with the fake model provider and fake fetchers, and need no
+# API key. Keep it that way: never add a provider key to this workflow.
+#
+# If a lane's command changes in tools/agents/config.sh, change the matching step here too.
+
+name: Tests
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lane A1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"   # the version the lane's tests pass on (Le Tuan's laptop, 2026-11-26)
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Lane A1 test command
+        run: cd backend && { test -d .venv || python3 -m venv .venv; } && .venv/bin/pip install -q -r requirements.txt && .venv/bin/python -m pytest -q
+
+  extension:
+    name: Extension (lanes B1 and D1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"   # package.json asks for >=20; 24 is what the tests pass on today
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Lane B1 and D1 test command (typecheck, build, tests)
+        run: cd extension && npm ci --silent && npm test --silent
+
+  fixture:
+    name: Fixture (lane C1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lane C1 test command
+        run: test -d fixture && { test ! -f fixture/check.sh || sh fixture/check.sh; }
