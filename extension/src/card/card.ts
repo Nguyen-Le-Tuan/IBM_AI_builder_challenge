@@ -13,6 +13,7 @@ import {
   chainLine,
   lostHopText,
 } from "./provenance-strip.js";
+import { OPEN_EVIDENCE_TEXT, canOpenEvidence, evidenceLink } from "./open-evidence.js";
 
 export interface CardLabel {
   label: string;
@@ -165,6 +166,19 @@ blockquote {
   color: var(--card-text);
   cursor: pointer;
 }
+.card-open {
+  display: inline-block;
+  margin-right: 8px;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: var(--card-text);
+  text-decoration: none;
+  cursor: pointer;
+}
 `;
 
 export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain): HTMLElement {
@@ -310,31 +324,43 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
 
   shadow.appendChild(body);
 
-  // copy evidence note button
-  if (note !== undefined && canCopyNote(finding, note.sourceUrl)) {
+  // actions row: open evidence link and (when verified) copy button
+  if (note !== undefined && canOpenEvidence(note.sourceUrl)) {
     const actionsDiv = doc.createElement("div");
     actionsDiv.className = "card-actions";
 
-    const btn = doc.createElement("button");
-    btn.setAttribute("type", "button");
-    btn.className = "card-copy";
-    btn.setAttribute("data-ieh-copy", "");
-    btn.textContent = NOTE_BUTTON_TEXT;
+    const link = doc.createElement("a");
+    link.className = "card-open";
+    link.setAttribute("data-ieh-open", "");
+    link.setAttribute("href", evidenceLink(finding, note.sourceUrl));
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
+    link.textContent = OPEN_EVIDENCE_TEXT;
+    actionsDiv.appendChild(link);
 
-    btn.addEventListener("click", () => {
-      let noteText: string;
-      try {
-        noteText = evidenceNote(finding, note.sourceUrl);
-        note.copy(noteText).then(
-          () => { btn.textContent = NOTE_COPIED_TEXT; },
-          () => { btn.textContent = NOTE_FAILED_TEXT; },
-        );
-      } catch {
-        btn.textContent = NOTE_FAILED_TEXT;
-      }
-    });
+    if (canCopyNote(finding, note.sourceUrl)) {
+      const btn = doc.createElement("button");
+      btn.setAttribute("type", "button");
+      btn.className = "card-copy";
+      btn.setAttribute("data-ieh-copy", "");
+      btn.textContent = NOTE_BUTTON_TEXT;
 
-    actionsDiv.appendChild(btn);
+      btn.addEventListener("click", () => {
+        let noteText: string;
+        try {
+          noteText = evidenceNote(finding, note.sourceUrl);
+          note.copy(noteText).then(
+            () => { btn.textContent = NOTE_COPIED_TEXT; },
+            () => { btn.textContent = NOTE_FAILED_TEXT; },
+          );
+        } catch {
+          btn.textContent = NOTE_FAILED_TEXT;
+        }
+      });
+
+      actionsDiv.appendChild(btn);
+    }
+
     body.appendChild(actionsDiv);
   }
 
