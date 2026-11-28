@@ -121,6 +121,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-025 | 2026-11-23 | **Feature freeze moved from Nov 24 to Nov 28, 2026.** After the end of Nov 28 (ET), the planner approves only issues labeled `fix`, and only `fix` pull requests are allowed (`AGENTS.md` §5). Until then the planner approves in-scope issues as before. The Nov 24 date was the §12 roadmap's recommendation of 2026-10-31, never a §2 decision. IBM's deadline is unchanged: Dec 2, 2026, 5 PM ET. Claude had proposed keeping Nov 24 with a closed finish list until Nov 27 (draft PR #62, closed). | Le Tuan | `DECIDED` |
 | D-026 | 2026-11-23 | **Three one-off exceptions for issue #6 (T04, hover-card skeleton).**<br>**(a) Run limit.** #6 may exceed the three-run rule of `AGENTS.md` §4. The earlier D1 runs passed the lane's tests but failed at `git commit` on the worker's laptop, not at review. This is recorded in #6's body, so the reviewer sees it.<br>**(b) A commit on a lane branch by Claude.** Claude merged `origin/dev` into `D1/T04-hover-card-module-skeleton` (24e93e7), against the rule that only the loop scripts commit on lane branches. The branch had two merge bases with `dev`, so GitHub reported PR #69 as conflicting. The merge had no conflict and added no code.<br>**(c) A second pull request for #6, merged by hand.** PR #64 was merged into `dev` while lane D1 was fixing its border, so the fix came as PR #69. Le Tuan merges PR #69 into `dev` by hand. The reviewer found all eight criteria met and 243 tests passing. Its three findings on head 24e93e7 are process findings, and (a), (b) and this item settle them: the run-limit note in #6's body, Claude's merge commit, and a second PR for one issue.<br>No exception extends to other issues or branches. | Le Tuan | `DECIDED` |
 | D-027 | 2026-11-25 | **Planner question 22 answered: how the check endpoints run the pipeline.** Le Tuan chose the B2 planner's recommended option for each of the four parts of question 22 in `BACKLOG PLAN` (#2), so the planner can write the row "run the pipeline in the check endpoints" (Le Tuan's priority row 4 of 2026-11-23). None of the four changes the contract: `kind` and `published_at` are plain strings in `backend/app/schemas.py`.<br>**(a) `SourceDoc.published_at`:** the date read from the fetched page, from `<meta property="article:published_time">`, else from the first `<time datetime>`; an empty string when the page has neither.<br>**(b) `SourceDoc.kind`:** `web_page` for every fetched page, until hop 2 classifies sources.<br>**(c) An unavailable source** (D-017, §5 rule 6): it gets an optional reason on `SourceDoc`, added only through a `contract-change` pull request that a human approves. Until that is merged, an unavailable source gives no source and no finding, so the extension paints nothing.<br>**(d) `POST /checks` runs the pipeline before it answers.** No `pending` status. The extension waits a few seconds, which is enough for the demo.<br>Answered on #2 on 2026-11-25. As the planner's scope fence requires, it takes effect when this row is on `main`. | Le Tuan | `DECIDED` |
+| D-028 | 2026-11-28 | **Planner question 25 answered: until the freeze, stage-by-stage progress is one plain "Checking…" state (option (a)).** Le Tuan chose the B2 planner's recommendation for question 25 in `BACKLOG PLAN` (#2). Since D-027 (d), `POST /checks` answers only when every stage is done, so the extension cannot see the stages while it waits, and a display that guessed them from the time would not be honest.<br>**(a) Chosen:** from the press of Check until the answer arrives or the check fails, the page shows one plain "Checking…" state, with no stage names and no guessed timing. No contract change, no new endpoint, and D-027 (d) is unchanged.<br>**Not chosen now:** (b) the backend reports how long each stage took and the extension shows the stages after the answer; (c) a `pending` status with the current stage, which changes D-027 (d) and the contract and needs a human-approved `contract-change` pull request. (c) may come back after the freeze.<br>This picks how to build D-019's accepted "stage-by-stage progress in the UI" and adds no scope, so the planner may write the row before this row is on `main`: the freeze is at the end of 2026-11-28 ET (D-025). Answered on #2 on 2026-11-28. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1629,3 +1630,29 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - Question 16 (the provider for the submission and the deployment host) is still `OPEN`.
 
 **Plan updates.** §2: D-027. §1 and §3–§14 unchanged.
+
+### 2026-11-28 — Le Tuan (+ Claude) — Workflow check; question 25 answered (D-028)
+
+- **Since the last entry:** 15 lane PRs and the CI PR reached `dev`, all on 2026-11-26 between 01:24Z and 17:47Z:
+  - the pipeline in the check endpoints (#86), with `run_check` (#85) and the page's publication date (#82);
+  - hop 2: its candidates (#88), the fetch of `d2` (#89) and the comparison with `d1` and `d2` (#100), plus the fixture's `MOCK` DOI link (#91);
+  - the hover card: content (#83), placement (#84), "Copy evidence note" (#94), the provenance strip (#96) and their data from the content script (#106);
+  - hover hit-testing (#101) and the context menu (#102, #107).
+- **CI.** PR #103 added `.github/workflows/tests.yml` to `dev`. It runs the three lane test commands on every push to `dev` or `main` and on every pull request into them. Claude drafted it, Le Tuan committed it, and Truyen Anh approved and merged it at 16:31Z. Every run since has passed.
+- **PR #99 (`dev` → `main`)** was opened with a review summary. It now holds 51 commits, from 44 PRs; three of those PRs were merged by hand (#59, #64, #69).
+- **PR #108** adds `prompts/demo/browser_e2e_demo_video_v1.md`, for a Claude session on Truyen Anh's laptop. The session runs the whole system in Chromium, tests the merged features, and records a draft product walkthrough. Whether it has run is not known.
+- **State at 2026-11-28T03:53Z**, `VERIFIED` with `gh` and the A1 log:
+  - `dev` has been at 2971026 (#107) since 2026-11-26T17:47Z. There is no new issue.
+  - **#97 (T50, D1).** The D1 loop claimed it at 2026-11-26T07:56Z and has pushed no branch after 44 hours. Every remaining planned row waits for it: choices 40 to 42 on #2, three D1 rows and two B1 rows, each written after the one before it is merged. Moving #97 to B1 would fail as D-023 did, because `path_owner` gives `extension/src/card/` to D1. Only the D1 loop can carry it.
+  - **The A1 loop stopped** at 2026-11-27T16:23Z (TERM, then a forced stop). The laptop booted again at 22:40Z on a newer kernel. The cause is a `HYPOTHESIS`: an update and a reboot. A1 has no approved issue, and its Granite row waits for question 16.
+  - **No review on four PRs into `main`:** #99, #108, #60 and #22. The B2 planner has made no change since 2026-11-26T17:47Z and logs the same state each hour.
+- **Question 25 answered (D-028):** Le Tuan chose option (a), the planner's recommendation. Claude posted the answer on #2.
+
+**Open.**
+- Lok Sang restarts the D1 loop for #97 before the freeze.
+- Question 16 (the provider for the submission; the Granite adapter) must be answered before the freeze, or the Granite row is not built.
+- PRs #99, #108, #60 and #22 need an approval from a member other than their author.
+- Le Tuan restarts the A1 loop, so that `fix` issues after the freeze are picked up.
+- The results of the browser test, if Truyen Anh's session ran it.
+
+**Plan updates.** §2: D-028. §1 and §3–§14 unchanged.
