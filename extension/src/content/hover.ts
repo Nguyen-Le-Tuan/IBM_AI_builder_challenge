@@ -113,7 +113,7 @@ export function initHover(
       // Step 5: show
       const anchor = anchorOf(rectsOf(hit.range));
       if (anchor === null) { hide(); return; }
-      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain);
+      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain, hit.claim);
       shown = hit.finding;
       shownAnchor = anchor;
     } catch {
