@@ -77,7 +77,7 @@ export function placeCard(
 }
 
 export interface CardController {
-  show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim): HTMLElement;
+  show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim, others?: Finding[]): HTMLElement;
   hide(): void;
   current(): HTMLElement | null;
 }
@@ -92,12 +92,12 @@ export function createCardController(doc: Document): CardController {
     }
   }
 
-  function show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim): HTMLElement {
+  function show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim, others?: Finding[]): HTMLElement {
     hide();
 
     const el = typeof sourceUrl === "string"
-      ? createCard(finding, doc, { sourceUrl, copy: copyWith(doc.defaultView?.navigator) }, chain, claim)
-      : createCard(finding, doc, undefined, chain, claim);
+      ? createCard(finding, doc, { sourceUrl, copy: copyWith(doc.defaultView?.navigator) }, chain, claim, others)
+      : createCard(finding, doc, undefined, chain, claim, others);
     el.style.position = "fixed";
     el.style.zIndex = "2147483647";
     el.style.margin = "0";

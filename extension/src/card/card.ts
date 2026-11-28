@@ -160,6 +160,40 @@ blockquote {
   font-size: 12px;
   color: var(--card-text);
 }
+.card-also {
+  margin: 10px 0 0 0;
+  border-top: 1px solid #e0e0e0;
+  padding-top: 8px;
+}
+.card-also h2 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 4px 0;
+  color: #555;
+}
+.card-also-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card-also-item {
+  margin: 4px 0 0 0;
+  font-size: 13px;
+  color: var(--card-text);
+  word-break: break-word;
+}
+.card-also-icon {
+  margin-right: 4px;
+}
+.card-also-label {
+  font-weight: 600;
+}
+.card-also-note {
+  margin-left: 6px;
+  color: #555;
+}
 .card-actions {
   margin: 10px 0 0 0;
 }
@@ -188,7 +222,7 @@ blockquote {
 }
 `;
 
-export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain, claim?: CardClaim): HTMLElement {
+export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain, claim?: CardClaim, others?: Finding[]): HTMLElement {
   const { label, icon } = labelFor(finding.color);
   const themeClass = (() => {
     switch (finding.color) {
@@ -339,6 +373,53 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
     note.className = "card-note";
     note.textContent = noteText;
     body.appendChild(note);
+  }
+
+  // also-flagged section
+  if (Array.isArray(others)) {
+    const otherItems = others.filter((item): item is Finding => item !== null && item !== undefined && typeof item === "object" && item !== finding);
+    if (otherItems.length > 0) {
+      const alsoSection = doc.createElement("section");
+      alsoSection.className = "card-also";
+      alsoSection.setAttribute("data-ieh-also", "");
+
+      const alsoH2 = doc.createElement("h2");
+      alsoH2.textContent = "Also flagged here";
+      alsoSection.appendChild(alsoH2);
+
+      const alsoList = doc.createElement("ul");
+      alsoList.className = "card-also-list";
+
+      for (const item of otherItems) {
+        const li = doc.createElement("li");
+        li.className = "card-also-item";
+        li.setAttribute("data-ieh-also-item", "");
+
+        const iconSpan = doc.createElement("span");
+        iconSpan.className = "card-also-icon";
+        iconSpan.setAttribute("aria-hidden", "true");
+        iconSpan.textContent = labelFor(item.color).icon;
+        li.appendChild(iconSpan);
+
+        const labelSpan = doc.createElement("span");
+        labelSpan.className = "card-also-label";
+        labelSpan.textContent = labelFor(item.color).label;
+        li.appendChild(labelSpan);
+
+        const itemNoteText = item.explanation ?? item.context_note;
+        if (typeof itemNoteText === "string" && itemNoteText !== "") {
+          const noteSpan = doc.createElement("span");
+          noteSpan.className = "card-also-note";
+          noteSpan.textContent = itemNoteText;
+          li.appendChild(noteSpan);
+        }
+
+        alsoList.appendChild(li);
+      }
+
+      alsoSection.appendChild(alsoList);
+      body.appendChild(alsoSection);
+    }
   }
 
   shadow.appendChild(body);
