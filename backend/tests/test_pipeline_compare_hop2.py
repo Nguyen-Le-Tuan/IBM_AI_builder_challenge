@@ -1,0 +1,433 @@
+"""Tests for hop-2 comparison and lost_at_hop in backend/app/pipeline.py.
+
+MOCK: all post texts, HTML bodies, DOIs and model answers are fictional.
+Hosts use the .example TLD or doi.org only with the MOCK DOI 10.5555/mock.coffee.
+No network calls are made; FakeFetcher and FakeProvider are used throughout.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.fetch import FakeFetcher, FetchResponse, FetchedPage, Link
+from app.pipeline import (
+    HOP2_DOC_ID,
+    HYPERLINK_BASIS,
+    LOST_AT_ARTICLE,
+    LOST_AT_POST,
+    SOURCE_DOC_ID,
+    hop2_source,
+    lost_at_hop,
+    run_check,
+)
+from app.provider import FakeProvider
+from app.schemas import Finding, ProvenanceEdge, SourceDoc, Span
+
+# ---------------------------------------------------------------------------
+# Shared MOCK constants (copied from test_pipeline_hop2.py — not imported)
+# ---------------------------------------------------------------------------
+POST = "Coffee prevents Alzheimer's, new study shows."
+
+# MOCK provider answer for extract_claims (single claim)
+CLAIMS1 = '{"claims": [{"quote": "Coffee prevents Alzheimer\'s"}]}'
+
+# MOCK provider answer for compare (causality_strengthened)
+_COMPARE_CHANGED = json.dumps({
+    "findings": [{
+        "type": "causality_strengthened",
+        "post_quote": "prevents",
+        "doc_id": "d1",
+        "source_quote": "was associated with a lower incidence of",
+        "explanation": "MOCK: association, not causation.",
+    }]
+})
+
+# ---------------------------------------------------------------------------
+# MOCK hop-1 and hop-2 constants (copied from test_pipeline_hop2.py)
+# ---------------------------------------------------------------------------
+HOP1_URL = "https://news.example/coffee-study"
+DOI_URL = "https://doi.org/10.5555/mock.coffee"
+
+HOP1_BODY = (
+    b"<html><head><title>Coffee study</title></head>"
+    b"<body>"
+    b"<p>Daily coffee was associated with a lower incidence of dementia in aged mice.</p>"
+    b'<p>A study <a href="https://doi.org/10.5555/mock.coffee">published in Journal Example</a> reports it.</p>'
+    b"</body></html>"
+)
+
+HOP2_BODY = (
+    b"<html><head>"
+    b'<meta property="article:published_time" content="2026-10-29">'
+    b"<title>MOCK abstract</title></head>"
+    b"<body><p>MOCK abstract sentence about amyloid in aged mice.</p></body></html>"
+)
+
+# FetchResponse for the hop-1 page
+_HOP1_RESPONSE = FetchResponse(
+    url=HOP1_URL,
+    status=200,
+    content_type="text/html; charset=utf-8",
+    body=HOP1_BODY,
+)
+
+# FetchResponse for the hop-2 page (via DOI redirect to journal)
+_HOP2_RESPONSE = FetchResponse(
+    url="https://journal.example/abs/123",
+    status=200,
+    content_type="text/html; charset=utf-8",
+    body=HOP2_BODY,
+)
+
+
+def _base_fetcher() -> FakeFetcher:
+    """FakeFetcher with both hop-1 and hop-2 entries."""
+    return FakeFetcher({HOP1_URL: _HOP1_RESPONSE, DOI_URL: _HOP2_RESPONSE})
+
+
+# ---------------------------------------------------------------------------
+# MOCK compare answers used in this file
+# ---------------------------------------------------------------------------
+
+# OMIT_D2: population_omitted finding citing d2 with quote present in d2 text
+OMIT_D2 = json.dumps({
+    "findings": [{
+        "type": "population_omitted",
+        "post_quote": "prevents",
+        "doc_id": "d2",
+        "source_quote": "in aged mice",
+        "explanation": "MOCK: the study was in mice.",
+        "context_note": "Study population: mice.",
+    }]
+})
+
+# OMIT_D1: same as OMIT_D2 but citing d1
+OMIT_D1 = json.dumps({
+    "findings": [{
+        "type": "population_omitted",
+        "post_quote": "prevents",
+        "doc_id": "d1",
+        "source_quote": "in aged mice",
+        "explanation": "MOCK: the study was in mice.",
+        "context_note": "Study population: mice.",
+    }]
+})
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Both sources in one call
+# ---------------------------------------------------------------------------
+
+def test_both_sources_in_one_call_provider_calls():
+    """With base fetcher and OMIT_D2, provider calls are extract_claims then compare."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    fetcher = _base_fetcher()
+    run_check("chk_c2", POST, HOP1_URL, provider, fetcher)
+
+    tasks = [c.task for c in provider.calls]
+    assert tasks == ["extract_claims", "compare"]
+
+
+def test_both_sources_in_one_call_passage_doc_ids():
+    """In the compare call's user message, passage doc_ids in order are ['d1', 'd2']."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    fetcher = _base_fetcher()
+    run_check("chk_c2", POST, HOP1_URL, provider, fetcher)
+
+    compare_call = next(c for c in provider.calls if c.task == "compare")
+    user_msg = json.loads(compare_call.user)
+    doc_ids = [p["doc_id"] for p in user_msg["passages"]]
+    assert doc_ids == ["d1", "d2"]
+
+
+def test_both_sources_in_one_call_d2_passage_text():
+    """The d2 passage text in the compare call is 'MOCK abstract sentence about amyloid in aged mice.'"""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    fetcher = _base_fetcher()
+    run_check("chk_c2", POST, HOP1_URL, provider, fetcher)
+
+    compare_call = next(c for c in provider.calls if c.task == "compare")
+    user_msg = json.loads(compare_call.user)
+    d2_passages = [p for p in user_msg["passages"] if p["doc_id"] == "d2"]
+    assert len(d2_passages) == 1
+    assert d2_passages[0]["text"] == "MOCK abstract sentence about amyloid in aged mice."
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Lost at the post
+# ---------------------------------------------------------------------------
+
+def test_lost_at_post_finding():
+    """OMIT_D2: finding has source_doc 'd2', source_quote 'in aged mice', verified, lost_at_hop 'd1→post'."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    assert len(ann.claims) == 1
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.source_doc == "d2"
+    assert finding.source_quote == "in aged mice"
+    assert finding.source_quote_verified is True
+    assert finding.lost_at_hop == LOST_AT_POST  # "d1→post"
+
+
+def test_lost_at_post_relative_to():
+    """OMIT_D2: claim's relative_to is ['d2']."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    claim = ann.claims[0]
+    assert claim.relative_to == ["d2"]
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Lost at the article
+# ---------------------------------------------------------------------------
+
+def test_lost_at_article():
+    """Hop-1 body without 'in aged mice' + OMIT_D2: lost_at_hop is 'd2→d1'."""
+    hop1_body_no_mice = (
+        b"<html><head><title>Coffee study</title></head>"
+        b"<body>"
+        b"<p>Daily coffee was associated with a lower incidence of dementia.</p>"
+        b'<p>A study <a href="https://doi.org/10.5555/mock.coffee">published in Journal Example</a> reports it.</p>'
+        b"</body></html>"
+    )
+    fetcher = FakeFetcher({
+        HOP1_URL: FetchResponse(
+            url=HOP1_URL, status=200, content_type="text/html; charset=utf-8",
+            body=hop1_body_no_mice,
+        ),
+        DOI_URL: _HOP2_RESPONSE,
+    })
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, fetcher)
+
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.lost_at_hop == LOST_AT_ARTICLE  # "d2→d1"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: An omission that cites d1
+# ---------------------------------------------------------------------------
+
+def test_omit_d1_lost_at_post():
+    """OMIT_D1 with base fetcher: d1 omission has lost_at_hop 'd1→post'."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D1})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.source_doc == "d1"
+    assert finding.lost_at_hop == LOST_AT_POST  # "d1→post"
+
+
+def test_omit_d1_no_hop2_lost_at_post():
+    """OMIT_D1 with hop-1 body having no DOI link: passages are d1 only, lost_at_hop 'd1→post'."""
+    body_no_link = (
+        b"<html><head><title>Coffee study</title></head>"
+        b"<body>"
+        b"<p>Daily coffee was associated with a lower incidence of dementia in aged mice.</p>"
+        b"<p>A study published in Journal Example reports it.</p>"
+        b"</body></html>"
+    )
+    fetcher = FakeFetcher({HOP1_URL: FetchResponse(
+        url=HOP1_URL, status=200, content_type="text/html; charset=utf-8",
+        body=body_no_link,
+    )})
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D1})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, fetcher)
+
+    # Only one fetch (no DOI link)
+    assert len(fetcher.calls) == 1
+
+    # Passages in compare call: d1 only
+    compare_call = next(c for c in provider.calls if c.task == "compare")
+    user_msg = json.loads(compare_call.user)
+    doc_ids = [p["doc_id"] for p in user_msg["passages"]]
+    assert doc_ids == ["d1"]
+
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.source_doc == "d1"
+    assert finding.lost_at_hop == LOST_AT_POST  # "d1→post"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Other findings get no hop
+# ---------------------------------------------------------------------------
+
+def test_non_omission_finding_no_lost_at_hop():
+    """causality_strengthened finding has lost_at_hop None."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": _COMPARE_CHANGED})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.lost_at_hop is None
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Each quote is checked against its own source
+# ---------------------------------------------------------------------------
+
+def test_d2_finding_with_d1_quote_not_found():
+    """d2 finding with a source_quote that is in d1 but not d2 → not_found, not verified, no hop."""
+    compare_answer = json.dumps({
+        "findings": [{
+            "type": "causality_strengthened",
+            "post_quote": "prevents",
+            "doc_id": "d2",
+            "source_quote": "was associated with a lower incidence of",
+            "explanation": "MOCK explanation.",
+        }]
+    })
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": compare_answer})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    claim = ann.claims[0]
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.color == "not_found"
+    assert finding.source_quote_verified is False
+    assert finding.lost_at_hop is None
+
+
+def test_omit_d2_quote_only_in_d1_dropped():
+    """OMIT_D2 with source_quote only in d1 (not d2): unverified omission is dropped."""
+    compare_answer = json.dumps({
+        "findings": [{
+            "type": "population_omitted",
+            "post_quote": "prevents",
+            "doc_id": "d2",
+            "source_quote": "lower incidence of dementia",
+            "explanation": "MOCK: the study was in mice.",
+            "context_note": "Study population: mice.",
+        }]
+    })
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": compare_answer})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    claim = ann.claims[0]
+    # Unverified omission is dropped
+    assert len(claim.findings) == 0
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Sources and edges
+# ---------------------------------------------------------------------------
+
+def test_sources_and_edges():
+    """OMIT_D2: sources are d1 then d2; provenance is post edge then d1→d2 edge."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    assert ann.sources == [
+        SourceDoc(doc_id="d1", url=HOP1_URL, kind="web_page", published_at=""),
+        SourceDoc(doc_id="d2", url="https://journal.example/abs/123", kind="web_page", published_at="2026-10-29"),
+    ]
+    assert ann.provenance == [
+        ProvenanceEdge(from_="post", to="d1", basis="post_link"),
+        ProvenanceEdge(from_="d1", to="d2", basis="hyperlink", anchor_text="published in Journal Example"),
+    ]
+
+
+def test_sources_and_edges_prompt_version():
+    """OMIT_D2: trace.prompt_version is 'compare-v1'."""
+    provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
+    ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
+
+    assert ann.trace.prompt_version == "compare-v1"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: hop2_source gives the hop-2 text
+# ---------------------------------------------------------------------------
+
+def test_hop2_source_returns_text():
+    """hop2_source returns a 3-tuple whose third item is the hop-2 page text."""
+    fetcher = _base_fetcher()
+    page = fetcher.calls  # calls not made yet — fetch the page first
+
+    # Build a FetchedPage from the hop-1 response using the pipeline's fetch_page
+    from app.fetch import fetch_page
+    page = fetch_page(HOP1_URL, fetcher)
+
+    result = hop2_source(page, fetcher)
+    assert result is not None
+    assert len(result) == 3
+    assert result[2] == "MOCK abstract sentence about amyloid in aged mice."
+
+
+# ---------------------------------------------------------------------------
+# Criterion: lost_at_hop on its own
+# ---------------------------------------------------------------------------
+
+def _make_finding(source_doc: str, source_quote: str, anchor_reason: str | None) -> Finding:
+    """Helper: build a minimal Finding for unit-testing lost_at_hop."""
+    return Finding(
+        type="population_omitted" if anchor_reason == "omission" else "causality_strengthened",
+        color="changed",
+        post_span=Span(start=0, end=1),
+        source_doc=source_doc,
+        source_quote=source_quote,
+        source_quote_verified=True,
+        anchor_reason=anchor_reason,
+    )
+
+
+HOP1_TEXT = (
+    "Daily coffee was associated with a lower incidence of dementia in aged mice.\n\n"
+    "A study published in Journal Example reports it."
+)
+
+
+def test_lost_at_hop_d1_omission():
+    """d1 omission → 'd1→post'."""
+    f = _make_finding("d1", "in aged mice", "omission")
+    assert lost_at_hop(f, HOP1_TEXT) == LOST_AT_POST
+
+
+def test_lost_at_hop_d2_omission_quote_in_hop1():
+    """d2 omission whose quote is in hop-1 text → 'd1→post'."""
+    f = _make_finding("d2", "in aged mice", "omission")
+    assert lost_at_hop(f, HOP1_TEXT) == LOST_AT_POST
+
+
+def test_lost_at_hop_d2_omission_quote_in_hop1_double_space():
+    """d2 omission with 'in  aged mice' (two spaces) → still 'd1→post' (normalize_text collapses whitespace)."""
+    f = _make_finding("d2", "in  aged mice", "omission")
+    assert lost_at_hop(f, HOP1_TEXT) == LOST_AT_POST
+
+
+def test_lost_at_hop_d2_omission_quote_not_in_hop1():
+    """d2 omission whose quote is NOT in hop-1 text → 'd2→d1'."""
+    f = _make_finding("d2", "amyloid in aged mice", "omission")
+    assert lost_at_hop(f, HOP1_TEXT) == LOST_AT_ARTICLE
+
+
+def test_lost_at_hop_non_omission():
+    """Finding with anchor_reason None → None."""
+    f = _make_finding("d1", "was associated with", None)
+    assert lost_at_hop(f, HOP1_TEXT) is None
+
+
+def test_lost_at_hop_unknown_source_doc():
+    """d3 omission (unknown source_doc) → None."""
+    f = _make_finding("d3", "in aged mice", "omission")
+    assert lost_at_hop(f, HOP1_TEXT) is None
+
+
+# ---------------------------------------------------------------------------
+# Criterion: The edited test passes (covered by running test_pipeline_hop2.py)
+# ---------------------------------------------------------------------------
+# test_no_finding_relative_to_both_sources is in test_pipeline_hop2.py and runs
+# with the full test suite; nothing else in that file was changed.

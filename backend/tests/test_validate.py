@@ -1,0 +1,370 @@
+"""Tests for backend/app/validate.py — one test per acceptance criterion.
+
+All findings and source texts used here are MOCK (fictional) data.
+Paths are resolved relative to this file so the tests work regardless of
+the working directory.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.schemas import Finding, Span
+from app.validate import numbers_in, validate
+
+# ---------------------------------------------------------------------------
+# MOCK data shared across tests
+# ---------------------------------------------------------------------------
+
+# MOCK source text
+SOURCE = (
+    "In aged mice, daily coffee was associated with a lower incidence of dementia. "
+    "The effect was 15% in the treated group."
+)
+SOURCES: dict[str, str] = {"d2": SOURCE}
+
+# Base values for a default Finding — all MOCK
+BASE: dict = {
+    "type": "causality_strengthened",
+    "color": "changed",
+    "post_span": Span(start=7, end=15),
+    "source_doc": "d2",
+    "source_quote": "was associated with a lower incidence of",
+    "source_quote_verified": False,
+    "post_quote": "prevents",
+    "explanation": "Observational association reported; the post states causation.",
+    "context_note": None,
+    "anchor_reason": None,
+}
+
+
+def make(**changes) -> Finding:
+    """Build a Finding from BASE, overriding with *changes*."""
+    return Finding(**{**BASE, **changes})
+
+
+# ---------------------------------------------------------------------------
+# Criterion: numbers_in
+# ---------------------------------------------------------------------------
+
+def test_numbers_in_mixed():
+    # MOCK text
+    result = numbers_in("up to 30% of 1,200 adults, 2.5 times")
+    assert result == {"30", "1,200", "2.5"}
+
+
+def test_numbers_in_no_numbers():
+    assert numbers_in("no numbers") == set()
+
+
+# ---------------------------------------------------------------------------
+# Criterion: a quote in the source is verified
+# ---------------------------------------------------------------------------
+
+def test_verified_quote_in_source():
+    result = validate([make()], SOURCES)
+    assert len(result) == 1
+    assert result[0] == make(source_quote_verified=True)
+
+
+# ---------------------------------------------------------------------------
+# Criterion: normalization
+# ---------------------------------------------------------------------------
+
+def test_normalization_double_space_and_newline():
+    # MOCK: two spaces and a real newline in the source quote
+    result = validate(
+        [make(source_quote="was  associated with a lower\nincidence of")],
+        SOURCES,
+    )
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+
+
+def test_normalization_beginning_of_source():
+    result = validate([make(source_quote="In aged mice, daily coffee")], SOURCES)
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+
+
+def test_normalization_curly_apostrophe():
+    # MOCK source text with curly apostrophe; quote uses straight apostrophe
+    curly_source = "In aged mice, don\u2019t ignore the effect."  # MOCK
+    result = validate(
+        [make(source_doc="d3", source_quote="don't")],
+        {"d3": curly_source},
+    )
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+
+
+# ---------------------------------------------------------------------------
+# Criterion: a quote not in the source is downgraded
+# ---------------------------------------------------------------------------
+
+def test_not_found_downgraded():
+    result = validate([make(source_quote="was proven to prevent")], SOURCES)
+    assert len(result) == 1
+    f = result[0]
+    assert f.color == "not_found"
+    assert f.source_quote_verified is False
+    assert f.explanation is None
+    assert f.context_note is None
+    assert f.anchor_reason is None
+    # Unchanged fields
+    assert f.type == BASE["type"]
+    assert f.post_span == BASE["post_span"]
+    assert f.post_quote == BASE["post_quote"]
+    assert f.source_doc == BASE["source_doc"]
+    assert f.source_quote == "was proven to prevent"
+
+
+def test_not_found_case_sensitive():
+    # MOCK: capital W — case counts; must be downgraded
+    result = validate([make(source_quote="Was associated with")], SOURCES)
+    assert len(result) == 1
+    assert result[0].color == "not_found"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: omission not found is dropped; omission found is kept
+# ---------------------------------------------------------------------------
+
+def test_omission_not_found_dropped():
+    f = make(
+        type="population_omitted",
+        source_quote="in elderly mice",
+        anchor_reason="omission",
+        context_note="Study population: mice.",
+        explanation=None,
+    )
+    assert validate([f], SOURCES) == []
+
+
+def test_omission_found_kept_with_anchor_reason():
+    f = make(
+        type="population_omitted",
+        source_quote="In aged mice",
+        anchor_reason="omission",
+        context_note="Study population: mice.",
+        explanation=None,
+    )
+    result = validate([f], SOURCES)
+    assert len(result) == 1
+    out = result[0]
+    assert out.source_quote_verified is True
+    assert out.anchor_reason == "omission"
+    assert out.context_note == "Study population: mice."
+
+
+# ---------------------------------------------------------------------------
+# Criterion: contradiction not found → not_found, not contradicts
+# ---------------------------------------------------------------------------
+
+def test_contradiction_not_found_becomes_not_found():
+    result = validate(
+        [make(type="direction_contradicted", color="contradicts", source_quote="had no effect on")],
+        SOURCES,
+    )
+    assert len(result) == 1
+    assert result[0].color == "not_found"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: unknown source → dropped
+# ---------------------------------------------------------------------------
+
+def test_unknown_source_dropped():
+    assert validate([make(source_doc="d9")], SOURCES) == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion: time_mismatch → dropped regardless of quote presence
+# ---------------------------------------------------------------------------
+
+def test_time_mismatch_quote_in_source_dropped():
+    # Quote IS in the source; still dropped
+    result = validate(
+        [make(type="stale_presented_as_new", color="time_mismatch", source_quote="In aged mice")],
+        SOURCES,
+    )
+    assert result == []
+
+
+def test_time_mismatch_quote_not_in_source_dropped():
+    # Quote is NOT in the source; also dropped (not downgraded)
+    result = validate(
+        [make(type="stale_presented_as_new", color="time_mismatch", source_quote="not in it")],
+        SOURCES,
+    )
+    assert result == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion: contradicted quantities
+# ---------------------------------------------------------------------------
+
+def test_quantity_contradicted_different_numbers_kept():
+    # post_quote "50%" vs source "15%" — different → kept, verified
+    result = validate(
+        [make(type="quantity_contradicted", color="contradicts",
+              source_quote="The effect was 15%", post_quote="50%")],
+        SOURCES,
+    )
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+    assert result[0].color == "contradicts"
+
+
+def test_quantity_contradicted_equal_numbers_dropped():
+    # post_quote "15%" vs source "15%" — equal → dropped
+    assert validate(
+        [make(type="quantity_contradicted", color="contradicts",
+              source_quote="The effect was 15%", post_quote="15%")],
+        SOURCES,
+    ) == []
+
+
+def test_quantity_contradicted_no_number_in_post_dropped():
+    # post_quote has no number → dropped
+    assert validate(
+        [make(type="quantity_contradicted", color="contradicts",
+              source_quote="The effect was 15%", post_quote="a large effect")],
+        SOURCES,
+    ) == []
+
+
+def test_quantity_contradicted_post_quote_none_dropped():
+    # post_quote=None → dropped
+    assert validate(
+        [make(type="quantity_contradicted", color="contradicts",
+              source_quote="The effect was 15%", post_quote=None)],
+        SOURCES,
+    ) == []
+
+
+def test_quantity_contradicted_no_number_in_source_dropped():
+    # Source quote in source but has no number → dropped
+    assert validate(
+        [make(type="quantity_contradicted", color="contradicts",
+              source_quote="The effect was", post_quote="50%")],
+        SOURCES,
+    ) == []
+
+
+def test_quantity_contradicted_sets_differ_subset_kept():
+    # MOCK source: "The effect was 15% in women and 40% in men."
+    # source_quote has both "15%" and "40%"; post_quote "15%" is in source set
+    # but sets differ → kept
+    mock_source2 = "MOCK: The effect was 15% in women and 40% in men."  # MOCK
+    result = validate(
+        [make(
+            type="quantity_contradicted",
+            color="contradicts",
+            source_doc="d2",
+            source_quote="The effect was 15% in women and 40% in men",
+            post_quote="15%",
+        )],
+        {"d2": mock_source2},
+    )
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+
+
+# ---------------------------------------------------------------------------
+# Criterion: other types are not checked for numbers
+# ---------------------------------------------------------------------------
+
+def test_other_type_not_checked_for_numbers():
+    # quantity_altered with equal numbers in both sides → kept (not dropped)
+    result = validate(
+        [make(type="quantity_altered",
+              source_quote="The effect was 15%", post_quote="15%")],
+        SOURCES,
+    )
+    assert len(result) == 1
+    assert result[0].source_quote_verified is True
+
+
+# ---------------------------------------------------------------------------
+# Criterion: order and several findings
+# ---------------------------------------------------------------------------
+
+def test_order_and_several_findings():
+    findings = [
+        make(),                                                           # verified
+        make(source_doc="d9"),                                            # unknown → dropped
+        make(source_quote="not in it"),                                   # not found → downgraded
+        make(type="stale_presented_as_new", color="time_mismatch"),       # time mismatch → dropped
+        make(source_quote="In aged mice"),                                # verified
+    ]
+    result = validate(findings, SOURCES)
+    assert len(result) == 3
+    # First: verified
+    assert result[0].source_quote_verified is True
+    assert result[0].source_quote == BASE["source_quote"]
+    # Second: downgraded
+    assert result[1].color == "not_found"
+    assert result[1].source_quote_verified is False
+    # Third: verified
+    assert result[2].source_quote_verified is True
+    assert result[2].source_quote == "In aged mice"
+
+
+# ---------------------------------------------------------------------------
+# Criterion: input is not changed
+# ---------------------------------------------------------------------------
+
+def test_input_not_mutated():
+    findings = [
+        make(),
+        make(source_doc="d9"),
+        make(source_quote="not in it"),
+        make(type="stale_presented_as_new", color="time_mismatch"),
+        make(source_quote="In aged mice"),
+    ]
+    # Capture snapshots before
+    before = [f.model_dump() for f in findings]
+
+    validate(findings, SOURCES)
+
+    assert len(findings) == 5
+    for orig, after_dump in zip(before, [f.model_dump() for f in findings]):
+        assert orig == after_dump
+
+
+# ---------------------------------------------------------------------------
+# Criterion: empty input
+# ---------------------------------------------------------------------------
+
+def test_empty_input_empty_sources():
+    assert validate([], SOURCES) == []
+    assert validate([], {}) == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion: deterministic
+# ---------------------------------------------------------------------------
+
+def test_deterministic():
+    findings = [
+        make(),
+        make(source_quote="not in it"),
+        make(source_quote="In aged mice"),
+    ]
+    r1 = validate(findings, SOURCES)
+    r2 = validate(findings, SOURCES)
+    assert r1 == r2
+
+
+# ---------------------------------------------------------------------------
+# Criterion: no forbidden strings in validate.py
+# ---------------------------------------------------------------------------
+
+def test_no_forbidden_strings_in_validate():
+    validate_path = Path(__file__).resolve().parent.parent / "app" / "validate.py"
+    source = validate_path.read_text(encoding="utf-8")
+    assert "print(" not in source
+    assert "import logging" not in source
+    assert "import httpx" not in source
+    assert "import socket" not in source

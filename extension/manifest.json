@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Highlights where a post differs from the source it cites.",
   "background": { "service_worker": "service-worker.js" },
+  "permissions": ["contextMenus"],
   "host_permissions": ["http://127.0.0.1:8000/*"],
   "content_scripts": [
     { "matches": ["<all_urls>"], "js": ["content-script.js"], "run_at": "document_idle" }

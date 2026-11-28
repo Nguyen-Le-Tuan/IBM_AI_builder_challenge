@@ -1,39 +1,201 @@
-import { CheckSelectionMessage } from "../shared/messages.js";
+import { initHover } from "./hover.js";
+import { createCardController } from "../card/hover-card.js";
+import { isAnnotation } from "../shared/annotation.js";
+import type { Annotation } from "../shared/annotation.js";
+import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
+import { createCheckStatus } from "./check-status.js";
+import { clearHighlights, paintAnnotation } from "./highlights.js";
+import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
+import { findSourceUrl } from "./source-link.js";
+import { createSourcePrompt } from "./source-prompt.js";
+import type { SourcePrompt } from "./source-prompt.js";
 
 export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
 
 export interface ContentController {
   kept(): { range: Range; text: string } | null;
+  painted(): PaintedFinding[];
+  check(): void;
+}
+
+export interface HighlightScope {
+  CSS?: { highlights?: HighlightDeps["registry"] };
+  Highlight?: new (...ranges: Range[]) => HighlightLike;
+}
+
+/**
+ * Returns `response.annotation` when `response` is a non-null object,
+ * `response.ok === true` (strict boolean) and `isAnnotation(response.annotation)` is true.
+ * Returns `null` in every other case.
+ */
+export function annotationFromResponse(response: unknown): Annotation | null {
+  if (response === null || typeof response !== "object") return null;
+  const r = response as Record<string, unknown>;
+  if (r["ok"] !== true) return null;
+  if (!isAnnotation(r["annotation"])) return null;
+  return r["annotation"] as Annotation;
+}
+
+/**
+ * Returns `null` when `scope.CSS`, `scope.CSS.highlights` or `scope.Highlight` is missing.
+ * Otherwise returns a `HighlightDeps` object for the CSS Custom Highlight API.
+ */
+export function browserHighlightDeps(doc: Document, scope: HighlightScope): HighlightDeps | null {
+  if (!scope.CSS) return null;
+  if (!scope.CSS.highlights) return null;
+  if (!scope.Highlight) return null;
+  const HighlightCtor = scope.Highlight;
+  return {
+    doc,
+    registry: scope.CSS.highlights,
+    createHighlight(ranges: Range[]): HighlightLike {
+      return new HighlightCtor(...ranges);
+    },
+  };
+}
+
+export function handleMenuMessage(message: unknown, controller: Pick<ContentController, "check">): boolean {
+  if (isCheckFromMenuMessage(message)) {
+    try {
+      controller.check();
+    } catch {
+      // ignore a failure of check()
+    }
+    return true;
+  }
+  return false;
 }
 
 export function initContentScript(
   doc: Document,
-  sendMessage: SendMessage
+  sendMessage: SendMessage,
+  highlightDeps: HighlightDeps | null = null,
+  askForSource: boolean = false
 ): ContentController {
   const checkButton = createCheckButton(doc, handleCheck);
+  const checkStatus = createCheckStatus(doc);
   let keptRange: Range | null = null;
   let keptText: string | null = null;
 
-  function handleCheck() {
-    if (keptText === null) return;
+  // Counter to track the latest press; only the latest press may paint.
+  let pressCounter = 0;
+
+  // List of the last successful paint.
+  let paintedList: PaintedFinding[] = [];
+
+  // Prompt is created once when askForSource is true.
+  const prompt: SourcePrompt | null = askForSource ? createSourcePrompt(doc) : null;
+
+  // Show the "Checking…" state below the range that is checked.
+  function showStatus(root: Range): void {
+    let rect = { left: 0, bottom: 0 };
+    try {
+      const r = root.getBoundingClientRect();
+      rect = { left: r.left, bottom: r.bottom };
+    } catch {
+      // keep the zero rectangle
+    }
+    checkStatus.show(rect);
+  }
+
+  // End the state, unless a later press has started since this one.
+  function endStatus(pressId: number): void {
+    if (pressId === pressCounter) checkStatus.hide();
+  }
+
+  function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
-      post_text: keptText,
-      source_url: null,
+      post_text: text,
+      source_url: sourceUrl,
     };
-    // hide before sending so click side-effect is complete regardless of outcome
-    checkButton.hide();
+    showStatus(root);
     try {
       const result = sendMessage(message);
       if (result && typeof result.then === "function") {
-        result.then(undefined, () => {
-          // rejected — swallow silently
-        });
+        result.then(
+          (response: unknown) => {
+            endStatus(pressId);
+            try {
+              if (highlightDeps === null) return;
+              if (pressId !== pressCounter) return;
+              const annotation = annotationFromResponse(response);
+              if (annotation === null) return;
+              if (root.toString() !== text) return;
+              paintedList = paintAnnotation(root, annotation, highlightDeps);
+            } catch {
+              try {
+                if (highlightDeps !== null) clearHighlights(highlightDeps.registry);
+              } catch {
+                // ignore a failure of clearHighlights
+              }
+              paintedList = [];
+            }
+          },
+          () => {
+            endStatus(pressId);
+          }
+        );
+      } else {
+        endStatus(pressId);
       }
     } catch {
-      // synchronous throw — swallow silently
+      endStatus(pressId);
+    }
+  }
+
+  function handleCheck() {
+    // 1. If there is no kept text, return.
+    if (keptText === null) return;
+
+    // 2. If a prompt exists and is open, close it.
+    if (prompt !== null && prompt.isOpen()) {
+      prompt.close();
+    }
+
+    // 3. Capture the kept range and text, and compute the source link.
+    const root = keptRange!;
+    const text = keptText;
+    let sourceUrl: string | null = null;
+    try {
+      sourceUrl = findSourceUrl(root, doc.location.href);
+    } catch {
+      sourceUrl = null;
+    }
+
+    // 4. Number the press.
+    pressCounter += 1;
+    const thisPressId = pressCounter;
+
+    // 5. Clear the previous highlights.
+    if (highlightDeps !== null) {
+      clearHighlights(highlightDeps.registry);
+      paintedList = [];
+    }
+
+    // 6. Hide the Check button and the state of an earlier check.
+    checkButton.hide();
+    checkStatus.hide();
+
+    // 7. If a link was found, or there is no prompt, send at once.
+    if (sourceUrl !== null || prompt === null) {
+      sendCheck(root, text, sourceUrl, thisPressId);
+    } else {
+      // Open the prompt; capture root, text and pressId for the callbacks.
+      try {
+        prompt.open({
+          onSubmit: (url: string) => {
+            sendCheck(root, text, url, thisPressId);
+          },
+          onCancel: () => {
+            // nothing
+          },
+        });
+      } catch {
+        // If prompt.open throws, nothing is sent and no exception leaves handleCheck.
+      }
     }
   }
 
@@ -78,9 +240,28 @@ export function initContentScript(
       if (keptRange === null || keptText === null) return null;
       return { range: keptRange, text: keptText };
     },
+    painted() {
+      return paintedList;
+    },
+    check() {
+      try {
+        handleCheck();
+      } catch {
+        // ignore a failure of handleCheck()
+      }
+    },
   };
 }
 
 if (typeof chrome !== "undefined" && chrome.runtime?.id) {
-  initContentScript(document, (m) => chrome.runtime.sendMessage(m));
+  const controller = initContentScript(
+    document,
+    (m) => chrome.runtime.sendMessage(m),
+    browserHighlightDeps(document, globalThis as unknown as HighlightScope),
+    true
+  );
+  initHover(document, () => controller.painted(), createCardController(document));
+  chrome.runtime.onMessage.addListener((message) => {
+    handleMenuMessage(message, controller);
+  });
 }
