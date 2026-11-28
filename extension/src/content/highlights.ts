@@ -1,5 +1,6 @@
 import type { Annotation, Finding, Span, SourceDoc, ProvenanceEdge } from "../shared/annotation";
 import type { CardChain } from "../card/provenance-strip.js";
+import type { CardClaim } from "../card/verdict-line.js";
 
 export const HIGHLIGHT_COLORS = ["matches", "changed", "contradicts", "time_mismatch", "not_found"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
@@ -16,6 +17,17 @@ export interface PaintedFinding {
   range: Range;
   sourceUrl?: string;
   chain?: CardChain;
+  claim?: CardClaim;
+}
+
+export function cardClaimOf(claim: unknown): CardClaim | undefined {
+  if (claim === null || typeof claim !== "object") return undefined;
+  const c = claim as Record<string, unknown>;
+  if (typeof c["verdict"] !== "string") return undefined;
+  if (!Array.isArray(c["relative_to"])) return undefined;
+  const verdict = c["verdict"] as string;
+  const relative_to = (c["relative_to"] as unknown[]).filter((item): item is string => typeof item === "string");
+  return { verdict, relative_to };
 }
 
 export function sourceUrlOf(sources: readonly unknown[], docId: string): string | undefined {
@@ -258,6 +270,7 @@ export function paintAnnotation(root: Range, annotation: Annotation, deps: Highl
   const chain = cardChainOf(annotation);
   const ordered: PaintedFinding[] = [];
   for (const claim of annotation.claims) {
+    const cardClaim = cardClaimOf(claim);
     for (const finding of claim.findings) {
       const color = finding.color as HighlightColor;
       if (!(HIGHLIGHT_COLORS as readonly string[]).includes(color)) continue;
@@ -271,6 +284,7 @@ export function paintAnnotation(root: Range, annotation: Annotation, deps: Highl
           range: entry.range,
           sourceUrl: sourceUrlOf(chain.sources, entry.finding.source_doc),
           chain,
+          claim: cardClaim,
         });
       }
     }
