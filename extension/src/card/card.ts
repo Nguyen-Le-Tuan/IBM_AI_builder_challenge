@@ -10,7 +10,7 @@ import {
 import {
   type CardChain,
   chainSteps,
-  chainText,
+  chainLine,
   lostHopText,
 } from "./provenance-strip.js";
 
@@ -284,7 +284,7 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
       const chainP = doc.createElement("p");
       chainP.className = "card-chain";
       chainP.setAttribute("data-ieh-chain", "");
-      chainP.textContent = chainText(steps);
+      chainP.textContent = chainLine(chain);
       body.appendChild(chainP);
     }
   }
