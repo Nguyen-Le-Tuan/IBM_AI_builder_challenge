@@ -4,6 +4,7 @@ import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
 import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
+import { createCheckStatus } from "./check-status.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
@@ -74,6 +75,7 @@ export function initContentScript(
   askForSource: boolean = false
 ): ContentController {
   const checkButton = createCheckButton(doc, handleCheck);
+  const checkStatus = createCheckStatus(doc);
   let keptRange: Range | null = null;
   let keptText: string | null = null;
 
@@ -86,17 +88,36 @@ export function initContentScript(
   // Prompt is created once when askForSource is true.
   const prompt: SourcePrompt | null = askForSource ? createSourcePrompt(doc) : null;
 
+  // Show the "Checking…" state below the range that is checked.
+  function showStatus(root: Range): void {
+    let rect = { left: 0, bottom: 0 };
+    try {
+      const r = root.getBoundingClientRect();
+      rect = { left: r.left, bottom: r.bottom };
+    } catch {
+      // keep the zero rectangle
+    }
+    checkStatus.show(rect);
+  }
+
+  // End the state, unless a later press has started since this one.
+  function endStatus(pressId: number): void {
+    if (pressId === pressCounter) checkStatus.hide();
+  }
+
   function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
       post_text: text,
       source_url: sourceUrl,
     };
+    showStatus(root);
     try {
       const result = sendMessage(message);
       if (result && typeof result.then === "function") {
         result.then(
           (response: unknown) => {
+            endStatus(pressId);
             try {
               if (highlightDeps === null) return;
               if (pressId !== pressCounter) return;
@@ -114,12 +135,14 @@ export function initContentScript(
             }
           },
           () => {
-            // rejected — swallow silently
+            endStatus(pressId);
           }
         );
+      } else {
+        endStatus(pressId);
       }
     } catch {
-      // synchronous throw — swallow silently
+      endStatus(pressId);
     }
   }
 
@@ -152,8 +175,9 @@ export function initContentScript(
       paintedList = [];
     }
 
-    // 6. Hide the Check button.
+    // 6. Hide the Check button and the state of an earlier check.
     checkButton.hide();
+    checkStatus.hide();
 
     // 7. If a link was found, or there is no prompt, send at once.
     if (sourceUrl !== null || prompt === null) {
