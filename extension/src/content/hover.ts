@@ -34,6 +34,33 @@ export function findingAt(painted: PaintedFinding[], point: Point, rectsOf: Rect
   return best;
 }
 
+
+export function findingsAt(painted: PaintedFinding[], point: Point, rectsOf: RectsOf): PaintedFinding[] {
+  if (!isFinite(point.x) || !isFinite(point.y)) return [];
+  const { x, y } = point;
+  const hits: Array<{ entry: PaintedFinding; priority: number; index: number }> = [];
+  for (let i = 0; i < painted.length; i++) {
+    const entry = painted[i]!;
+    const rects = rectsOf(entry.range);
+    let under = false;
+    for (const r of rects) {
+      if (r.left <= x && x <= r.right && r.top <= y && y <= r.bottom) {
+        under = true;
+        break;
+      }
+    }
+    if (!under) continue;
+    const color = entry.finding.color;
+    const priority = Object.prototype.hasOwnProperty.call(PRIORITY, color)
+      ? (PRIORITY as Record<string, number>)[color]!
+      : 0;
+    hits.push({ entry, priority, index: i });
+  }
+  hits.sort((a, b) => b.priority - a.priority || a.index - b.index);
+  return hits.map((h) => h.entry);
+}
+
+
 export function anchorOf(rects: AnchorRect[]): AnchorRect | null {
   if (rects.length === 0) return null;
   let left = rects[0]!.left;
@@ -84,7 +111,8 @@ export function initHover(
       if (cur !== null && e.target === cur) return;
 
       // Step 2: hit test
-      const hit = findingAt(painted(), { x, y }, rectsOf);
+      const hits = findingsAt(painted(), { x, y }, rectsOf);
+      const hit = hits.length > 0 ? hits[0]! : null;
 
       // Step 3: miss
       if (hit === null) {
@@ -113,7 +141,7 @@ export function initHover(
       // Step 5: show
       const anchor = anchorOf(rectsOf(hit.range));
       if (anchor === null) { hide(); return; }
-      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain, hit.claim);
+      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain, hit.claim, hits.slice(1).map((h) => h.finding));
       shown = hit.finding;
       shownAnchor = anchor;
     } catch {
