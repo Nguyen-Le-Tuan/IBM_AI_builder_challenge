@@ -57,6 +57,41 @@ export function chainText(steps: ChainStep[]): string {
   return text;
 }
 
+export function lastPathSegment(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const parts = parsed.pathname.split("/").filter((p) => p !== "");
+    return parts.length > 0 ? parts[parts.length - 1]! : "";
+  } catch {
+    return "";
+  }
+}
+
+export function chainLine(chain: CardChain): string {
+  const steps = chainSteps(chain);
+  if (steps.length === 0) return "";
+
+  const labels = steps.map((step) => {
+    const source = chain.sources.find((s) => s.doc_id === step.doc_id);
+    const address = source !== undefined ? source.url : "";
+    const segment = lastPathSegment(address);
+    const sharesHost = steps.some((other) => other !== step && other.host === step.host);
+    if (sharesHost && segment !== "") {
+      return step.host + "/" + segment;
+    }
+    return step.host;
+  });
+
+  let text = CHAIN_START;
+  for (let i = 0; i < steps.length; i++) {
+    text += CHAIN_ARROW + labels[i]!;
+    if (steps[i]!.published_at !== "") {
+      text += " (" + steps[i]!.published_at + ")";
+    }
+  }
+  return text;
+}
+
 export function lostHopText(finding: Finding): string | null {
   if (finding.lost_at_hop === LOST_AT_POST) return LOST_AT_POST_TEXT;
   if (finding.lost_at_hop === LOST_AT_ARTICLE) return LOST_AT_ARTICLE_TEXT;
