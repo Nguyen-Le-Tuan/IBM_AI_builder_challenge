@@ -1,4 +1,5 @@
 import type { Finding } from "../shared/annotation";
+import { type CardClaim, verdictLine } from "./verdict-line.js";
 import {
   type NoteOptions,
   canCopyNote,
@@ -142,6 +143,12 @@ blockquote {
   border-top: 1px solid #e0e0e0;
   padding-top: 8px;
 }
+.card-verdict {
+  margin: 8px 0 0 0;
+  font-size: 13px;
+  color: var(--card-text);
+  word-break: break-word;
+}
 .card-chain {
   margin: 8px 0 0 0;
   font-size: 12px;
@@ -181,7 +188,7 @@ blockquote {
 }
 `;
 
-export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain): HTMLElement {
+export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain, claim?: CardClaim): HTMLElement {
   const { label, icon } = labelFor(finding.color);
   const themeClass = (() => {
     switch (finding.color) {
@@ -290,6 +297,18 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
   quotesDiv.appendChild(sourceSection);
 
   body.appendChild(quotesDiv);
+
+  // verdict line
+  if (claim !== undefined && chain !== undefined) {
+    const text = verdictLine(claim, chain);
+    if (text !== "") {
+      const verdictP = doc.createElement("p");
+      verdictP.className = "card-verdict";
+      verdictP.setAttribute("data-ieh-verdict", "");
+      verdictP.textContent = text;
+      body.appendChild(verdictP);
+    }
+  }
 
   // provenance chain strip
   if (chain !== undefined) {

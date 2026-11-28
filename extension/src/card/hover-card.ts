@@ -2,6 +2,7 @@ import type { Finding } from "../shared/annotation.js";
 import { createCard } from "./card.js";
 import { copyWith } from "./evidence-note.js";
 import type { CardChain } from "./provenance-strip.js";
+import type { CardClaim } from "./verdict-line.js";
 
 export const CARD_GAP = 8;               // px between the phrase and the card
 export const CARD_MARGIN = 8;            // px kept free at each window edge
@@ -76,7 +77,7 @@ export function placeCard(
 }
 
 export interface CardController {
-  show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain): HTMLElement;
+  show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim): HTMLElement;
   hide(): void;
   current(): HTMLElement | null;
 }
@@ -91,12 +92,12 @@ export function createCardController(doc: Document): CardController {
     }
   }
 
-  function show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain): HTMLElement {
+  function show(finding: Finding, anchor: AnchorRect, pointer: Point, sourceUrl?: string, chain?: CardChain, claim?: CardClaim): HTMLElement {
     hide();
 
     const el = typeof sourceUrl === "string"
-      ? createCard(finding, doc, { sourceUrl, copy: copyWith(doc.defaultView?.navigator) }, chain)
-      : createCard(finding, doc, undefined, chain);
+      ? createCard(finding, doc, { sourceUrl, copy: copyWith(doc.defaultView?.navigator) }, chain, claim)
+      : createCard(finding, doc, undefined, chain, claim);
     el.style.position = "fixed";
     el.style.zIndex = "2147483647";
     el.style.margin = "0";
