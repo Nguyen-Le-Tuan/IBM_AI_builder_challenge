@@ -42,6 +42,16 @@ def quote_in_source(quote: str, source_text: str) -> bool:
     return norm_quote in normalize_text(source_text)
 
 
+def quote_in_source_any_case(quote: str, source_text: str) -> bool:
+    """Return True iff the normalised quote, compared without regard to letter case,
+    is a non-empty substring of the normalised source."""
+    norm_quote = normalize_text(quote)
+    if not norm_quote:
+        return False
+    return norm_quote.casefold() in normalize_text(source_text).casefold()
+
+
+
 def find_span(text: str, quote: str, occurrence: int = 0) -> Optional[Span]:
     """Find *quote* in *text* exactly and return a code-point Span.
 
