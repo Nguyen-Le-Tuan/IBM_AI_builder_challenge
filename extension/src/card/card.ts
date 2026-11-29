@@ -220,6 +220,25 @@ blockquote {
   text-decoration: none;
   cursor: pointer;
 }
+:host([data-ieh-capped]) {
+  display: flex;
+  flex-direction: column;
+}
+:host([data-ieh-capped]) .card-header {
+  flex: none;
+}
+:host([data-ieh-capped]) .card-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:host([data-ieh-capped]) .card-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  background: #FFFFFF;
+}
 `;
 
 export function createCard(finding: Finding, doc: Document, note?: NoteOptions, chain?: CardChain, claim?: CardClaim, others?: Finding[]): HTMLElement {
