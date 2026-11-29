@@ -78,7 +78,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Trigger | `RECOMMENDED` | User clicks Check. No automatic feed scanning in the MVP. |
 | Language | `RECOMMENDED` | English (the submission must be in English). |
 | Model training | `RECOMMENDED` | No training or fine-tuning in the MVP. |
-| LLM provider | `DECIDED` (D-016, D-029) | Development, logic tests and the submission use a **free Groq model**, behind the provider interface. Which model is not chosen yet. No Granite adapter is built before the freeze (D-029). |
+| LLM provider | `DECIDED` (D-016, D-029, D-030) | Development, logic tests and the submission use a free Groq model, **`openai/gpt-oss-120b`** (D-030), behind the provider interface. No Granite adapter is built before the freeze (D-029). |
 | API budget | `DECIDED` for now (D-016) | **0 USD.** Free tiers only until the team decides otherwise. |
 | Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. |
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
@@ -123,6 +123,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-027 | 2026-11-25 | **Planner question 22 answered: how the check endpoints run the pipeline.** Le Tuan chose the B2 planner's recommended option for each of the four parts of question 22 in `BACKLOG PLAN` (#2), so the planner can write the row "run the pipeline in the check endpoints" (Le Tuan's priority row 4 of 2026-11-23). None of the four changes the contract: `kind` and `published_at` are plain strings in `backend/app/schemas.py`.<br>**(a) `SourceDoc.published_at`:** the date read from the fetched page, from `<meta property="article:published_time">`, else from the first `<time datetime>`; an empty string when the page has neither.<br>**(b) `SourceDoc.kind`:** `web_page` for every fetched page, until hop 2 classifies sources.<br>**(c) An unavailable source** (D-017, §5 rule 6): it gets an optional reason on `SourceDoc`, added only through a `contract-change` pull request that a human approves. Until that is merged, an unavailable source gives no source and no finding, so the extension paints nothing.<br>**(d) `POST /checks` runs the pipeline before it answers.** No `pending` status. The extension waits a few seconds, which is enough for the demo.<br>Answered on #2 on 2026-11-25. As the planner's scope fence requires, it takes effect when this row is on `main`. | Le Tuan | `DECIDED` |
 | D-028 | 2026-11-28 | **Planner question 25 answered: until the freeze, stage-by-stage progress is one plain "Checking…" state (option (a)).** Le Tuan chose the B2 planner's recommendation for question 25 in `BACKLOG PLAN` (#2). Since D-027 (d), `POST /checks` answers only when every stage is done, so the extension cannot see the stages while it waits, and a display that guessed them from the time would not be honest.<br>**(a) Chosen:** from the press of Check until the answer arrives or the check fails, the page shows one plain "Checking…" state, with no stage names and no guessed timing. No contract change, no new endpoint, and D-027 (d) is unchanged.<br>**Not chosen now:** (b) the backend reports how long each stage took and the extension shows the stages after the answer; (c) a `pending` status with the current stage, which changes D-027 (d) and the contract and needs a human-approved `contract-change` pull request. (c) may come back after the freeze.<br>This picks how to build D-019's accepted "stage-by-stage progress in the UI" and adds no scope, so the planner may write the row before this row is on `main`: the freeze is at the end of 2026-11-28 ET (D-025). Answered on #2 on 2026-11-28. | Le Tuan | `DECIDED` |
 | D-029 | 2026-11-28 | **Planner question 16 answered, the provider part: Groq is the model provider for the submission, and no Granite adapter is built for now.** Le Tuan answered in his Claude session on 2026-11-28, about ten hours before the freeze (D-025).<br>**(a)** The submission uses the Groq adapter that development uses (T36, PR #73). Which Groq model is still not chosen (D-016 (a)).<br>**(b)** The Granite adapter accepted in D-019 is not built before the freeze, and its planned A1 row leaves the plan. After the freeze only `fix` issues are approved (D-025), so a Granite adapter would be later work, decided again.<br>**(c)** This supersedes D-016 (c), which kept the submission's provider open, to be chosen by dev-set results with a Granite model in the comparison. That comparison is not run.<br>**(d) The trade-off.** D-016 (c) and the 2026-11-12 proposal (§15) wanted a Granite model because the Technical Execution criterion names IBM technologies. Without it, the product itself runs no IBM model; the IBM technology in the submission is IBM Bob, which wrote the product code.<br>**(e) Still in force:** D-016 (d): until Groq's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. The rest of question 16, the deployment host and any change to the held-out set, stays `OPEN`.<br>Answered on #2 on 2026-11-28. It removes a planned row and adds no scope, so the planner may act on it before this row is on `main`. | Le Tuan | `DECIDED` |
+| D-030 | 2026-11-29 | **The Groq model for the submission: `openai/gpt-oss-120b`.** Le Tuan chose it in his Claude session on 2026-11-29. It answers the model part that D-029 (a) and D-016 (a) left open. It is the model on which Truyen Anh's browser test runs (reported by his Claude session).<br>**(a)** Each member sets `LLM_MODEL=openai/gpt-oss-120b` in their own backend `.env`. The model id never goes in code or tests (D-016 (b)).<br>**(b) Not checked yet:** Groq's free-tier limits for this model, and Groq's data terms. D-016 (d) still holds.<br>**(c)** gpt-oss is an open-weight model. Its licence (Apache 2.0) is a `HYPOTHESIS` from Claude's memory, not checked; check it before the project page cites it under the Technical Execution criterion's "open source technologies". | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1686,4 +1687,32 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Plan updates.**
 - §1: the LLM provider row.
 - §2: D-029; D-016 (c) marked superseded; D-019's Granite adapter marked deferred.
+- §3–§14 unchanged.
+
+### 2026-11-29 — Le Tuan (+ Claude) — Groq model chosen (D-030); syncing `main` after the squash merge of #99
+
+- **A correction to the 2026-11-28 afternoon entry.** That entry said it was not known whether the browser test had run.
+  - Truyen Anh's Claude session reports that v1 of the prompt ran on 2026-11-26, on `dev` at 2971026. It gave 13 PASS and 3 FAIL, five bugs (B-01 to B-05), and a 77-second draft video.
+  - The report and the video are on Truyen Anh's laptop. Le Tuan's session has not checked them.
+  - v2 is scheduled to start at 05:07Z, after the freeze. Truyen Anh records the results in his own entry.
+- **PRs into `main`.** Truyen Anh approved #99, #108 and #109.
+  - He merged #99 (`dev` → `main`) at 2026-11-28T18:47Z.
+  - Le Tuan merged #108 and #109 at 02:28Z, so D-028 and D-029 are on `main`.
+- **#99 was squash-merged.** Its commit `12bda03` has one parent, so `main`'s history does not contain `dev`'s commits.
+  - T59 (#122) reached `dev` at 19:09Z, after #99.
+  - A plain `dev` → `main` merge now gives an add/add conflict in `extension/src/content/hover.ts`. This was tried in a scratch worktree.
+  - PR #123 syncs the two branches. It is a branch from `dev` with `main` merged in, the conflict resolved with `dev`'s `hover.ts` unchanged. Its diff against `main` is T59 alone: `hover.ts`, `hover-flags.test.ts` and one `bob_log` record.
+  - Claude recommends merging #123, and every later `dev` → `main` PR, with a merge commit, not a squash, so that the two histories join (`RECOMMENDED`; it becomes a rule only when the team records it in §2).
+- **Model chosen (D-030):** `openai/gpt-oss-120b` on Groq.
+
+**Open.**
+- PR #123 and this PR need an approval from Truyen Anh or Lok Sang.
+- Groq's free-tier limits for the model and Groq's data terms (D-030 (b), D-016 (d)), and the licence check of D-030 (c).
+- The results of v2, and the `fix` issues the planner writes from its demo blockers.
+- After v2, a PR into `main` from Truyen Anh with `tools/demo/` and `docs/demo/`, without videos.
+- #22 waits for Le Tuan's reading. #60 waits for Truyen Anh or Lok Sang, or it is closed.
+
+**Plan updates.**
+- §1: the LLM provider row.
+- §2: D-030.
 - §3–§14 unchanged.
