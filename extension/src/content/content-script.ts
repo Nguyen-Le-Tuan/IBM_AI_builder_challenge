@@ -125,6 +125,24 @@ export function initContentScript(
               if (annotation === null) return;
               if (root.toString() !== text) return;
               paintedList = paintAnnotation(root, annotation, highlightDeps);
+              try {
+                if (paintedList.length > 0) {
+                  const sel = doc.getSelection();
+                  if (sel !== null && sel.rangeCount > 0) {
+                    const r = sel.getRangeAt(0);
+                    if (
+                      r.startContainer === root.startContainer &&
+                      r.startOffset === root.startOffset &&
+                      r.endContainer === root.endContainer &&
+                      r.endOffset === root.endOffset
+                    ) {
+                      sel.removeAllRanges();
+                    }
+                  }
+                }
+              } catch {
+                // ignore a failure of the selection-removal step
+              }
             } catch {
               try {
                 if (highlightDeps !== null) clearHighlights(highlightDeps.registry);
