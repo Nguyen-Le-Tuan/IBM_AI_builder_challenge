@@ -124,6 +124,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-028 | 2026-11-28 | **Planner question 25 answered: until the freeze, stage-by-stage progress is one plain "Checking…" state (option (a)).** Le Tuan chose the B2 planner's recommendation for question 25 in `BACKLOG PLAN` (#2). Since D-027 (d), `POST /checks` answers only when every stage is done, so the extension cannot see the stages while it waits, and a display that guessed them from the time would not be honest.<br>**(a) Chosen:** from the press of Check until the answer arrives or the check fails, the page shows one plain "Checking…" state, with no stage names and no guessed timing. No contract change, no new endpoint, and D-027 (d) is unchanged.<br>**Not chosen now:** (b) the backend reports how long each stage took and the extension shows the stages after the answer; (c) a `pending` status with the current stage, which changes D-027 (d) and the contract and needs a human-approved `contract-change` pull request. (c) may come back after the freeze.<br>This picks how to build D-019's accepted "stage-by-stage progress in the UI" and adds no scope, so the planner may write the row before this row is on `main`: the freeze is at the end of 2026-11-28 ET (D-025). Answered on #2 on 2026-11-28. | Le Tuan | `DECIDED` |
 | D-029 | 2026-11-28 | **Planner question 16 answered, the provider part: Groq is the model provider for the submission, and no Granite adapter is built for now.** Le Tuan answered in his Claude session on 2026-11-28, about ten hours before the freeze (D-025).<br>**(a)** The submission uses the Groq adapter that development uses (T36, PR #73). Which Groq model is still not chosen (D-016 (a)).<br>**(b)** The Granite adapter accepted in D-019 is not built before the freeze, and its planned A1 row leaves the plan. After the freeze only `fix` issues are approved (D-025), so a Granite adapter would be later work, decided again.<br>**(c)** This supersedes D-016 (c), which kept the submission's provider open, to be chosen by dev-set results with a Granite model in the comparison. That comparison is not run.<br>**(d) The trade-off.** D-016 (c) and the 2026-11-12 proposal (§15) wanted a Granite model because the Technical Execution criterion names IBM technologies. Without it, the product itself runs no IBM model; the IBM technology in the submission is IBM Bob, which wrote the product code.<br>**(e) Still in force:** D-016 (d): until Groq's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. The rest of question 16, the deployment host and any change to the held-out set, stays `OPEN`.<br>Answered on #2 on 2026-11-28. It removes a planned row and adds no scope, so the planner may act on it before this row is on `main`. | Le Tuan | `DECIDED` |
 | D-030 | 2026-11-29 | **The Groq model for the submission: `openai/gpt-oss-120b`.** Le Tuan chose it in his Claude session on 2026-11-29. It answers the model part that D-029 (a) and D-016 (a) left open. It is the model on which Truyen Anh's browser test runs (reported by his Claude session).<br>**(a)** Each member sets `LLM_MODEL=openai/gpt-oss-120b` in their own backend `.env`. The model id never goes in code or tests (D-016 (b)).<br>**(b) Not checked yet:** Groq's free-tier limits for this model, and Groq's data terms. D-016 (d) still holds.<br>**(c)** gpt-oss is an open-weight model. Its licence (Apache 2.0) is a `HYPOTHESIS` from Claude's memory, not checked; check it before the project page cites it under the Technical Execution criterion's "open source technologies". | Le Tuan | `DECIDED` |
+| D-031 | 2026-11-29 | **Planner question 26 answered: which bugs of the browser test of 2026-11-29 become `fix` rows, and the planner may label those rows `fix`.** Le Tuan answered in his Claude session after reading PR #125 (`docs/demo/e2e_report_2026-11-29.md`). Truyen Anh's Claude session ran that test on `dev` at a029030, after the freeze.<br>**(a) Rows named:** all six planned `fix` rows on #2, in the planner's order:<br>• B-01 (B1);<br>• B-03 (A1);<br>• B-02 (B1). Naming it also answers question 18: once the highlights are painted, the content script collapses the page's selection;<br>• B-07 (D1);<br>• B-06 (B1);<br>• B-05 (C1).<br>**(b) B-01 is fixed in the order of findings, as the planner's row says.** Among findings of equal priority, one whose `lost_at_hop` is a string comes first, then the painted order. No colour changes.<br>Truyen Anh's session proposed instead to show the lost-hop sentence in the "Also flagged here" line (lane D1). That is not chosen now, because the storyboard scene (§11, 0:50–1:20) needs the omission finding's own quotes and strip. It may follow if a take shows an omission finding under a finding of another colour.<br>**(c) One more `fix` row, after the six (lane A1).** When a check fails, the backend logs one line: a fixed message, the exception's class name and, for a provider error, the HTTP status number. It never logs post text, a request or response body, or the key (D-006).<br>Why: one check of the run answered 502 with no reason in the log, and a failure during the live demo must be diagnosable. The planner had left this out as not a bug of an accepted feature; Le Tuan counts it as a fix of the error handling of T36 and T43.<br>**(d) Delegation, question 26 (b).** The B2 planner adds `fix` to each issue it writes from a row a member has named on #2, and says so in its approval comment, for example "`fix` added by the B2 planner (D-031)". It never does so for a row no member named. This part is in force once this row is on `main`; until then a member adds `fix` by hand. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1716,3 +1717,31 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - §1: the LLM provider row.
 - §2: D-030.
 - §3–§14 unchanged.
+
+### 2026-11-29 — Le Tuan (+ Claude) — Browser test v2; question 26 answered (D-031)
+
+- **The browser test on the frozen `dev`.** Truyen Anh's Claude session ran prompt v2 on `dev` at a029030, fetched at 05:07Z.
+  - Result: 18 PASS, 2 FAIL, 1 PARTIAL, with 17 of 50 Groq checks. The draft video is 83 seconds long and is on Truyen Anh's laptop.
+  - The report, the shot lists and `tools/demo/` are in PR #125. Claude reviewed it for Le Tuan: no product file, no key, no code that reads `.env`, only local and fixture hosts, and every frame of a rehearsal video says that a stored result is replayed. Le Tuan approved it.
+  - Bugs:
+    - B-01: the demo blocker for the "lost at which hop" scene;
+    - B-02, B-03, B-06 and B-07: major;
+    - B-05: cosmetic.
+
+    B-04 (no "Checking…" state) was fixed by #111.
+- **Ten hours lost after the freeze.** The planner had the six `fix` rows ready by tick 106 (06:36Z). Each tick until 15:36Z said they waited for question 26, because no member had named a row on #2.
+  - Truyen Anh's session expected the planner to start from its own six drafts. Le Tuan's session had not read the question.
+  - Lesson: after the freeze nothing starts until a member answers on #2. Whoever reads a test report also answers the planner's question about it within the hour.
+- **Question 26 answered (D-031):**
+  - the six rows, plus a log line for failed checks;
+  - B-01 fixed in the order of findings;
+  - the planner adds `fix` to named rows once D-031 is on `main`.
+- **PR #60 stays open until after the deadline.** Truyen Anh's session read it and found no bug, but recommended not changing the loops in the last days. Le Tuan agreed.
+
+**Open.**
+- This PR (D-030, D-031) and PR #123 need Truyen Anh's or Lok Sang's approval. Merge #123 with a merge commit.
+- The `fix` issues: labelled by hand until D-031 is on `main`.
+- A re-test and a new video after the fixes merge. 33 Groq checks are left in the job's budget.
+- A §2 row for what D-019 accepted but was not built: image posts and Docling.
+
+**Plan updates.** §2: D-031. §1 and §3–§14 unchanged.
