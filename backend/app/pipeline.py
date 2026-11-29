@@ -11,7 +11,7 @@ from app.evidence import select_evidence
 from app.fetch import FetchedPage, Fetcher, fetch_page
 from app.hop2 import primary_source
 from app.provider import Provider
-from app.quotes import quote_in_source
+from app.quotes import quote_in_source_any_case
 from app.schemas import Annotation, Finding, PostRef, ProvenanceEdge, SourceDoc
 from app.validate import validate
 
@@ -87,15 +87,15 @@ def lost_at_hop(finding: Finding, hop1_text: str) -> Optional[str]:
 
     Only omission findings (anchor_reason == "omission") get a value.
     A d1 omission is always lost at the post step (d1→post).
-    A d2 omission is lost at d1→post when the quote is still in the hop-1 text,
-    otherwise at d2→d1.
+    A d2 omission is lost at d1→post when the quote is still in the hop-1 text
+    (letter case is ignored for this check), otherwise at d2→d1.
     """
     if finding.anchor_reason != "omission":
         return None
     if finding.source_doc == SOURCE_DOC_ID:
         return LOST_AT_POST
     if finding.source_doc == HOP2_DOC_ID:
-        if quote_in_source(finding.source_quote, hop1_text):
+        if quote_in_source_any_case(finding.source_quote, hop1_text):
             return LOST_AT_POST
         return LOST_AT_ARTICLE
     return None
