@@ -1,0 +1,1109 @@
+"""Record the draft product walkthrough video in one command.
+
+Written by Claude (Anthropic). Demo tooling, not product code.
+
+  ~/iehl-demo/.venv-demo/bin/python tools/demo/record_demo.py --out ~/iehl-demo/out
+
+What it does:
+  1. Checks the fixture (8100/8200) and backend (8000) are up and the check budget allows the run.
+  2. Opens Playwright's Chromium with the built extension (extension/dist) and the demo overlay
+     (tools/demo/overlay.js, fixture feed only), and records with CDP Page.startScreencast.
+  3. Plays the scenes of the shot list (docs/demo/shot_list_<date>.md) with LIVE checks. Every scene
+     is validated against what the extension actually drew; a p7 take that lacks what the scenes need
+     is retaken (up to --max-retakes); optional beats ("Also flagged here", the quote highlighted in
+     the source tab) and the p1 and p2 scenes are dropped (never staged) when their take does not show
+     what their captions say.
+  4. Renders title and end cards from HTML, cuts each scene to its own clip, cross-fades them,
+     and writes demo_draft_<date>.mp4, scenes/*.mp4, captions.srt and poster.png.
+     <date> is the UTC date on which the job in --out started (out/job.json).
+
+The overlay draws only a cursor, captions, callouts, a spotlight, step chips, a MOCK badge and a
+text panel. It never changes the extension's highlights, its "Checking..." state or its card.
+
+With tools/demo/replay_backend.py on port 8000 the run is a REHEARSAL: it writes rehearsal_<date>.mp4
+under <out>/rehearsal/, and every frame says that stored results are replayed.
+
+--proof runs scenes 3-5 once without and once with the overlay and compares what the extension
+painted and which card it opened (2 checks). --no-overlay records without the overlay.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import iehl  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+DATE = None        # set in main() from out/job.json
+REHEARSAL = False  # set in main(): port 8000 is the replay stand-in
+REHEARSAL_NOTE = "Rehearsal: stored result replayed, not a live check"
+CSS_VIEW = (1280, 720)
+DSF = 1.5  # 1280x720 CSS px -> 1920x1080 device px
+OUT_W, OUT_H = 1920, 1080
+FPS = 30
+XFADE = 0.4
+BADGE = "Local test page · all posts and sources are fictional (MOCK)"
+CHIPS = ["Select", "Check", "Read the evidence"]
+LABELS = {
+    "matches": "Matches source", "changed": "Changed from source", "contradicts": "Contradicts source",
+    "time_mismatch": "Time mismatch", "not_found": "Not found in source",
+}
+COLOR_WORD = {"matches": "Mint", "changed": "Amber", "contradicts": "Coral", "time_mismatch": "Lavender",
+              "not_found": "Slate"}
+CDP_PORT = 9333  # loopback only; the capture child process attaches here
+CHECKS_PER_RUN = 4  # p7, p2 (+1 retry), p1
+BUDGET = iehl.BUDGET
+
+def ffmpeg_exe():
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+
+FF = None
+
+
+def ff(*args, quiet=True):
+    cmd = [FF, "-hide_banner", "-y", *map(str, args)]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg failed: " + " ".join(cmd[:12]) + "\n" + r.stderr[-2500:])
+    return r
+
+
+def media_duration(path: Path) -> float:
+    r = subprocess.run([FF, "-hide_banner", "-i", str(path)], capture_output=True, text=True)
+    m = re.search(r"Duration: (\d+):(\d+):([\d.]+)", r.stderr)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+
+
+def union(rects):
+    return {"left": min(r["left"] for r in rects), "top": min(r["top"] for r in rects),
+            "right": max(r["right"] for r in rects), "bottom": max(r["bottom"] for r in rects)}
+
+
+# ------------------------------------------------------------------ capture
+
+class Screencast:
+    def __init__(self, ctx, page, frames_dir: Path):
+        self.dir = frames_dir
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.frames: list[tuple[float, Path]] = []
+        self.cdp = ctx.new_cdp_session(page)
+        self.cdp.on("Page.screencastFrame", self._on_frame)
+        self.n = 0
+
+    def _on_frame(self, ev):
+        self.n += 1
+        p = self.dir / f"f{self.n:06d}.jpg"
+        p.write_bytes(base64.b64decode(ev["data"]))
+        self.frames.append((time.time(), p))
+        try:
+            self.cdp.send("Page.screencastFrameAck", {"sessionId": ev["sessionId"]})
+        except Exception:  # noqa: BLE001
+            pass
+
+    def start(self):
+        self.cdp.send("Page.startScreencast", {"format": "jpeg", "quality": 92,
+                                               "maxWidth": OUT_W, "maxHeight": OUT_H, "everyNthFrame": 1})
+
+    def stop(self):
+        try:
+            self.cdp.send("Page.stopScreencast")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+class ProcCapture:
+    """Device-pixel frames from tools/demo/capture.py, attached over a loopback CDP port."""
+
+    def __init__(self, port: int, frames_dir: Path, prefix: str = iehl.FEED):
+        self.port = port
+        self.dir = frames_dir
+        self.prefix = prefix
+        self.proc = None
+
+    def start(self):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.proc = subprocess.Popen([sys.executable, str(HERE / "capture.py"), "--cdp", f"http://127.0.0.1:{self.port}",
+                                      "--dir", str(self.dir), "--width", str(CSS_VIEW[0]), "--height", str(CSS_VIEW[1]),
+                                      "--scale", str(DSF), "--prefix", self.prefix])
+        t0 = time.time()
+        while not (self.dir / "READY").exists():
+            if time.time() - t0 > 20 or self.proc.poll() is not None:
+                raise RuntimeError("capture process did not start")
+            time.sleep(0.05)
+
+    def stop(self):
+        (self.dir / "STOP").write_text("1")
+        try:
+            self.proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+
+    def pause(self):
+        (self.dir / "PAUSE").write_text("1")
+        time.sleep(0.25)  # let an in-flight capture finish
+
+    def resume(self):
+        (self.dir / "PAUSE").unlink(missing_ok=True)
+        time.sleep(0.3)
+
+    @property
+    def frames(self):
+        out = []
+        for ln in (self.dir / "index.jsonl").read_text().splitlines():
+            e = json.loads(ln)
+            out.append((e["t"], self.dir / e["f"]))
+        return out
+
+
+# ------------------------------------------------------------------ director
+
+class Director:
+    def __init__(self, args, session: iehl.Session, overlay: bool, cast: Screencast | None):
+        self.a = args
+        self.s = session
+        self.page = session.page
+        self.overlay = overlay
+        self.cast = cast
+        self.mouse = iehl.Mouse(self.page)
+        self.ledger = iehl.Ledger(args.out / "checks_ledger.jsonl")
+        self.log = args.out / "logs" / "backend.log"
+        self.takes = args.out / "takes"
+        self.takes.mkdir(parents=True, exist_ok=True)
+        self.scenes: list[dict] = []
+        self.captions: list[dict] = []   # {t0, t1, text, scene}
+        self.cur_scene = None
+        self.cur_caption = None
+        self.act = self.page       # the tab the cursor and the overlay calls go to
+        self.casts = {"feed": cast}
+        self.work = None           # set by main(): this take's work folder
+        self.badge_text = BADGE + (" · " + REHEARSAL_NOTE if REHEARSAL else "")
+
+    # ---- overlay helpers (no-ops without the overlay)
+    def ov(self, fn, *args):
+        if self.overlay:
+            self.act.evaluate(f"(a) => window.__demo && window.__demo.{fn}(...a)", list(args))
+
+    def caption(self, text, hold=0.0):
+        now = time.time()
+        if self.cur_caption:
+            self.cur_caption["t1"] = now
+            self.cur_caption = None
+        if text:
+            self.cur_caption = {"t0": now + 0.26, "t1": None, "text": text, "scene": self.cur_scene["id"]}
+            self.captions.append(self.cur_caption)
+        self.ov("caption", text or "")
+        if hold:
+            time.sleep(hold)
+
+    def begin(self, sid, title, tests):
+        self.cur_scene = {"id": sid, "title": title, "tests": tests, "t0": time.time(), "checks": 0, "cast": "feed"}
+        return self.cur_scene
+
+    def end(self, **meta):
+        sc = self.cur_scene
+        sc["t1"] = time.time()
+        sc.update(meta)
+        if self.cur_caption:
+            self.cur_caption["t1"] = sc["t1"]
+            self.cur_caption = None
+        self.ov("caption", "")
+        self.scenes.append(sc)
+        self.cur_scene = None
+        return sc
+
+    def abandon(self):
+        """Drop the current scene (its captions too)."""
+        sid = self.cur_scene["id"] if self.cur_scene else None
+        self.captions = [c for c in self.captions if not (c["scene"] == sid and c.get("_attempt") is None)]
+        self.cur_caption = None
+        self.ov("caption", "")
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.cur_scene = None
+
+    def feed(self, navigate=False):
+        # Capture stops on navigation (CDP captureScreenshot hangs), so after capture starts
+        # the recorder only scrolls; the feed is loaded once in main() before capture.
+        if navigate:
+            self.page.goto(iehl.FEED)
+            self.page.wait_for_load_state("load")
+            self.page.evaluate("() => window.scrollTo(0, 0)")
+        time.sleep(0.5)
+        self.ov("badge", self.badge_text)
+        self.ov("chips", CHIPS)
+
+    def move(self, x, y, dur=0.9, steps=None):
+        steps = steps or max(12, int(dur * 45))
+        per = dur / steps
+        x0, y0 = self.mouse.x, self.mouse.y
+        for i in range(1, steps + 1):
+            t = i / steps
+            e = t * t * (3 - 2 * t)
+            self.act.mouse.move(x0 + (x - x0) * e, y0 + (y - y0) * e)
+            time.sleep(per)
+        self.mouse.x, self.mouse.y = x, y
+
+    def click(self, hold=0.3):
+        self.act.mouse.down()
+        time.sleep(0.08)
+        self.act.mouse.up()
+        time.sleep(hold)
+
+    def drag_text(self, sel, idx=0, dur=1.6):
+        rects = iehl.text_rects(self.page, sel, idx)
+        a, b = rects[0], rects[-1]
+        self.move(a["left"] + 1, (a["top"] + a["bottom"]) / 2, dur=0.9)
+        time.sleep(0.25)
+        self.page.mouse.down()
+        self.move(b["right"] - 1, (b["top"] + b["bottom"]) / 2, dur=dur)
+        time.sleep(0.2)
+        self.page.mouse.up()
+        return rects
+
+    def log_len(self):
+        return len(iehl.backend_log_lines(self.log))
+
+    def scroll_to(self, sel, frac):
+        """Wheel-scroll between scenes, with frame capture paused (a capture clip can race a scroll)."""
+        pausable = hasattr(self.cast, "pause")
+        if pausable:
+            self.cast.pause()
+        try:
+            iehl.scroll_into_view(self.mouse, self.page, sel, target_frac=frac, step_px=60, pause=0.02)
+        finally:
+            if pausable:
+                self.cast.resume()
+
+    def live_check(self, purpose, timeout=60, on_status=None):
+        """Click the extension's Check button; wait for paint or for the backend to finish.
+
+        on_status(rect) is called once, when the extension's own "Checking..." state shows."""
+        before = self.log_len()
+        b = iehl.check_button(self.page)
+        if b is None:
+            return {"error": "no Check button"}
+        self.move((b["left"] + b["right"]) / 2, (b["top"] + b["bottom"]) / 2, dur=0.6)
+        time.sleep(0.35)
+        self.ov("step", 1)
+        t_click = time.time()
+        self.click(hold=0.1)
+        painted, done, check_id = None, False, None
+        status_seen = None
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if status_seen is None:
+                st = iehl.status_state(self.page)
+                if st["visible"]:
+                    status_seen = st
+                    if on_status:
+                        on_status(st["rect"])
+            pt = iehl.painted(self.page)
+            reqs, _ = iehl.new_backend_requests(self.log, before)
+            gets = [r for r in reqs if r["method"] == "GET" and r["status"] == 200]
+            if gets:
+                done = True
+                check_id = gets[-1]["path"].split("/")[-1]
+            if pt["items"]:
+                painted = pt
+                break
+            if done and time.time() - t_click > 1.5:
+                painted = pt
+                break
+            time.sleep(0.05)
+        time.sleep(0.4)
+        reqs, _ = iehl.new_backend_requests(self.log, before)
+        posts = [r for r in reqs if r["method"] == "POST"]
+        for g in reqs:
+            if g["method"] == "GET" and g["path"].startswith("/checks/"):
+                check_id = g["path"].split("/")[-1]
+        for p in posts:
+            self.ledger.add(f"record:{purpose}", check_id, p["status"])
+        if self.cur_scene is not None:
+            self.cur_scene["checks"] += len(posts)
+        ann = None
+        if check_id:
+            ann = iehl.fetch_annotation(check_id)
+            (self.takes / f"take_{purpose}_{check_id}.json").write_text(json.dumps(ann, indent=2, ensure_ascii=False))
+        return {"painted": painted or iehl.painted(self.page), "check_id": check_id, "annotation": ann,
+                "posts": [p["status"] for p in posts], "seconds": time.time() - t_click,
+                "status_seen": status_seen, "status_after": iehl.status_state(self.page)["visible"]}
+
+    def deselect(self):
+        """A user clicks an empty spot; the selection otherwise hides the highlights (bug B-02)."""
+        self.move(1180, 300, dur=0.6)
+        self.click(hold=0.4)
+
+    def ranges(self, pt):
+        """Distinct painted ranges, with the colour name and line rects."""
+        seen, out = set(), []
+        for it in sorted(pt["items"], key=lambda i: -i["priority"]):
+            key = (it["text"], tuple((round(r["left"]), round(r["top"])) for r in it["rects"]))
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({**it, "color": it["name"].removeprefix("ieh-")})
+        return out
+
+    def to_device(self, r):
+        return {k: v * DSF for k, v in r.items()}
+
+    # ---------------------------------------------------------------- scenes
+    def scene_feed(self):
+        self.begin("s2_feed", "The feed", ["E01"])
+        self.feed()
+        self.move(1100, 600, dur=0.1)
+        time.sleep(0.6)
+        self.caption("A local test page. Every post and source here is fictional.", hold=3.6)
+        self.end()
+
+    def p7_block(self, attempt):
+        """Scenes 3-6 on p7. Returns True when the take shows everything the captions say."""
+        page = self.page
+        sel = 'article[data-post-id="p7"] .post-text'
+        if attempt > 0:
+            self.move(1180, 300, dur=0.4)
+            self.click(hold=0.3)
+        self.ov("captionRegion")
+        # p7 near the top: the card (quotes, verdict, strip, "Also flagged here", buttons) needs the room below
+        self.scroll_to('article[data-post-id="p7"]', 0.05)
+        self.begin("s3_check", "Select p7 and press Check", ["E02", "E03"])
+        self.ov("step", 0)
+        post_rect = union(iehl.text_rects(page, sel))
+        self.ov("callout", post_rect, "Select any post's text → Check", None, "bottom", "neutral", 40)
+        self.caption("Select the text of a post, then press Check.")
+        time.sleep(1.2)
+        self.drag_text(sel)
+        time.sleep(0.5)
+        self.ov("clearCallouts")
+        b = iehl.check_button(page)
+        if b:
+            self.ov("callout", b, "Check", None, "right", "neutral", 30, 3)
+        time.sleep(1.0)
+        self.ov("clearCallouts")
+        self.caption("Comparing the post with the article it links, and the study that article cites.")
+        def on_status(rect):
+            # point at the extension's own status, and take the cursor off it
+            self.ov("callout", rect, "Checking…", "The extension's own status", "bottom", "neutral", 30, 3)
+            self.move(rect["right"] + 130, (rect["top"] + rect["bottom"]) / 2 + 4, dur=0.5)
+        r = self.live_check(f"p7_attempt{attempt}", on_status=on_status)
+        self.ov("clearCallouts")
+        time.sleep(max(0.0, 2.6 - r["seconds"]))
+        ann = r["annotation"] or {}
+        has_d2 = any(s.get("doc_id") == "d2" for s in ann.get("sources", []))
+        ok_paint = bool(r["painted"]["items"])
+        self.end(check_id=r["check_id"], check_seconds=round(r["seconds"], 2),
+                 checking_state_shown=bool(r["status_seen"]), checking_state_gone=not r["status_after"])
+        if not (ok_paint and has_d2):
+            print(f"  p7 take {attempt}: painted={ok_paint}, d2={has_d2} -> retake")
+            self.scenes.pop()
+            self.captions = [c for c in self.captions if c["scene"] != "s3_check"]
+            return False
+
+        # scene 4: highlights
+        self.begin("s4_highlights", "Highlights appear", ["E04"])
+        self.deselect()
+        rng = self.ranges(iehl.painted(page))
+        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+        for i, it in enumerate(rng[:3]):
+            rr = union(it["rects"])
+            self.ov("callout", rr, LABELS.get(it["color"], it["color"]), f"{COLOR_WORD.get(it['color'], '')} highlight",
+                    "top" if i % 2 == 0 else "bottom", it["color"], 34)
+        self.caption("The words that differ from the source are highlighted in the post.", hold=4.2)
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.end(painted=[(i["name"], i["text"]) for i in rng])
+
+        # scene 5: hover card
+        self.begin("s5_card", "Hover the phrase: the evidence card", ["E05", "E06"])
+        self.ov("step", 2)
+        target = rng[0]
+        tr = target["rects"][0]
+        hx, hy = tr["left"] + (tr["right"] - tr["left"]) * 0.35, (tr["top"] + tr["bottom"]) / 2
+        self.move(hx, hy, dur=1.1)
+        c = iehl.wait_card(page, 3.0)
+        if not c or not c.get("post_quote") or not c.get("source_quote") or not c.get("chain") or not c.get("copy_rect"):
+            print(f"  p7 take {attempt}: card incomplete -> retake: {c}")
+            self.abandon()
+            self.scenes = [s for s in self.scenes if s["id"] not in ("s3_check", "s4_highlights")]
+            self.captions = [x for x in self.captions if x["scene"] not in ("s3_check", "s4_highlights", "s5_card")]
+            return False
+        parts = c["parts"]
+        c_color = target["color"]
+        card_rect = c["rect"]
+        # while the card is open, captions sit beside it, never on it
+        vw = CSS_VIEW[0]
+        if vw - 16 - (card_rect["right"] + 28) >= 420:
+            self.ov("captionRegion", card_rect["right"] + 28, vw - 16)
+        elif card_rect["left"] - 28 - 16 >= 420:
+            self.ov("captionRegion", 16, card_rect["left"] - 28)
+        self.ov("spotlight", union([card_rect, union(target["rects"])]), 12)
+        self.caption(f"Pointing at the phrase opens its card: “{c['label']}”.", hold=3.2)
+        self.ov("callout", parts["post"], "What the post says", None, "left", "neutral", 40)
+        self.caption("On the left, the words from the post.", hold=2.8)
+        fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
+                    if f.get("post_quote") == c["post_quote"] and f.get("source_quote") == c["source_quote"]), {})
+        doc_word = {"d1": "the article", "d2": "the study"}.get(fnd.get("source_doc"), "the source")
+        verified = fnd.get("source_quote_verified") is True
+        self.ov("callout", parts["source"], "What the source says",
+                f"Quoted from {doc_word}" + (", found word for word" if verified else ""), "right", c_color, 40)
+        self.caption("On the right, the source's own words, checked to appear in it word for word." if verified
+                     else "On the right, the words the check quotes from the source.", hold=3.6)
+        self.ov("clearCallouts")
+        claim = next((cl for cl in ann.get("claims", []) if fnd in cl.get("findings", [])), {})
+        if c.get("verdict") and parts.get("verdict") and c["verdict"] == iehl.expected_verdict(ann, claim):
+            self.ov("callout", parts["verdict"], "The verdict on the whole claim", "With the pages it was judged against",
+                    "left", c_color, 40)
+            self.caption("One line gives the verdict on the claim, and names the pages it was judged against.", hold=3.8)
+            self.ov("clearCallouts")
+        lost_ok = (self.a.lost_hop_caption and c.get("lost_hop") and parts.get("lost_hop")
+                   and iehl.lost_hop_is_right(ann, fnd) is True)
+        if lost_ok:
+            self.ov("callout", union([parts["chain"], parts["lost_hop"]]), "Where the condition was lost",
+                    "The chain: post → article → study", "left", "neutral", 40)
+            self.caption("The strip shows the path the check followed, and the step where the condition was lost.",
+                         hold=4.4)
+        else:
+            self.ov("callout", parts["chain"], "The chain it followed: post → article → study",
+                    "Each step names the page that was read", "left", "neutral", 40)
+            self.caption("The strip shows the path the check followed: from the post to the article, then to the study.",
+                         hold=4.4)
+        self.ov("clearCallouts")
+        self.end(card=c, card_rect=card_rect, zoom_rect=union([card_rect, union(target["rects"])]),
+                 card_finding=fnd, source_doc_word=doc_word, lost_hop_captioned=bool(lost_ok))
+
+        # scene 5b: "Also flagged here", only when this take's card has the section
+        also = c.get("also")
+        if also and also.get("items") and also.get("heading") == "Also flagged here":
+            self.begin("s5b_also", "Also flagged here", ["E18"])
+            self.ov("callout", also["rect"], "Also flagged here", "The other flags on the same words", "left", "neutral", 40)
+            self.caption("When more than one flag falls on the same words, the card lists the others.", hold=3.8)
+            self.ov("clearCallouts")
+            self.end(also=also)
+
+        # scene 6: copy evidence note
+        self.begin("s6_copy", "Copy evidence note", ["E07"])
+        page.evaluate("() => navigator.clipboard.writeText('')")
+        cr = c["copy_rect"]
+        self.ov("callout", cr, "Copy evidence note", None, "left", "neutral", 40, 3)
+        self.caption("Copy evidence note puts both quotes and the source address on the clipboard.")
+        time.sleep(0.8)
+        self.move((cr["left"] + cr["right"]) / 2, (cr["top"] + cr["bottom"]) / 2, dur=1.0)
+        time.sleep(0.4)
+        self.click(hold=0.7)
+        self.ov("clearCallouts")
+        clip = page.evaluate("() => navigator.clipboard.readText()")
+        after = iehl.card(page)
+        copied = bool(after and after.get("copy_button") == "Copied" and clip and len(clip.splitlines()) == 3)
+        if copied:
+            self.ov("panel", "Clipboard after the click (read back by the recorder)", clip)
+            time.sleep(4.6)
+            self.ov("panel", "", "")
+        self.ov("spotlight", None)
+        self.end(clipboard=clip, copied=copied)
+        if not copied:
+            print("  copy did not complete; dropping scene 6")
+            self.scenes.pop()
+            self.captions = [x for x in self.captions if x["scene"] != "s6_copy"]
+        if not self.a.no_open_evidence:
+            self.open_evidence_scenes(fnd, c_color)
+        self.ov("captionRegion")
+        self.move(1180, 650, dur=0.6)
+        (self.takes / f"take_p7_attempt{attempt}_card.json").write_text(json.dumps({"card": c, "clipboard": clip}, indent=2))
+        return True
+
+    def open_evidence_scenes(self, fnd, color):
+        """Scenes 7a and 7b: click the card's own "Open evidence" link, then show the tab it opens.
+
+        The tab is the fixture's source page (MOCK, 127.0.0.1:8200). It gets the same badge. Whether
+        Chromium highlighted the quote is measured in this take (a pixel comparison with the same page
+        opened without the text fragment); the caption and the callout say so only when it did.
+        """
+        page = self.page
+        cur = iehl.card(page)
+        o = cur and cur.get("open")
+        if not o or o["tag"] != "A" or o["target"] != "_blank":
+            print("  no Open evidence link on the card; scenes 7a/7b skipped")
+            return
+        self.begin("s7a_open", "Open evidence: the click", ["E16"])
+        self.ov("spotlight", cur["rect"], 12)
+        self.ov("callout", o["rect"], "Open evidence", None, "left", "neutral", 40, 3)
+        self.caption("Open evidence opens the source in a new tab.")
+        time.sleep(1.0)
+        self.move((o["rect"]["left"] + o["rect"]["right"]) / 2, (o["rect"]["top"] + o["rect"]["bottom"]) / 2, dur=1.0)
+        time.sleep(0.6)
+        self.ov("clearCallouts")
+        try:
+            with self.s.ctx.expect_page(timeout=8000) as pi:
+                self.click(hold=0.4)
+            tab = pi.value
+        except Exception as e:  # noqa: BLE001
+            print(f"  Open evidence opened no tab ({type(e).__name__}); scenes 7a/7b dropped")
+            self.abandon()
+            return
+        self.ov("spotlight", None)
+        self.end(href=o["href"])
+        feed_cast = self.casts["feed"]
+        pausable = hasattr(feed_cast, "pause")
+        if pausable:
+            feed_cast.pause()
+        src = None
+        keep_xy = (self.mouse.x, self.mouse.y)
+        try:
+            tab.wait_for_load_state("load")
+            time.sleep(0.8)
+            if not tab.url.startswith(iehl.SOURCES_ORIGIN + "/"):
+                print(f"  Open evidence went to {tab.url!r}, not the fixture; scene 7b dropped")
+                return
+            quote = (fnd.get("source_quote") or "").strip()
+            info = tab.evaluate(iehl.JS_QUOTE_IN_PAGE, quote) if quote else {"found": False}
+            highlighted, diff = False, None
+            if info.get("found") and "#:~:text=" in o["href"]:
+                a_png, b_png = self.work / "open_with_fragment.png", self.work / "open_without_fragment.png"
+                tab.screenshot(path=str(a_png))
+                plain = self.s.ctx.new_page()
+                plain.goto(tab.url.split("#")[0])
+                plain.wait_for_load_state("load")
+                plain.evaluate("(y) => window.scrollTo(0, y)", info["scrollY"])
+                time.sleep(0.4)
+                plain.screenshot(path=str(b_png))
+                plain.close()
+                tab.bring_to_front()
+                diff, highlighted = iehl.region_changed(a_png, b_png, info["rect"], scale=DSF)
+            self.act = tab
+            self.ov("badge", self.badge_text)
+            tab.mouse.move(*keep_xy)
+            time.sleep(0.5)
+            if isinstance(feed_cast, ProcCapture):
+                src = ProcCapture(CDP_PORT, self.work / "frames_src", prefix=iehl.SOURCES_ORIGIN + "/")
+                src.start()
+                self.casts["src"] = src
+            self.begin("s7b_source", "Open evidence: the source tab", ["E16"])
+            self.cur_scene["cast"] = "src" if src else "feed"
+            time.sleep(0.6)
+            if highlighted:
+                q = info["rect"]
+                self.move(min(q["left"] + 120, 1100), q["bottom"] + 26, dur=1.0)
+                self.ov("callout", q, "The quoted words", "Highlighted by the browser", "bottom", color, 44)
+                self.caption("The new tab shows the source, with the quoted words highlighted.", hold=4.4)
+            else:
+                self.move(520, 330, dur=1.0)
+                self.caption("The new tab shows the source page.", hold=3.6)
+            self.ov("clearCallouts")
+            time.sleep(0.3)
+            self.end(tab_url=tab.url, quote_highlighted=highlighted, quote_pixel_diff=diff, quote_on_page=info)
+        finally:
+            if src:
+                src.stop()
+            self.act = page
+            self.mouse.x, self.mouse.y = keep_xy
+            try:
+                tab.close()
+            except Exception:  # noqa: BLE001
+                pass
+            page.bring_to_front()
+            time.sleep(0.5)
+            if pausable:
+                feed_cast.resume()
+
+    def p2_scene(self):
+        page = self.page
+        sel = 'article[data-post-id="p2"] .post-text'
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)  # close the p7 card by clicking an empty spot
+        self.scroll_to('article[data-post-id="p2"]', 0.3)
+        self.begin("s9_p2", "A second post: two phrases", ["E08", "E05"])
+        self.ov("step", 0)
+        self.caption("Another post, citing a sleep survey.")
+        time.sleep(0.6)
+        for attempt in range(2):
+            self.drag_text(sel, dur=1.3)
+            time.sleep(0.4)
+            r = self.live_check(f"p2_attempt{attempt}")
+            self.deselect()
+            rng = self.ranges(iehl.painted(page))
+            spans = sorted((f["post_span"]["start"], f["post_span"]["end"])
+                           for cl in (r["annotation"] or {}).get("claims", []) for f in cl.get("findings", []))
+            disjoint = all(a[1] <= b[0] for a, b in zip(spans, spans[1:]))
+            if len(rng) >= 2 and disjoint:
+                if attempt > 0:
+                    # Start the scene here, so the dropped attempt never reaches the video.
+                    self.cur_scene["t0"] = time.time()
+                    self.caption("Another post, citing a sleep survey.", hold=2.8)
+                break
+            print(f"  p2 attempt {attempt}: {len(rng)} ranges, disjoint spans={disjoint}")
+            rng = []
+            self.move(1180, 650, dur=0.4)  # leave the highlighted text so no card sits under the next drag
+            self.click(hold=0.6)
+        if len(rng) < 2:
+            print("  p2: no take with two separate phrases; dropping scene")
+            self.abandon()
+            return
+        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+        for i, it in enumerate(rng[:3]):
+            self.ov("callout", union(it["rects"]), LABELS.get(it["color"], it["color"]),
+                    f"{COLOR_WORD.get(it['color'], '')} highlight", "bottom" if i % 2 == 0 else "top", it["color"], 34)
+        self.caption(f"Here {len(rng)} separate phrases are highlighted.", hold=3.4)
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.ov("step", 2)
+        last = rng[-1]
+        lr = last["rects"][0]
+        self.move((lr["left"] + lr["right"]) / 2, (lr["top"] + lr["bottom"]) / 2, dur=1.0)
+        c = iehl.wait_card(page, 3.0)
+        if not c or c.get("post_quote") != last["text"]:
+            print("  p2: card for the second phrase did not open; dropping scene")
+            self.abandon()
+            return
+        self.ov("spotlight", union([c["rect"], union(last["rects"])]), 12)
+        self.caption(f"Pointing at “{c['post_quote']}” opens the card for that phrase.", hold=4.2)
+        self.ov("spotlight", None)
+        self.move(1180, 650, dur=0.6)
+        self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c)
+
+    def p1_scene(self):
+        page = self.page
+        sel = 'article[data-post-id="p1"] .post-text'
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)
+        self.scroll_to('article[data-post-id="p1"]', 0.3)
+        self.begin("s8_p1", "A faithful post: nothing highlighted", ["E08"])
+        self.ov("step", 0)
+        self.caption("A post worded like its source.")
+        time.sleep(0.6)
+        self.drag_text(sel, dur=1.4)
+        time.sleep(0.4)
+        r = self.live_check("p1", timeout=30)
+        ann = r["annotation"] or {}
+        nfind = sum(len(c.get("findings", [])) for c in ann.get("claims", []))
+        self.deselect()
+        pt = iehl.painted(page)
+        if r["check_id"] is None or ann.get("status") != "complete" or pt["items"] or nfind:
+            print(f"  p1: check_id={r['check_id']}, findings={nfind}, painted={len(pt['items'])}; dropping scene")
+            self.abandon()
+            return
+        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+        self.caption("The check finished and found nothing to flag, so nothing is highlighted.", hold=4.0)
+        self.ov("spotlight", None)
+        self.end(check_id=r["check_id"], findings=nfind)
+
+
+# ------------------------------------------------------------------ post-production
+
+def render_cards(pw, out: Path, sha: str, model: str):
+    logo = (iehl.REPO / "assets" / "logo.svg").read_text()
+    common = """<style>
+      html,body{margin:0;width:1920px;height:1080px;background:#1F2A44;color:#fff;
+        font-family:'Noto Sans','DejaVu Sans',sans-serif;-webkit-font-smoothing:antialiased}
+      .wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+      .logo svg{width:190px;height:190px;border-radius:40px;box-shadow:0 16px 50px rgba(0,0,0,.35)}
+      h1{font-size:86px;margin:46px 0 14px;font-weight:700;letter-spacing:-1px}
+      .sub{font-size:38px;color:#DCE3EE;max-width:1400px;line-height:1.35}
+      .dev{margin-top:46px;font-size:24px;color:#9FB0C8;letter-spacing:.3px}
+      .bar{width:120px;height:8px;border-radius:4px;background:#F4C95D;margin:34px auto 0}
+      .end{font-size:30px;line-height:1.75;color:#DCE3EE}
+      .end b{color:#fff}
+      code{font-family:'DejaVu Sans Mono',monospace;font-size:27px;color:#F4C95D}
+    </style>"""
+    title = f"""<!doctype html><meta charset=utf-8>{common}<div class=wrap><div class=logo>{logo}</div>
+      <h1>Inline Evidence Highlights</h1>
+      <div class=sub>See exactly where a post differs from the source it cites.</div>
+      <div class=bar></div><div class=dev>Development build · local test page{' · ' + REHEARSAL_NOTE if REHEARSAL else ''}</div></div>"""
+    rehearsal = f"<br><b>{REHEARSAL_NOTE}</b>" if REHEARSAL else ""
+    end = f"""<!doctype html><meta charset=utf-8>{common}<div class=wrap><div class=logo>{logo}</div>
+      <h1 style="font-size:60px">Inline Evidence Highlights</h1>
+      <div class=end>Recorded from <code>dev</code> at <code>{sha}</code> on {DATE}<br>
+      Model: <code>{model}</code> via Groq<br>
+      All posts and sources are fictional (MOCK) · Not medical advice{rehearsal}</div></div>"""
+    b = pw.chromium.launch()
+    pg = b.new_page(viewport={"width": 1920, "height": 1080})
+    paths = {}
+    for name, html in (("title", title), ("end", end)):
+        f = out / "video" / f"{name}.html"
+        f.write_text(html)
+        pg.goto(f.as_uri())
+        time.sleep(0.3)
+        p = out / "video" / f"{name}.png"
+        pg.screenshot(path=str(p))
+        paths[name] = p
+    b.close()
+    return paths
+
+
+def frames_to_clip(frames, t0, t1, dst: Path, zoom=None):
+    """Assemble screencast frames in [t0, t1] into a 30 fps CFR clip; optional eased zoom."""
+    sel = [(t, p) for t, p in frames if t0 <= t <= t1]
+    prior = [(t, p) for t, p in frames if t < t0]
+    if prior:
+        sel.insert(0, (t0, prior[-1][1]))
+    if not sel:
+        raise RuntimeError(f"no frames for {dst.name}")
+    lst = dst.with_suffix(".txt")
+    lines = []
+    for i, (t, p) in enumerate(sel):
+        nxt = sel[i + 1][0] if i + 1 < len(sel) else t1
+        d = max(nxt - max(t, t0), 0.001)
+        lines += [f"file '{p}'", f"duration {d:.4f}"]
+    lines.append(f"file '{sel[-1][1]}'")
+    lst.write_text("\n".join(lines) + "\n")
+    vf = f"scale={OUT_W}:{OUT_H}:flags=lanczos,fps={FPS}"
+    if zoom:
+        # zoom = {cx, cy (device px), z, t_in, ramp}
+        Z, ti, ramp = zoom["z"], zoom["t_in"], zoom["ramp"]
+        e = f"(clip((t-{ti})/{ramp},0,1))"
+        ez = f"({e}*{e}*(3-2*{e}))"
+        zf = f"(1+({Z}-1)*{ez})"
+        sw, sh = f"trunc({OUT_W}*{zf}/2)*2", f"trunc({OUT_H}*{zf}/2)*2"
+        cx, cy = zoom["cx"], zoom["cy"]
+        vf += (f",scale=w='{sw}':h='{sh}':eval=frame:flags=lanczos,"
+               f"crop={OUT_W}:{OUT_H}:x='clip({cx}*(iw/{OUT_W})-{OUT_W}/2,0,iw-{OUT_W})'"
+               f":y='clip({cy}*(ih/{OUT_H})-{OUT_H}/2,0,ih-{OUT_H})'")
+    ff("-f", "concat", "-safe", "0", "-i", lst, "-vf", vf + ",format=yuv420p",
+       "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-an", "-movflags", "+faststart", dst)
+    return media_duration(dst)
+
+
+def still_clip(png: Path, dur: float, dst: Path):
+    ff("-loop", "1", "-t", f"{dur}", "-i", png, "-vf", f"scale={OUT_W}:{OUT_H},fps={FPS},format=yuv420p",
+       "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-tune", "stillimage", "-an", "-movflags", "+faststart", dst)
+    return dur
+
+
+def xfade_all(clips, durs, dst: Path):
+    inputs = []
+    for c in clips:
+        inputs += ["-i", c]
+    parts, last, off = [], "0:v", 0.0
+    for i in range(1, len(clips)):
+        off += durs[i - 1] - XFADE
+        lab = f"v{i}"
+        parts.append(f"[{last}][{i}:v]xfade=transition=fade:duration={XFADE}:offset={off:.3f}[{lab}]")
+        last = lab
+    fc = ";".join(parts) + f";[{last}]format=yuv420p[out]"
+    ff(*inputs, "-filter_complex", fc, "-map", "[out]", "-r", FPS, "-c:v", "libx264", "-preset", "slow",
+       "-crf", "18", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", dst)
+
+
+def srt_time(t):
+    ms = int(round(t * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+# ------------------------------------------------------------------ proof
+
+def card_summary(c):
+    if c is None:
+        return None
+    out = {k: c.get(k) for k in ("label", "icon", "post_quote", "source_quote", "verdict", "chain", "lost_hop", "note",
+                                 "copy_button")}
+    out["open_href"] = (c.get("open") or {}).get("href")
+    out["also"] = [(i["icon"], i["label"], i["note"]) for i in ((c.get("also") or {}).get("items") or [])]
+    return out
+
+
+def expected_card(ann, painted_item_text):
+    """What findingAt() should pick at the middle of a painted range, computed from the Annotation."""
+    pri = {"contradicts": 5, "changed": 4, "time_mismatch": 3, "not_found": 2, "matches": 1}
+    fs = [f for c in ann.get("claims", []) for f in c.get("findings", [])]
+    tgt = next((f for f in fs if f.get("post_quote") == painted_item_text), None)
+    if not tgt:
+        return None
+    mid = (tgt["post_span"]["start"] + tgt["post_span"]["end"]) / 2
+    best = None
+    for f in fs:
+        if f["post_span"]["start"] <= mid < f["post_span"]["end"]:
+            if best is None or pri.get(f["color"], 0) > pri.get(best["color"], 0):
+                best = f
+    return {"post_quote": best.get("post_quote"), "type": best["type"]} if best else None
+
+
+def proof_run(pw, args):
+    results = {}
+    for mode in ("no_overlay", "overlay"):
+        vid = args.out / "proof" / mode / "pwvideo"
+        s = iehl.Session(pw, args.out, viewport=CSS_VIEW, device_scale_factor=DSF, video_dir=vid)
+        if mode == "overlay":
+            s.page.add_init_script(path=str(HERE / "overlay.js"))
+        cast = Screencast(s.ctx, s.page, args.out / "proof" / mode / "frames")
+        cast.start()
+        d = Director(args, s, overlay=(mode == "overlay"), cast=cast)
+        d.feed(navigate=True)
+        sel = 'article[data-post-id="p7"] .post-text'
+        iehl.scroll_into_view(d.mouse, s.page, 'article[data-post-id="p7"]', target_frac=0.32, step_px=40)
+        d.cur_scene = {"id": "proof", "checks": 0}
+        d.drag_text(sel)
+        r = d.live_check(f"proof_{mode}")
+        d.deselect()
+        rng = d.ranges(iehl.painted(s.page))
+        if mode == "overlay":
+            d.ov("callout", union(rng[0]["rects"]), "callout", None, "top", "changed")
+            d.ov("spotlight", union(rng[0]["rects"]), 12)
+            d.ov("caption", "caption")
+        tr = rng[0]["rects"][0]
+        d.move(tr["left"] + (tr["right"] - tr["left"]) * 0.35, (tr["top"] + tr["bottom"]) / 2, dur=0.8)
+        c = iehl.wait_card(s.page, 3.0)
+        time.sleep(0.6)
+        shot = args.out / "proof" / mode / "card.png"
+        s.page.screenshot(path=str(shot))
+        t_card = time.time()
+        time.sleep(1.0)
+        all_painted = sorted(i["text"] for i in iehl.painted(s.page)["items"])
+        ann = r["annotation"]
+        exp_painted = sorted(f["post_quote"] for cl in ann["claims"] for f in cl["findings"])
+        results[mode] = {"check_id": r["check_id"], "painted": all_painted, "expected_painted": exp_painted,
+                         "painted_matches_annotation": all_painted == exp_painted,
+                         "card": card_summary(c), "expected_card": expected_card(ann, rng[0]["text"]),
+                         "card_matches_expected": bool(c) and c["post_quote"] == (expected_card(ann, rng[0]["text"]) or {}).get("post_quote"),
+                         "screenshot": str(shot), "t_card": t_card}
+        cast.stop()
+        frames = cast.frames
+        s.close()
+        # sharpness evidence: one frame from each capture at the card moment
+        cs = [p for t, p in frames if t <= t_card]
+        if cs:
+            shutil.copy(cs[-1], args.out / "proof" / mode / "screencast_frame.jpg")
+        vids = sorted(vid.glob("*.webm"))
+        if vids:
+            # Playwright video starts at context creation; take the frame near the end-minus-1.6s
+            dur = media_duration(vids[0])
+            ff("-ss", f"{max(dur - 1.6, 0):.2f}", "-i", vids[0], "-frames:v", "1",
+               args.out / "proof" / mode / "pwvideo_frame.png")
+    same_findings = results["no_overlay"]["painted"] == results["overlay"]["painted"]
+    same_card = results["no_overlay"]["card"] == results["overlay"]["card"]
+    verdict = {
+        "both_runs_painted_exactly_their_annotation": all(r["painted_matches_annotation"] for r in results.values()),
+        "both_runs_opened_the_expected_card": all(r["card_matches_expected"] for r in results.values()),
+        "identical_painted_text_across_runs": same_findings,
+        "identical_card_across_runs": same_card,
+        "note": "The two runs are separate live checks, so model output may differ between them; "
+                "the per-run comparison with its own Annotation is the overlay test.",
+    }
+    results["verdict"] = verdict
+    (args.out / "proof" / "overlay_proof.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    print(json.dumps(verdict, indent=2))
+
+
+# ------------------------------------------------------------------ main
+
+def preflight(args, needed):
+    for url in (iehl.FEED, "http://127.0.0.1:8200/coffee-news.html"):
+        urllib.request.urlopen(url, timeout=5).read()
+    try:
+        urllib.request.urlopen(iehl.BACKEND + "/checks/chk_preflight", timeout=5)
+    except urllib.error.HTTPError:
+        pass  # 404 means the backend answers
+    used = iehl.Ledger(args.out / "checks_ledger.jsonl").count()
+    if used + needed > BUDGET:
+        raise SystemExit(f"budget: {used} checks used, this run needs up to {needed}; cap is {BUDGET}")
+    return used
+
+
+def main():
+    global FF, DATE, REHEARSAL
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", type=Path, default=Path.home() / "iehl-demo" / "out")
+    ap.add_argument("--model", default="openai/gpt-oss-120b",
+                    help="model id for the end card, as given by the team (never read from .env)")
+    ap.add_argument("--max-retakes", type=int, default=2)
+    ap.add_argument("--proof", action="store_true", help="overlay on/off comparison (2 checks)")
+    ap.add_argument("--no-overlay", action="store_true")
+    ap.add_argument("--zoom", action="store_true", help="slow zoom on the card in scene 5 (crops the MOCK badge)")
+    ap.add_argument("--skip", default="", help="comma list of scenes to skip: p2,p1")
+    ap.add_argument("--no-open-evidence", action="store_true", help="leave out the Open evidence scenes (7a, 7b)")
+    ap.add_argument("--lost-hop-caption", action="store_true",
+                    help="caption the lost-hop sentence on the card. Pass it only when test E21 passed on this commit")
+    ap.add_argument("--rebuild", default="", help="take_meta_*.json: re-cut a recorded take, no checks")
+    ap.add_argument("--scene-start", default="",
+                    help="with --rebuild: SCENE=SECONDS to start a scene later, e.g. s9_p2=21.0")
+    a = ap.parse_args()
+    a.out = a.out.expanduser()
+    FF = ffmpeg_exe()
+    if a.rebuild:
+        meta = json.loads(Path(a.rebuild).expanduser().read_text())
+        REHEARSAL, DATE = bool(meta.get("rehearsal")), meta.get("date")
+        if REHEARSAL:
+            a.out = iehl.rehearsal_out(a.out)
+        DATE = DATE or iehl.job_date(a.out)
+        rebuild(a, meta)
+        return
+    REHEARSAL = iehl.is_replay_backend()
+    if REHEARSAL:
+        a.out = iehl.rehearsal_out(a.out)
+        print(f"REHEARSAL: port 8000 is the replay stand-in. Every frame will say so. Writing to {a.out}")
+    DATE = iehl.job_date(a.out)
+    # The product commit under test: where this branch left origin/dev (the demo tooling commits sit on top).
+    base = subprocess.run(["git", "-C", str(iehl.REPO), "merge-base", "HEAD", "origin/dev"],
+                          capture_output=True, text=True).stdout.strip() or "HEAD"
+    sha = subprocess.run(["git", "-C", str(iehl.REPO), "rev-parse", "--short", base],
+                         capture_output=True, text=True).stdout.strip()
+    branch_base = subprocess.run(["git", "-C", str(iehl.REPO), "log", "-1", "--format=%h", "origin/dev"],
+                                 capture_output=True, text=True).stdout.strip()
+    with sync_playwright() as pw:
+        if a.proof:
+            preflight(a, 2)
+            proof_run(pw, a)
+            return
+        used0 = preflight(a, CHECKS_PER_RUN + a.max_retakes)
+        stamp = time.strftime("%H%M%S")
+        work = a.out / "video" / f"work_{stamp}"
+        s = iehl.Session(pw, a.out, viewport=CSS_VIEW, device_scale_factor=DSF,
+                         extra_args=[f"--remote-debugging-port={CDP_PORT}", "--remote-debugging-address=127.0.0.1"])
+        if not a.no_overlay:
+            # context-wide, so the source tab that "Open evidence" opens gets the badge too;
+            # overlay.js itself runs only on the two fixture origins
+            s.ctx.add_init_script(path=str(HERE / "overlay.js"))
+        cast = ProcCapture(CDP_PORT, work / "frames")
+        d = Director(a, s, overlay=not a.no_overlay, cast=cast)
+        d.work = work
+        work.mkdir(parents=True, exist_ok=True)
+        d.page.goto(iehl.FEED)
+        d.page.wait_for_load_state("load")
+        cast.start()
+        time.sleep(0.5)
+        try:
+            d.scene_feed()
+            ok = False
+            for attempt in range(a.max_retakes + 1):
+                if d.p7_block(attempt):
+                    ok = True
+                    break
+            if not ok:
+                print("p7 never produced a usable take; scenes 3-6 dropped")
+            skip = set(x for x in a.skip.split(",") if x)
+            # p1 before p2: if the p2 take is dropped, its highlights would otherwise sit
+            # unexplained next to p1 while the p1 caption runs.
+            if "p1" not in skip:
+                d.p1_scene()
+            if "p2" not in skip:
+                d.p2_scene()
+            time.sleep(0.5)
+        finally:
+            for c in d.casts.values():
+                c.stop()
+            s.close()
+        frames = {name: c.frames for name, c in d.casts.items()}
+        print(f"captured {', '.join(f'{len(v)} {k} frames' for k, v in frames.items())}; "
+              f"checks this run: {d.ledger.count() - used0}" + (" (rehearsal: no model check)" if REHEARSAL else ""))
+        for name, fr in frames.items():  # a stalled capture must never reach the video
+            mine = [sc for sc in d.scenes if sc.get("cast", "feed") == name]
+            if not mine:
+                continue
+            ts = [t for t, _ in fr]
+            # the part of each gap between frames that falls inside a scene (capture is paused on purpose
+            # between scenes: during scrolls, and while the other tab is shown)
+            gaps = [max((min(b, sc["t1"]) - max(a, sc["t0"]) for sc in mine), default=0) for a, b in zip(ts, ts[1:])]
+            end_gap = mine[-1]["t1"] - (ts[-1] if ts else 0)
+            if not ts or end_gap > 1.0 or (gaps and max(gaps) > 1.0):
+                raise SystemExit(f"{name} capture stalled (largest gap {max(gaps or [0]):.1f}s, ended {end_gap:.1f}s "
+                                 f"early); frames kept in {work}")
+
+        postproduce(a, pw, frames, d.scenes, d.captions, sha, branch_base, stamp,
+                    d.ledger.count() - used0, d.ledger.count(), work)
+
+
+def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks_run, checks_total, work):
+    vdir = a.out / "video"
+    sdir = vdir / "scenes"
+    sdir.mkdir(parents=True, exist_ok=True)
+    for old in sdir.glob("*.mp4"):
+        old.unlink()
+    cards = render_cards(pw, a.out, sha, a.model)
+    clips, durs, timeline = [], [], []
+    title_mp4 = sdir / "s1_title.mp4"
+    durs.append(still_clip(cards["title"], 3.6, title_mp4))
+    clips.append(title_mp4)
+    timeline.append({"id": "s1_title", "title": "Title card", "tests": [], "dur": durs[-1]})
+    for sc in scenes:
+        dst = sdir / f"{sc['id']}.mp4"
+        zoom = None
+        if a.zoom and sc["id"] == "s5_card" and sc.get("zoom_rect"):
+            zr = sc["zoom_rect"]
+            zoom = {"cx": (zr["left"] + zr["right"]) / 2 * DSF, "cy": (zr["top"] + zr["bottom"]) / 2 * DSF,
+                    "z": 1.28, "t_in": 0.8, "ramp": 2.2}
+        dur = frames_to_clip(frames[sc.get("cast", "feed")], sc["t0"], sc["t1"], dst, zoom=zoom)
+        clips.append(dst)
+        durs.append(dur)
+        timeline.append({**{k: sc.get(k) for k in ("id", "title", "tests", "checks")}, "dur": dur,
+                         "t0_wall": sc["t0"]})
+    end_mp4 = sdir / "s10_end.mp4"
+    durs.append(still_clip(cards["end"], 5.5, end_mp4))
+    clips.append(end_mp4)
+    timeline.append({"id": "s10_end", "title": "End card", "tests": [], "dur": durs[-1]})
+
+    final = vdir / f"{'rehearsal' if REHEARSAL else 'demo_draft'}_{DATE}.mp4"
+    xfade_all(clips, durs, final)
+    total = media_duration(final)
+
+    # captions: scene-relative wall time -> final timeline; a caption cut below 2.5 s by a trim is dropped
+    starts, acc = {}, 0.0
+    for item in timeline:
+        starts[item["id"]] = acc
+        acc += item["dur"] - XFADE
+    srt, n = [], 0
+    for c in captions:
+        c.pop("final_t0", None)
+        c.pop("final_t1", None)
+        sc = next((x for x in timeline if x["id"] == c["scene"]), None)
+        if sc is None or c["t1"] is None:
+            continue
+        t0 = starts[sc["id"]] + max(c["t0"] - sc["t0_wall"], 0)
+        t1 = starts[sc["id"]] + min(c["t1"] - sc["t0_wall"], sc["dur"])
+        if t1 - t0 < 2.5:
+            continue
+        n += 1
+        srt.append(f"{n}\n{srt_time(t0)} --> {srt_time(t1)}\n{c['text']}\n")
+        c["final_t0"], c["final_t1"] = round(t0, 2), round(t1, 2)
+    (vdir / "captions.srt").write_text("\n".join(srt))
+    s5 = starts.get("s5_card")
+    poster_t = (s5 + 6.0) if s5 is not None else 1.0
+    ff("-ss", f"{poster_t:.2f}", "-i", final, "-frames:v", "1", vdir / "poster.png")
+    meta = {"sha": sha, "origin_dev": branch_base, "model": a.model, "duration": total, "date": DATE,
+            "rehearsal": REHEARSAL, "video": str(final),
+            "checks_this_run": checks_run, "checks_total": checks_total, "work": str(work),
+            "casts": {"feed": "frames", "src": "frames_src"},
+            "timeline": timeline, "scenes": scenes, "captions": captions,
+            "capture": "tools/demo/capture.py: CDP Page.captureScreenshot JPEG q92, 1280x720 CSS px "
+                       "at device scale 1.5 -> 1920x1080 device px"}
+    (vdir / f"take_meta_{stamp}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str))
+    shutil.copy(vdir / f"take_meta_{stamp}.json", vdir / "take_meta_latest.json")
+    print(f"wrote {final} ({total:.1f}s), {len(clips)} clips, {n} captions")
+    if not 60 <= total <= 120:
+        print(f"NOTE: the draft must be 60-120 s; this cut is {total:.1f}s. Use --skip p2 or --no-open-evidence, or re-record.")
+
+
+def rebuild(a, meta):
+    """Re-cut a recorded take from its saved frames (no browser, no checks)."""
+    work = Path(meta["work"])
+    frames = {}
+    for name, sub in (meta.get("casts") or {"feed": "frames"}).items():
+        idx = work / sub / "index.jsonl"
+        if idx.exists():
+            frames[name] = [(e["t"], work / sub / e["f"]) for e in map(json.loads, idx.read_text().splitlines())]
+    scenes = meta["scenes"]
+    for spec in filter(None, a.scene_start.split(",")):
+        sid, off = spec.split("=")
+        sc = next(x for x in scenes if x["id"] == sid)
+        sc.setdefault("t0_recorded", sc["t0"])
+        sc["t0"] = sc["t0_recorded"] + float(off)
+        sc["trim_note"] = f"starts {float(off):.1f}s after the recorded scene start"
+    with sync_playwright() as pw:
+        postproduce(a, pw, frames, scenes, meta["captions"], meta["sha"], meta.get("origin_dev"),
+                    time.strftime("%H%M%S"), meta.get("checks_this_run"), meta.get("checks_total"), work)
+
+if __name__ == "__main__":
+    main()
