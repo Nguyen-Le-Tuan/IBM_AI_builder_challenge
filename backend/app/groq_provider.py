@@ -90,7 +90,7 @@ class GroqProvider:
             _bad_status = True
 
         if _bad_status:
-            raise ProviderError("provider answered with an error status")
+            raise ProviderError("provider answered with an error status", status_code=response.status_code)
 
         try:
             value = response.json()["choices"][0]["message"]["content"]

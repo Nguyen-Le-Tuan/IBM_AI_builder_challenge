@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Callable, Mapping, Optional
@@ -27,7 +28,10 @@ STATUS_FAILED = "failed"
 SOURCE_URL_ERROR = "source_url must be an http(s) URL"
 RESULT_EXPIRED_ERROR = "check result expired"
 CHECK_FAILED_ERROR = "check failed"
+CHECK_FAILED_LOG = "check failed"
 LOOPBACK_SETTING = "FETCH_ALLOW_LOOPBACK"
+
+logger = logging.getLogger("app.checks")
 
 # Checker signature: (check_id, post_text, source_url) -> Annotation
 Checker = Callable[[str, str, Optional[str]], Annotation]
@@ -117,17 +121,26 @@ def create_app(
         _failed_provider = False
         _failed_other = False
         _annotation: Optional[Annotation] = None
+        _exc_class: Optional[str] = None
+        _exc_status: Optional[int] = None
 
         try:
             _annotation = checker(record.check_id, body.post_text, body.source_url)
-        except ProviderError:
+        except ProviderError as exc:
             _failed_provider = True
-        except Exception:
+            _exc_class = type(exc).__name__
+            _exc_status = exc.status_code if isinstance(exc.status_code, int) and not isinstance(exc.status_code, bool) else None
+        except Exception as exc:
             _failed_other = True
+            _exc_class = type(exc).__name__
 
         if _failed_provider or _failed_other:
             store.set_status(record.check_id, STATUS_FAILED)
             status_code = 502 if _failed_provider else 500
+            if _exc_status is not None:
+                logger.warning("%s: %s status=%d", CHECK_FAILED_LOG, _exc_class, _exc_status)
+            else:
+                logger.warning("%s: %s", CHECK_FAILED_LOG, _exc_class)
             return JSONResponse(
                 status_code=status_code,
                 content={"detail": CHECK_FAILED_ERROR},
