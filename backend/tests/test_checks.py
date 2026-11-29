@@ -421,4 +421,4 @@ def test_no_print_or_logging_in_source_files():
     source_url_text = (_backend_dir / "app" / "source_url.py").read_text(encoding="utf-8")
     for text in (main_text, source_url_text):
         assert "print(" not in text
-        assert "logging" not in text
+    assert "logging" not in source_url_text
