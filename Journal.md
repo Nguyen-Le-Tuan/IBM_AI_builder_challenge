@@ -78,13 +78,13 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Trigger | `RECOMMENDED` | User clicks Check. No automatic feed scanning in the MVP. |
 | Language | `RECOMMENDED` | English (the submission must be in English). |
 | Model training | `RECOMMENDED` | No training or fine-tuning in the MVP. |
-| LLM provider | `DECIDED` for development (D-016); final provider `OPEN` | Development and logic tests use a **free Groq model**, behind the provider interface. The provider for the submission is still chosen by dev-set results, with an IBM Granite model (watsonx.ai) in the comparison. |
+| LLM provider | `DECIDED` (D-016, D-029) | Development, logic tests and the submission use a **free Groq model**, behind the provider interface. Which model is not chosen yet. No Granite adapter is built before the freeze (D-029). |
 | API budget | `DECIDED` for now (D-016) | **0 USD.** Free tiers only until the team decides otherwise. |
 | Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. |
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
-| Build progress | `VERIFIED` 2026-11-12 (repo at 31058d8) | **No product code yet.** No `backend/`, `extension/` or `BOB_LOG.md`. Held-out posts written: 0 of ~40. The W1 pipeline slice and the R2 gate (§12) have not run. Feature freeze is still planned for Nov 24. |
+| Build progress | `VERIFIED` 2026-11-12 (repo at 31058d8) | **No product code yet.** No `backend/`, `extension/` or `BOB_LOG.md`. Held-out posts written: 0 of ~40. The W1 pipeline slice and the R2 gate (§12) have not run. Feature freeze moved to the end of Nov 28 (D-025, 2026-11-23). |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
 | Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
@@ -110,11 +110,19 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-013 | 2026-11-15 | **Agent workflow, three details.**<br>**(a)** All four members install Bob Shell, so every lane can run a worker loop.<br>**(b)** Truyen Anh's Claude on the Max plan (B2) reviews and merges, and is the only session allowed to merge.<br>**(c)** To keep B2 inside its limit, each member's own Claude coordinates that member's lane and pre-checks before a PR is opened.<br>Still open: lanes, budgets, the `CLAUDE.md` rule change, and whether "merge" in (b) covers `main` (Claude assumed it does not). | Le Tuan (teammates to confirm) | `DECIDED` |
 | D-014 | 2026-11-15 | **The B2 planner designs and approves issues.** The team does not approve issues by hand. Truyen Anh's Claude (B2) writes the backlog, checks each issue against a written checklist and labels it `approved`, inside the scope that §2 and §8–§10 fix. Any member can veto by removing the label or adding `blocked`. This replaces the "a human labels `approved`" rule in the signed `HUMAN.md`; see its section 11. | Le Tuan (teammates to confirm) | `DECIDED` |
 | D-015 | 2026-11-15 | **The repo is private.** Le Tuan left the handling of the public pilot data to Claude, which changed the repo's visibility to private and rewrote no history. This restores D-006 (a) from now on; it does not undo the time the files were public. | Le Tuan (delegated to Claude) | `DECIDED` |
-| D-016 | 2026-11-16 | **LLM provider for development: a free Groq model. API budget: 0 USD for now.**<br>**(a)** The logic is tested on a free tier before any money is spent. Which Groq model, and its rate limits, are not chosen or checked yet.<br>**(b)** The real adapter sits behind the provider interface, with the key in the backend `.env`. Tests keep using the deterministic fake provider and never the network.<br>**(c)** The provider for the submission stays `OPEN`: it is chosen by dev-set results, with a watsonx.ai Granite model in the comparison (the Technical Execution criterion names IBM technologies).<br>**(d)** Until the provider's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. | Le Tuan | `DECIDED` |
+| D-016 | 2026-11-16 | **LLM provider for development: a free Groq model. API budget: 0 USD for now.**<br>**(a)** The logic is tested on a free tier before any money is spent. Which Groq model, and its rate limits, are not chosen or checked yet.<br>**(b)** The real adapter sits behind the provider interface, with the key in the backend `.env`. Tests keep using the deterministic fake provider and never the network.<br>**(c)** The provider for the submission stays `OPEN`: it is chosen by dev-set results, with a watsonx.ai Granite model in the comparison (the Technical Execution criterion names IBM technologies).<br>**(d)** Until the provider's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. | Le Tuan | `DECIDED`; (c) `SUPERSEDED by D-029` |
 | D-017 | 2026-11-16 | **D-008 resolved: the backend fetches the linked pages (hop 1 and hop 2).**<br>**Why:** the extension then needs no host permission for arbitrary sites, the fetched text never enters a page, and one code path can be tested with local fixture documents. Fetching inside the user's browser, or reading a tab the user opened, would widen D-006 ("only text the user selects") and add permissions that slow a Chrome Web Store review.<br>**Cost, accepted:** about 21% of hop-1 pages blocked server-side fetches in R1. Such a source is shown as Slate, "Source unavailable — not judged" (§5 rule 6).<br>**Rules:** an honest User-Agent; no paywall or bot-check bypass; `http` and `https` only, and no private or loopback addresses outside development; size and time limits; the backend stores the URL and a hash, never the page text. | Claude (Le Tuan-delegated) | `DECIDED` |
 | D-018 | 2026-11-16 | **Contract conventions**, written into `contracts/README.md`.<br>**(a)** Offsets count UTF-16 code units; `end` is exclusive. (Le Tuan)<br>**(b)** `color` has five values: `matches`, `changed`, `contradicts`, `time_mismatch`, `not_found`. (Le Tuan)<br>**(c)** `POST /checks` takes `{"post_text", "source_url"}`, frozen in `contracts/check_request.example.json`. `post.post_id` and `post.created_at` are optional; `post.platform` is `"web"` for a selection on an ordinary page. (Claude, delegated)<br>**(d)** Source-link discovery: the nearest `http(s)` link in the selection's container whose **origin** differs from the page's origin; if there is none, the paste-URL prompt. The fixture serves the feed and the source pages from two local ports, so the product needs no special case for it. (Claude, delegated)<br>**(e)** The development backend is `http://127.0.0.1:8000`. The deployment host stays `OPEN`. | Le Tuan; (c) and (d) Claude (Le Tuan-delegated) | `DECIDED` |
-| D-019 | 2026-11-16 | **Scope, after the 2026-11-12 proposals** (§15).<br>**Accepted:** the "lost at which hop" scene on the open-access path only; the "Copy evidence note" button; stage-by-stage progress in the UI; Docling for open-access PDFs; a Granite adapter behind the provider interface; dropping the Wührl et al. check and the SPICED run.<br>**Stretch, only after the walking skeleton and the pipeline stages are merged:** Granite Guardian as a second groundedness check; the "works anywhere" moment on a real page; writer mode.<br>**Not decided here:** IBM Cloud Code Engine (deployment host, `OPEN`); freezing the held-out set early or below ~40 posts, which changes D-006 (b) and is a sampling decision for the humans.<br>**(Le Tuan) Image posts are in the contest build**, with OCR in the browser so the image stays on the device. This widens D-006 and the data-handling rule in `CLAUDE.md`, which a human edits before any image code is approved. It is planned after the walking skeleton.<br>**(Le Tuan) Chrome Web Store:** publish if time allows; it never blocks the submission. | Le Tuan; the accept/stretch split by Claude (Le Tuan-delegated); teammates to confirm | `DECIDED` |
+| D-019 | 2026-11-16 | **Scope, after the 2026-11-12 proposals** (§15).<br>**Accepted:** the "lost at which hop" scene on the open-access path only; the "Copy evidence note" button; stage-by-stage progress in the UI; Docling for open-access PDFs; a Granite adapter behind the provider interface; dropping the Wührl et al. check and the SPICED run.<br>**Stretch, only after the walking skeleton and the pipeline stages are merged:** Granite Guardian as a second groundedness check; the "works anywhere" moment on a real page; writer mode.<br>**Not decided here:** IBM Cloud Code Engine (deployment host, `OPEN`); freezing the held-out set early or below ~40 posts, which changes D-006 (b) and is a sampling decision for the humans.<br>**(Le Tuan) Image posts are in the contest build**, with OCR in the browser so the image stays on the device. This widens D-006 and the data-handling rule in `CLAUDE.md`, which a human edits before any image code is approved. It is planned after the walking skeleton.<br>**(Le Tuan) Chrome Web Store:** publish if time allows; it never blocks the submission. | Le Tuan; the accept/stretch split by Claude (Le Tuan-delegated); teammates to confirm | `DECIDED`; the Granite adapter deferred by D-029 |
 | D-020 | 2026-11-16 | **Owners and process.**<br>**(a)** Workstream owners are the lanes in `tools/agents/config.sh`. Each member gives the minimum hours; the effort goes into keeping the agent workflow fed with scope and decisions.<br>**(b)** `HUMAN.md` H1 to H10 are agreed. The first night runs every lane, as far as B2's review capacity allows (this replaces the one-lane pilot in H9).<br>**(c)** Lock files do not count toward the reviewer's 1500-line diff limit.<br>**(d)** Lane C1's test command runs `fixture/check.sh` once it exists.<br>**(e)** **Brian** chooses the low-rights sources and writes the posts for the real fixture (D-006 demo stage (a)). Whether Brian then still counts as a blind labeler is `OPEN`. | Le Tuan (reported to Claude; teammates to confirm) | `DECIDED` |
+| D-022 | 2026-11-22 | **Planner questions 14 and 15 answered, by delegation.** Le Tuan delegated both answers to Claude in his session, asking for the option best for the project, as D-010 did for source selection. Claude posted them from Le Tuan's GitHub account as a comment on `BACKLOG PLAN` (#2), where the B2 planner reads answers. (D-021 is in PR #22, not merged yet.)<br>**(a) Question 14, option (c).** A check's result (the `Annotation`, with its `post_quote` values) lives only in the backend's process memory. It is never written to SQLite, to another file or to a log. It expires 15 minutes after the check completes (the 15 minutes is Claude's choice); until then `GET /checks/{id}` returns the same result, and after it a status that says the result has expired. The SQLite job store keeps only what T23 keeps: the post-text hash, the source URL, the status and the times. No result cache before the freeze. This covers results only; it does not decide the source-document cache in §9.<br>**Why:** quotes from the post are post text, and several claims together can cover most of a post, so storing them (option (a)) would break D-006 (e) in substance. Option (b) changes the frozen contract two days before the freeze. Option (c) needs neither and is enough for the demo, where the extension fetches the result seconds after the check.<br>**(b) Question 15, yes, on its own page.** One script-driven "See more" post that re-renders its text when it expands, as feeds built with React do, on a separate fixture page so the main feed stays script-free. Inline script, no network request, no dependency, `MOCK` text. It is a test case for re-anchoring (§7, R3); no issue asks the extension to handle it before the freeze. Brian (C1) may change the page's details.<br>**Why:** cheap work for lane C1, which had no issue all evening because of this question, and a fixed test case for later re-anchoring that does not touch the demo feed.<br>Any member may overrule (a) or (b); that is recorded as a new decision. | Le Tuan (delegated to Claude) | `DECIDED` |
+| D-023 | 2026-11-23 | **Issue #6 (T04, hover-card module skeleton) moved from lane D1 to lane B1. The move did not work.** The D1 loop claimed #6 at 2026-11-22T20:11Z and had pushed no branch and opened no pull request by 2026-11-23T05:10Z, so it had most likely stopped. The hover card blocks B1's hover hit-testing, the B1 loop had no writable row, and the planned feature freeze is 2026-11-24.<br>**What changed (05:07Z):** labels `approved` and `lane:B1` (`lane:D1` and `in-progress` removed); title prefix `[B1]`; two phrases in the body that named lane D1, plus a short "Lane" section. Scope, files and criteria unchanged. Claude made the change from Le Tuan's GitHub account at his request and told the planner in a comment on #2: no new D1 issue until Lok Sang says his loop runs.<br>**Outcome:** the B1 loop claimed #6 at 05:59Z and Bob wrote both files, but at 06:02Z the loop refused to commit them and set `needs-human`. `path_owner` in `tools/agents/lib.sh` gives a file to the lane with the longest matching path prefix, so `extension/src/card/` belongs to D1 only, whatever the issue's label says. Claude's reason for the move, "B1 owns `extension/`, so `config.sh` need not change", was wrong: it checked the reviewer's message, not the worker's path rule. The cost was one B1 Bob run; nothing was committed. Bob's two files are stashed in the B1 worker's worktree on Truyen Anh's machine.<br>**Still open:** how #6 continues (back to D1, a change to `config.sh`, or another route) is a new decision. | Le Tuan | `DECIDED` (did not work) |
+| D-024 | 2026-11-23 | **Issue #6 (T04) goes back to lane D1, and D1's failure to start on WSL is fixed in PR #60.** Le Tuan chose this after Lok Sang reported in the team chat why the D1 loop would not start.<br>**What changed (16:45Z):** the title, body and labels of #6 are back to their state when D1 claimed it at 2026-11-22T20:11Z: `approved`, `in-progress`, `lane:D1` (`lane:B1` and `needs-human` removed). The worker resumes a claimed issue that has no open pull request, so the D1 loop picks up #6 when it starts. Claude made the change from Le Tuan's GitHub account at his request.<br>**Why D1 did not start:** with `--keep-awake`, the loop exited at once with "Failed to inhibit: Access denied as the requested operation requires interactive authentication". `keep_awake` in `tools/agents/lib.sh` ran `exec systemd-inhibit`, and systemd refused the inhibitor. With `--live`, the loop checks the `gh` login before that step, so logging in to GitHub again could not help. PR #60 makes `--keep-awake` warn instead of stopping the loop. Until it is on `main`, D1 starts without `--keep-awake`, with Windows set to never sleep while plugged in. Why the loop stopped after its 20:11Z claim is still unknown.<br>**Not used:** Bob's B1 attempt, stashed on Truyen Anh's machine. | Le Tuan | `DECIDED` |
+| D-025 | 2026-11-23 | **Feature freeze moved from Nov 24 to Nov 28, 2026.** After the end of Nov 28 (ET), the planner approves only issues labeled `fix`, and only `fix` pull requests are allowed (`AGENTS.md` §5). Until then the planner approves in-scope issues as before. The Nov 24 date was the §12 roadmap's recommendation of 2026-10-31, never a §2 decision. IBM's deadline is unchanged: Dec 2, 2026, 5 PM ET. Claude had proposed keeping Nov 24 with a closed finish list until Nov 27 (draft PR #62, closed). | Le Tuan | `DECIDED` |
+| D-026 | 2026-11-23 | **Three one-off exceptions for issue #6 (T04, hover-card skeleton).**<br>**(a) Run limit.** #6 may exceed the three-run rule of `AGENTS.md` §4. The earlier D1 runs passed the lane's tests but failed at `git commit` on the worker's laptop, not at review. This is recorded in #6's body, so the reviewer sees it.<br>**(b) A commit on a lane branch by Claude.** Claude merged `origin/dev` into `D1/T04-hover-card-module-skeleton` (24e93e7), against the rule that only the loop scripts commit on lane branches. The branch had two merge bases with `dev`, so GitHub reported PR #69 as conflicting. The merge had no conflict and added no code.<br>**(c) A second pull request for #6, merged by hand.** PR #64 was merged into `dev` while lane D1 was fixing its border, so the fix came as PR #69. Le Tuan merges PR #69 into `dev` by hand. The reviewer found all eight criteria met and 243 tests passing. Its three findings on head 24e93e7 are process findings, and (a), (b) and this item settle them: the run-limit note in #6's body, Claude's merge commit, and a second PR for one issue.<br>No exception extends to other issues or branches. | Le Tuan | `DECIDED` |
+| D-027 | 2026-11-25 | **Planner question 22 answered: how the check endpoints run the pipeline.** Le Tuan chose the B2 planner's recommended option for each of the four parts of question 22 in `BACKLOG PLAN` (#2), so the planner can write the row "run the pipeline in the check endpoints" (Le Tuan's priority row 4 of 2026-11-23). None of the four changes the contract: `kind` and `published_at` are plain strings in `backend/app/schemas.py`.<br>**(a) `SourceDoc.published_at`:** the date read from the fetched page, from `<meta property="article:published_time">`, else from the first `<time datetime>`; an empty string when the page has neither.<br>**(b) `SourceDoc.kind`:** `web_page` for every fetched page, until hop 2 classifies sources.<br>**(c) An unavailable source** (D-017, §5 rule 6): it gets an optional reason on `SourceDoc`, added only through a `contract-change` pull request that a human approves. Until that is merged, an unavailable source gives no source and no finding, so the extension paints nothing.<br>**(d) `POST /checks` runs the pipeline before it answers.** No `pending` status. The extension waits a few seconds, which is enough for the demo.<br>Answered on #2 on 2026-11-25. As the planner's scope fence requires, it takes effect when this row is on `main`. | Le Tuan | `DECIDED` |
+| D-028 | 2026-11-28 | **Planner question 25 answered: until the freeze, stage-by-stage progress is one plain "Checking…" state (option (a)).** Le Tuan chose the B2 planner's recommendation for question 25 in `BACKLOG PLAN` (#2). Since D-027 (d), `POST /checks` answers only when every stage is done, so the extension cannot see the stages while it waits, and a display that guessed them from the time would not be honest.<br>**(a) Chosen:** from the press of Check until the answer arrives or the check fails, the page shows one plain "Checking…" state, with no stage names and no guessed timing. No contract change, no new endpoint, and D-027 (d) is unchanged.<br>**Not chosen now:** (b) the backend reports how long each stage took and the extension shows the stages after the answer; (c) a `pending` status with the current stage, which changes D-027 (d) and the contract and needs a human-approved `contract-change` pull request. (c) may come back after the freeze.<br>This picks how to build D-019's accepted "stage-by-stage progress in the UI" and adds no scope, so the planner may write the row before this row is on `main`: the freeze is at the end of 2026-11-28 ET (D-025). Answered on #2 on 2026-11-28. | Le Tuan | `DECIDED` |
+| D-029 | 2026-11-28 | **Planner question 16 answered, the provider part: Groq is the model provider for the submission, and no Granite adapter is built for now.** Le Tuan answered in his Claude session on 2026-11-28, about ten hours before the freeze (D-025).<br>**(a)** The submission uses the Groq adapter that development uses (T36, PR #73). Which Groq model is still not chosen (D-016 (a)).<br>**(b)** The Granite adapter accepted in D-019 is not built before the freeze, and its planned A1 row leaves the plan. After the freeze only `fix` issues are approved (D-025), so a Granite adapter would be later work, decided again.<br>**(c)** This supersedes D-016 (c), which kept the submission's provider open, to be chosen by dev-set results with a Granite model in the comparison. That comparison is not run.<br>**(d) The trade-off.** D-016 (c) and the 2026-11-12 proposal (§15) wanted a Granite model because the Technical Execution criterion names IBM technologies. Without it, the product itself runs no IBM model; the IBM technology in the submission is IBM Bob, which wrote the product code.<br>**(e) Still in force:** D-016 (d): until Groq's data terms are read, only `MOCK`, dev and our own fixture posts are sent to it. The rest of question 16, the deployment host and any change to the held-out set, stays `OPEN`.<br>Answered on #2 on 2026-11-28. It removes a planned row and adds no scope, so the planner may act on it before this row is on `main`. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -537,7 +545,7 @@ If we replay a cached result, label it on screen.
 Calendar notes:
 - Nov 2 is a Monday; kickoff webinars are Thu Nov 5.
 - Per the event description, the Bob trial link arrives at kickoff.
-- **Thanksgiving is Thu Nov 26.** Plan the feature freeze for ~Nov 24 and aim to publish by Dec 1.
+- **Thanksgiving is Thu Nov 26.** The feature freeze is at the end of Nov 28 (D-025, 2026-11-23; first planned for ~Nov 24). Aim to publish by Dec 1.
 
 | Phase | Dates (approx.) | Goal |
 |---|---|---|
@@ -545,7 +553,7 @@ Calendar notes:
 | 1 | Nov 2–4 | Each member registers individually; form the team; choose the track. |
 | W1 | Nov 5–11 | With Bob: repo skeleton, Pydantic schemas, CLI pipeline, validators. Run R2 on 20 dev pairs. **Gate.** |
 | W2 | Nov 12–18 | Fixture feed, content script (R3 anchoring and hover), hover card, backend wiring, then live selection mode on real pages (D-006). |
-| W3 | Nov 19–24 | Hop-2 provenance, held-out evaluation and baseline, resource and cost measurements. **Feature freeze ~Nov 24.** |
+| W3 | Nov 19–28 | Hop-2 provenance, held-out evaluation and baseline, resource and cost measurements. **Feature freeze at the end of Nov 28 (D-025).** |
 | W4 | Nov 25–Dec 2 | Mini user test, video, slides, project page. Publish by Dec 1; the hard deadline is Dec 2, 5 PM ET. |
 
 ### 12.1 Workstreams (`OPEN` — owners not assigned)
@@ -1470,3 +1478,212 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - `HUMAN.md` is a humans-only file, so a human ticks the section 5 checkbox.
 
 **Plan updates.** §1–§14 unchanged.
+
+### 2026-11-22 — Le Tuan (+ Claude) — Planner questions 14 and 15 answered by delegation
+
+**Input.** At about 22:45 EST, with the agent loops running overnight, Le Tuan asked Claude to answer questions 14 and 15 in `BACKLOG PLAN` (#2) on his behalf, choosing the option best for the project, because he could not do it by hand. The B2 planner, ticking hourly, had written no issue for lane C1 all evening because question 15 was open, and question 14 blocks any stored result.
+
+**Done.** Claude chose the answers and recorded them as D-022 under Le Tuan's delegation. It posted them as a comment from Le Tuan's GitHub account on #2. The comment says that the answers were delegated to Claude and that any member may overrule them.
+
+**Checked before answering** (`VERIFIED` 2026-11-22 with `gh`): the wording of questions 14 and 15 and their options in #2; that T23 (#26, merged in PR #31) stores no results because of question 14; that the planner reads answers from a comment on #2 or from §2.
+
+**Not done.** Questions 16 to 21 in #2 are still open; question 18 needs a look in Chrome. §9's architecture sketch still lists "results" in SQLite; D-022 (a) applies until someone edits §9. This entry does not cover the rest of the 2026-11-22 meeting (the overnight run, the costs, lane D1); that entry is still to be written.
+
+**Plan updates.** §2: D-022. §1 and §3–§14 unchanged.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Issue #6 moved from lane D1 to lane B1, and why it failed
+
+**Input.** At about 00:05 EST Le Tuan asked Claude to check the overnight workflow. Claude found issue #6 (T04) claimed by lane D1 for about nine hours with nothing pushed. Le Tuan chose to move it to lane B1.
+
+**Checked before the move** (`VERIFIED` 2026-11-23 with `gh`, `git` and the loop scripts):
+- No branch `D1/T04-…` on origin, and no open pull request for #6.
+- On `dev` at 977ea17 the brief's inputs exist: the `Finding` type in `extension/src/shared/annotation.ts`, `happy-dom` in `extension/package.json`, and a test runner that finds any `*.test.ts` under `src/`. Nothing exists under `extension/src/card/` yet.
+- With the lane library sourced, `ready_issues B1` lists #6, and the D1 functions list nothing.
+- All lane tests pass on `dev` at 977ea17: backend 260, extension 235, fixture 124.
+
+**Not checked, and wrong.** Claude read the reviewer's mechanical check (label `lane:B1`, files inside lane B1's paths) and concluded that B1 may write under `extension/src/card/`. It did not run `path_allowed B1 extension/src/card/card.ts`. That function uses `path_owner`, which gives each file to the lane with the longest matching prefix, so the answer is no: the folder belongs to D1 only. The same rule is used by the worker before it commits and by the reviewer.
+
+**What happened.** Truyen Anh restarted the B1 loop, which had stopped at its eight-run limit. It claimed #6 at 05:59Z; Bob wrote `card.ts` and `card.test.ts`; at 06:02Z the worker refused to commit them ("files outside the lane"), commented on #6 and set `needs-human`. Cost: one B1 Bob run. Nothing reached a branch.
+
+**Lesson.** Before moving an issue between lanes, run `path_allowed <new lane> <each file in the brief>` with `tools/agents/lib.sh` sourced. A label does not change who owns a path.
+
+**Not done.** How #6 continues is a decision for the team (see D-023, "Still open"). Lok Sang has not yet said why the D1 loop stopped. PR #51 (D-022, D-023) still needs a review by another member before the planner acts on D-022.
+
+**Plan updates.** §2: D-023. §1 and §3–§14 unchanged.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Issue #6 back to lane D1, and why the D1 loop would not start
+
+**Input.** Lok Sang reported in the team chat that the D1 loop would not start. The error was `Failed to inhibit: Access denied as the requested operation requires interactive authentication. However, interactive authentication has not been enabled by the calling program.` He added that logging in to GitHub again did not help. Le Tuan asked Claude to return #6 to lane D1 and to fix that error. He also asked who set the feature freeze for Nov 24, and whether IBM requires it.
+
+**Found** (`VERIFIED` 2026-11-23 from the scripts on `main` at 752dece, and reproduced on Ubuntu):
+- `keep_awake` in `tools/agents/lib.sh` ran `exec systemd-inhibit … "$0" …`. A fake `systemd-inhibit` that prints that message and exits 1 makes the loop exit with code 1 before it starts.
+- `worker_loop.sh --live` checks Bob, `BOB_API_KEY` and the `gh` login before it calls `keep_awake`, so the GitHub login was not the cause.
+- `HYPOTHESIS`: systemd refuses the inhibitor on Lok Sang's machine because his WSL session has no polkit agent. The message is systemd's standard refusal; it was not reproduced on WSL.
+- Why the D1 loop stopped after its claim at 2026-11-22T20:11Z is still unknown.
+
+**Done.**
+- #6 restored to lane D1 (D-024).
+- PR #60 (`tools/keep-awake-never-blocks` into `main`):
+  - `keep_awake` skips the inhibitor on WSL, with a note to set Windows to never sleep;
+  - elsewhere it tries a short test inhibitor first and runs without one if systemd refuses;
+  - `preflight.sh` reports the same cases.
+  
+  Tests are listed in the PR. Review requested from Lok Sang. Until it merges, D1 starts without `--keep-awake`.
+
+**Feature freeze, for the record.**
+- The date Nov 24 comes from the §12 roadmap of 2026-10-31. That roadmap is `RECOMMENDED`: "Thanksgiving is Thu Nov 26. Plan the feature freeze for ~Nov 24 and aim to publish by Dec 1."
+- No §2 row decides the date.
+- `prompts/agent_workflow/planner_b2.md` (2026-11-15) makes it a rule for the planner: after 2026-11-24, approve only issues labeled `fix`.
+- The contest rules as read on 2026-10-30 set one deadline, the end of the Contest Period on Dec 2, 2026 at 5 PM ET. Nothing in this Journal records an IBM requirement for a feature freeze.
+- Moving the freeze is a human decision (`HUMAN.md` §3).
+
+**Plan updates.** §2: D-024; in D-023, "the feature freeze is 2026-11-24" now reads "the planned feature freeze is 2026-11-24". §1 and §3–§14 unchanged.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Feature freeze moved to Nov 28 (D-025)
+
+**Input.** After the entry above, Le Tuan asked Claude to draft a proposal for the issues still in progress at the freeze. Claude's draft, in draft PR #62, kept the scope freeze on Nov 24 and let a closed finish list merge until a code cut-off on Nov 27 at 12:00 ET. Le Tuan chose instead to move the freeze to Nov 28.
+
+**Found while drafting** (`VERIFIED` 2026-11-23, `dev` at 71c1520):
+- **The backend still returns `MOCK` results.** On `dev`, `POST /checks` and `GET /checks/{id}` return the `MOCK` annotation.
+  - Extraction, evidence selection, comparison, validation and assembly exist as tested functions, and `fetch_page` is in PR #59.
+  - No issue, approved or planned, connects them to the endpoint; the planner's milestones never named that step.
+  - Issue #61 (T33, the HTTP fetcher) was written at 16:54Z. There is no real provider adapter yet.
+- **The hover card is not built.** #6 is in progress in lane D1. The card near the pointer and hover hit-testing are planned rows that wait for it.
+- **Pace.** With every loop running, 20 pull requests merged into `dev` from 2026-11-22 14:54 to 2026-11-23 01:13 EST.
+
+**Decided.** D-025 in §2.
+
+**What this means** (`RECOMMENDED`, Claude's reading):
+- **When the new date takes effect.** The planner follows D-025 only once it is on `main`. If this pull request is not on `main` by the end of Nov 24, the planner applies the old rule from Nov 25 and approves only `fix` issues until it is.
+- **More days do not make the check real.** The planner has no row that connects the pipeline to `POST /checks`, and it may spend the extra days on hop 2 or other M2 rows first. Claude recommends asking the planner on #2 to write that row and the two hover-card rows before other new work.
+- **Less time after the freeze.** The evaluation, the user test, the video, the slides and the project page now share Nov 29 to Dec 2, with publishing aimed at Dec 1. Work that does not show the product (slides, page text, the video script) can start before the freeze.
+- **Provider still open.** The provider for the submission is `OPEN`: Groq for development (D-016), and a Granite adapter accepted in D-019.
+
+**Plan updates.**
+- **§1:** the build-progress row names the Nov 28 freeze.
+- **§2:** D-025.
+- **§12:** the calendar note, and the W3 row (Nov 19–28).
+- **`HUMAN_TODO.md`:** the Week 3 heading and the freeze row.
+- **`prompts/agent_workflow/planner_b2.md`:** the freeze rule.
+- **`AGENTS.md`:** no change; its `fix` row names no date.
+- **The planner:** told in a comment on #2.
+
+### 2026-11-23 — Le Tuan (+ Claude) — Afternoon: lanes unblocked, D1's silent commit failure, two exceptions
+
+**Input.** Le Tuan asked Claude to keep the day's loops running and to unblock what agents could unblock.
+
+**What happened** (`VERIFIED` 2026-11-23 with `gh`, `git`, the A1 log, and the D1 log that Lok Sang pasted):
+- **PR #51 on `main`** at 17:12Z, approved by Truyen Anh: D-022 to D-025 apply.
+- **A1:**
+  - Le Tuan merged PR #59 (#58, `fetch_page`) into `dev` by hand at 17:01Z, after the reviewer said `needs-human` (four Bob runs). A hand merge skips the reviewer's clean-up, so at 17:05Z the A1 worker re-claimed #58 and parked it; Claude closed it. Review findings 2 and 3 of PR #59 are left for a follow-up row.
+  - #61 (the HTTP fetcher) had failed the planner's own check twice. Claude checked its two unverified points on Python 3.14.4 and httpx 0.28.1, and Le Tuan approved it. A1 built it (PR #63), and the reviewer merged it.
+- **Planner rows:** the planner wrote #65 (A1, results in process memory) and #66 (C1, the "See more" page). Both merged (PRs #67, #68). Brian's C1 loop ran.
+- **D1:**
+  - Lok Sang's loop ran. Bob's work passed the lane's tests four times but was never committed. Lok Sang's `git status` showed every file staged and nothing committed.
+  - `submit_work` returns 1 without a log line when `git commit` fails, and the next pass runs Bob again. After four runs the loop parked #6. The four runs that reached the tests cost 2.861 Bobcoins, all for one issue, and nothing reached GitHub.
+  - Cause, `HYPOTHESIS` with support: git had no user name and email on the WSL laptop. After Lok Sang set them, `tools/agents/submit.sh` committed and opened PR #64.
+- **PR #64 and the two exceptions (D-026):**
+  - The reviewer said `needs-human`: six run logs, against the three-run rule, and a 1px border that did not enclose the card.
+  - Le Tuan allowed the extra runs (D-026 (a)) and sent the border back to Bob. To do that, Claude posted a human `REVIEW` comment with the border finding only, so that Bob would not touch `bob_log/`.
+  - At 18:05:42Z PR #64 was merged into `dev` by hand from Le Tuan's account, 36 seconds after D1 had started the fix. The fix arrived as PR #69. Its branch had two merge bases with `dev`, so GitHub reported a conflict and the reviewer saw 82 files outside the lane.
+  - With Le Tuan's permission, Claude merged `dev` into the branch (D-026 (b)). PR #69 then held two files and was mergeable.
+- The reviewer held PR #69 at 18:32Z for process reasons only. Its code met every criterion, and the border fix was confirmed. It had correctly refused the run-limit note in #6's body as data that tells the reviewer to skip a check. It also found no §2 row for the run limit or for the merge commit, and noted that this was a second PR for one issue. Le Tuan chose to merge PR #69 by hand (D-026 (c)).
+- **Tooling:**
+  - PR #60 now also reports a failed commit, parks the issue instead of running Bob again, and checks git's identity in `preflight.sh`. Tested on Ubuntu; not tested on WSL.
+  - PR #22 (P1–P9) got a review with eight findings, four of them to fix before merge.
+
+**Lessons.**
+- **Do not merge a PR into `dev` by hand while it carries `review:changes`.** A loop may be fixing it at that moment.
+- **Close the issue after a hand merge.** A hand merge does not close the issue. The worker then re-claims it.
+- **Check git's user name and email on every new laptop.** `preflight.sh` in PR #60 does this.
+- **Record an exception in §2 on `main` before the reviewer meets it,** not in the issue body. The reviewer rightly treats a note in the issue that says "this is not a finding" as an instruction hidden in data.
+
+**Open.**
+- PR #69: Le Tuan merges it by hand, and Claude then closes #6.
+- PRs #60 and #22 need an approval from a member other than their author.
+- The planner rows asked for on #2 are not written yet: the Groq adapter, the pipeline in `POST /checks`, the hover card near the pointer, and hover hit-testing.
+
+**Plan updates.** §2: D-026. §1 and §3–§14 unchanged.
+
+### 2026-11-25 — Le Tuan (+ Claude) — Workflow check; question 22 answered (D-027)
+
+- **State at 15:56Z**, `VERIFIED` with `gh` and the A1 log:
+  - Nothing has happened on GitHub since 2026-11-24T16:50Z, when the planner opened #77. The last merges into `dev` were PRs #73 (T36, the Groq adapter) and #74 (T37), at 01:01Z and 01:02Z on 2026-11-24.
+  - The planner wrote #75 and #76 (D1, hover card content and placement) and #77 (A1, hop-2 candidates) but never checked them: none has `approved`, `needs-human` or a check comment. `BACKLOG PLAN` has not changed since 2026-11-23T20:51Z.
+  - So no lane has approved work. The A1 loop ran 130 passes after its restart at about 04:55Z, with no Bob run.
+  - `dev` is 35 commits ahead of `main`. There has been no `dev` → `main` pull request since PR #19 (2026-11-22), so the human review of `dev` (D-012) has not covered about 28 merged PRs.
+  - PRs #22, #60 and #70 into `main` have no approval yet.
+- **2026-11-24, a full disk on lane A1.** From about 00:18Z to 00:45Z the disk of Le Tuan's laptop was full.
+  - Bob's run on #72 died with "database or disk is full", and the loop reported it as a quota or sign-in problem.
+  - Two counter writes were cut short. The night counters became empty files, so the caps counted again from 0 with 3 runs and 3.324 Bobcoins already spent.
+  - PR #60 now writes counters atomically and stops the lane when a counter cannot be written or read (commit b89f5b6).
+- **The planner as a cloud routine.** Truyen Anh's Claude could not create a scheduled cloud routine for the B2 planner: claude.ai answered 403 `repo_access_denied`.
+  - On 2026-11-24 Claude checked the repository owner's settings: the Claude GitHub App was already installed on the Nguyen-Le-Tuan account, with access to all repositories, so the app was not the cause. Nothing was changed.
+  - Likely cause, `HYPOTHESIS`: Truyen Anh's claude.ai account is not linked to GitHub.
+  - Not known: whether `gh` inside a cloud run can create and label issues.
+- **Question 22 answered (D-027):** Le Tuan chose the planner's recommendation for all four parts. Claude posted the answer on #2.
+
+**Open.**
+- The planner must run again: check #75 to #77, then write the pipeline row from D-027 once this row is on `main`.
+- PR #70 (D-026, D-027) needs an approval from a member other than Le Tuan.
+- D-027 (c): a `contract-change` pull request for the optional reason on `SourceDoc`, by a human.
+- A `dev` → `main` pull request and its human review before the freeze.
+- Question 16 (the provider for the submission and the deployment host) is still `OPEN`.
+
+**Plan updates.** §2: D-027. §1 and §3–§14 unchanged.
+
+### 2026-11-28 — Le Tuan (+ Claude) — Workflow check; question 25 answered (D-028)
+
+- **Since the last entry:** 15 lane PRs and the CI PR reached `dev`, all on 2026-11-26 between 01:24Z and 17:47Z:
+  - the pipeline in the check endpoints (#86), with `run_check` (#85) and the page's publication date (#82);
+  - hop 2: its candidates (#88), the fetch of `d2` (#89) and the comparison with `d1` and `d2` (#100), plus the fixture's `MOCK` DOI link (#91);
+  - the hover card: content (#83), placement (#84), "Copy evidence note" (#94), the provenance strip (#96) and their data from the content script (#106);
+  - hover hit-testing (#101) and the context menu (#102, #107).
+- **CI.** PR #103 added `.github/workflows/tests.yml` to `dev`. It runs the three lane test commands on every push to `dev` or `main` and on every pull request into them. Claude drafted it, Le Tuan committed it, and Truyen Anh approved and merged it at 16:31Z. Every run since has passed.
+- **PR #99 (`dev` → `main`)** was opened with a review summary. It now holds 51 commits, from 44 PRs; three of those PRs were merged by hand (#59, #64, #69).
+- **PR #108** adds `prompts/demo/browser_e2e_demo_video_v1.md`, for a Claude session on Truyen Anh's laptop. The session runs the whole system in Chromium, tests the merged features, and records a draft product walkthrough. Whether it has run is not known.
+- **State at 2026-11-28T03:53Z**, `VERIFIED` with `gh` and the A1 log:
+  - `dev` has been at 2971026 (#107) since 2026-11-26T17:47Z. There is no new issue.
+  - **#97 (T50, D1).** The D1 loop claimed it at 2026-11-26T07:56Z and has pushed no branch after 44 hours. Every remaining planned row waits for it: choices 40 to 42 on #2, three D1 rows and two B1 rows, each written after the one before it is merged. Moving #97 to B1 would fail as D-023 did, because `path_owner` gives `extension/src/card/` to D1. Only the D1 loop can carry it.
+  - **The A1 loop stopped** at 2026-11-27T16:23Z (TERM, then a forced stop). The laptop booted again at 22:40Z on a newer kernel. The cause is a `HYPOTHESIS`: an update and a reboot. A1 has no approved issue, and its Granite row waits for question 16.
+  - **No review on four PRs into `main`:** #99, #108, #60 and #22. The B2 planner has made no change since 2026-11-26T17:47Z and logs the same state each hour.
+- **Question 25 answered (D-028):** Le Tuan chose option (a), the planner's recommendation. Claude posted the answer on #2.
+
+**Open.**
+- Lok Sang restarts the D1 loop for #97 before the freeze.
+- Question 16 (the provider for the submission; the Granite adapter) must be answered before the freeze, or the Granite row is not built.
+- PRs #99, #108, #60 and #22 need an approval from a member other than their author.
+- Le Tuan restarts the A1 loop, so that `fix` issues after the freeze are picked up.
+- The results of the browser test, if Truyen Anh's session ran it.
+
+**Plan updates.** §2: D-028. §1 and §3–§14 unchanged.
+
+### 2026-11-28 — Le Tuan (+ Claude) — Afternoon workflow check; question 16 answered (D-029); demo prompt v2
+
+- **State at 18:40Z**, `VERIFIED` with `gh` and the A1 log:
+  - Lok Sang restarted the D1 loop. #97 (T50) was done on its third run and merged as PR #112 at 16:25Z, 3387 minutes after the claim (the planner's count).
+  - Six PRs reached `dev` after 03:53Z, each with a reviewer PASS and green CI:
+    - #111 (T54, the "Checking…" state, from D-028);
+    - #112 (T50, the strip on one host);
+    - #115 (T55, "Open evidence");
+    - #116 (T56, the claim verdict line);
+    - #119 (T57, the card gets the claim);
+    - #120 (T58, "Also flagged here").
+
+    `dev` is at adc5be9.
+  - The last planned row, #121 (T59, B1, the hover side of "Also flagged here"), was created at 18:38Z and was being checked.
+  - The A1 loop runs again since 03:56Z (started by Le Tuan), with no Bob run.
+  - PRs #99 (57 commits), #108, #109, #60 and #22 into `main` still have no review.
+- **Question 16, the provider part, answered (D-029):** Groq for the submission, no Granite adapter for now. Claude posted it on #2.
+- **Demo prompt v2.** PR #108 now also adds `prompts/demo/browser_e2e_demo_video_v2.md`. v1 listed the features merged today as not built, and told the session never to show them. v2 adds them, with tests E15 to E19, and is meant to run on the frozen `dev` after the freeze.
+
+**Open.**
+- #121 approved and merged before the freeze.
+- A review of the PRs into `main`.
+- The Groq model (D-016 (a)), and a reading of Groq's data terms (D-016 (d)) before any text other than our own posts is sent to it.
+- The browser test and the draft video on the frozen `dev`.
+
+**Plan updates.**
+- §1: the LLM provider row.
+- §2: D-029; D-016 (c) marked superseded; D-019's Granite adapter marked deferred.
+- §3–§14 unchanged.
