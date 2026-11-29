@@ -8,11 +8,12 @@ export const CARD_GAP = 8;               // px between the phrase and the card
 export const CARD_MARGIN = 8;            // px kept free at each window edge
 export const FALLBACK_CARD_WIDTH = 360;  // used when a measured size is not usable
 export const FALLBACK_CARD_HEIGHT = 160;
+export const MIN_CAPPED_HEIGHT = 120;    // px: with less room than this, the card is not capped
 
 export interface Point { x: number; y: number; }
 export interface AnchorRect { left: number; top: number; right: number; bottom: number; }
 export interface Size { width: number; height: number; }
-export interface CardPlacement { left: number; top: number; side: "below" | "above"; }
+export interface CardPlacement { left: number; top: number; side: "below" | "above"; maxHeight?: number; }
 
 function usable(v: number): boolean {
   return isFinite(v) && v > 0;
@@ -60,6 +61,23 @@ export function placeCard(
       } else {
         side = "above";
         top = aboveTop;
+      }
+      const room = side === "below" ? spaceBelow : spaceAbove;
+      if (room >= MIN_CAPPED_HEIGHT) {
+        if (side === "above") {
+          top = anchor.top - CARD_GAP - room; // = CARD_MARGIN
+        }
+        // Step 6 will attach maxHeight; handled after the if/else block
+        const left2 = (() => {
+          const px = isFinite(pointer.x) ? pointer.x : anchor.left;
+          let l = px - w / 2;
+          if (usable(viewport.width)) {
+            l = Math.min(l, viewport.width - CARD_MARGIN - w);
+            l = Math.max(l, CARD_MARGIN);
+          }
+          return l;
+        })();
+        return { left: left2, top, side, maxHeight: room };
       }
     }
   }
@@ -143,6 +161,11 @@ export function createCardController(doc: Document): CardController {
     el.style.left = placement.left + "px";
     el.style.top = placement.top + "px";
     el.setAttribute("data-ieh-side", placement.side);
+    if (placement.maxHeight !== undefined) {
+      el.style.boxSizing = "border-box";
+      el.style.maxHeight = placement.maxHeight + "px";
+      el.setAttribute("data-ieh-capped", "");
+    }
 
     _current = el;
     return el;

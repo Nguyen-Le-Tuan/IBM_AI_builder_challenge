@@ -112,7 +112,7 @@ test("placeCard: fits neither, more room above", () => {
     { width: 1000, height: 600 },
   );
   assert.equal(result.side, "above");
-  assert.equal(result.top, -128);  // 380 - 8 - 500
+  assert.equal(result.top, 8);  // anchor.top - CARD_GAP - room = 380 - 8 - 364 = 8
 });
 
 // AC: Fits neither, equal room → below wins
@@ -215,6 +215,7 @@ test("placeCard: never covers the phrase (grid test)", () => {
         const pointer = { x: pointerX, y: anchorTop + anchorHeight / 2 };
         const card = { width: cardWidth, height: cardHeight };
         const result = placeCard(anchor, pointer, card, viewport);
+        const shownHeight = result.maxHeight === undefined ? cardHeight : Math.min(cardHeight, result.maxHeight);
 
         if (result.side === "below") {
           assert.ok(
@@ -223,8 +224,8 @@ test("placeCard: never covers the phrase (grid test)", () => {
           );
         } else {
           assert.ok(
-            result.top + cardHeight <= anchorTop - CARD_GAP,
-            `above: top+h ${result.top + cardHeight} should be <= ${anchorTop - CARD_GAP} (anchorTop=${anchorTop}, cardHeight=${cardHeight}, pointerX=${pointerX})`,
+            result.top + shownHeight <= anchorTop - CARD_GAP,
+            `above: top+h ${result.top + shownHeight} should be <= ${anchorTop - CARD_GAP} (anchorTop=${anchorTop}, cardHeight=${cardHeight}, pointerX=${pointerX})`,
           );
         }
       }
