@@ -14,6 +14,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Optional
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -168,35 +169,84 @@ def test_value_error_with_post_text(caplog):
 
 
 # ---------------------------------------------------------------------------
-# Criterion: Nothing else is in the line
+# Criterion: Nothing else is in the line — parametrized over all six failure cases
 # ---------------------------------------------------------------------------
 
+# Each entry: (checker_factory_key, expected_message)
+# checker_factory_key is used to build the checker inside the parametrize list.
+# We build each as a lambda-style tuple to keep the parametrize list readable.
 
-def test_log_line_has_no_forbidden_content(caplog):
-    """The log record must not contain MOCK message, POST_TEXT, URL, exc_info, stack_info."""
-    def checker(check_id, post_text, source_url):
-        raise ProviderError("MOCK message", status_code=503)
+def _checker_provider_503(check_id, post_text, source_url):
+    raise ProviderError("MOCK message", status_code=503)
 
-    client, _ = _make_client(checker)
+
+def _checker_provider_no_status(check_id, post_text, source_url):
+    raise ProviderError("MOCK message")
+
+
+def _checker_provider_status_true(check_id, post_text, source_url):
+    raise ProviderError("MOCK message", status_code=True)
+
+
+def _checker_provider_status_string(check_id, post_text, source_url):
+    err = ProviderError("MOCK message")
+    err.status_code = "503"  # type: ignore[assignment]
+    raise err
+
+
+def _checker_runtime_error(check_id, post_text, source_url):
+    raise RuntimeError("MOCK secret text")
+
+
+def _checker_value_error_post_text(check_id, post_text, source_url):
+    raise ValueError(post_text)
+
+
+_FORBIDDEN_CONTENT_CASES = [
+    pytest.param(_checker_provider_503, id="provider_503"),
+    pytest.param(_checker_provider_no_status, id="provider_no_status"),
+    pytest.param(_checker_provider_status_true, id="provider_status_true"),
+    pytest.param(_checker_provider_status_string, id="provider_status_string"),
+    pytest.param(_checker_runtime_error, id="runtime_error"),
+    pytest.param(_checker_value_error_post_text, id="value_error_post_text"),
+]
+
+
+@pytest.mark.parametrize("checker_fn", _FORBIDDEN_CONTENT_CASES)
+def test_log_line_has_no_forbidden_content(checker_fn, caplog):
+    """In each failure case the record has no forbidden content, exc_info or stack_info."""
+    client, _ = _make_client(checker_fn)
     with caplog.at_level(logging.DEBUG, logger="app.checks"):
-        resp = _post(client)
+        _post(client)
 
+    assert len(caplog.records) == 1
     record = caplog.records[0]
-    assert "MOCK message" not in record.message
-    assert POST_TEXT not in record.message
-    assert URL not in record.message
+    # exc_info and stack_info must be absent
     assert record.exc_info is None
     assert record.stack_info is None
-    # caplog.text must not contain forbidden strings
+    # The message itself must not contain forbidden strings
+    assert "MOCK message" not in record.message
+    assert "MOCK secret text" not in record.message
+    assert POST_TEXT not in record.message
+    assert URL not in record.message
+    # caplog.text must not contain any forbidden string
     assert "MOCK message" not in caplog.text
     assert "MOCK secret text" not in caplog.text
     assert POST_TEXT not in caplog.text
     assert URL not in caplog.text
 
 
+# ---------------------------------------------------------------------------
+# Criterion: Nothing else is in the line — check_id not in record
+# ---------------------------------------------------------------------------
+
+
 def test_log_line_no_check_id(caplog):
     """The log record's message must not contain the check id of the job."""
+    captured_check_ids: list[str] = []
+
     def checker(check_id, post_text, source_url):
+        captured_check_ids.append(check_id)
         raise ProviderError("MOCK message", status_code=503)
 
     store = JobStore()
@@ -205,12 +255,13 @@ def test_log_line_no_check_id(caplog):
     client = TestClient(app)
 
     with caplog.at_level(logging.DEBUG, logger="app.checks"):
-        resp = client.post("/checks", json={"post_text": POST_TEXT, "source_url": URL})
+        client.post("/checks", json={"post_text": POST_TEXT, "source_url": URL})
 
-    # We can't easily get the check_id from the 502 response (body is {"detail":"check failed"}),
-    # but we know the format is chk_<32hex>; check none appear in the message.
+    assert len(captured_check_ids) == 1
+    real_check_id = captured_check_ids[0]
     record = caplog.records[0]
-    assert "chk_" not in record.message
+    assert real_check_id not in record.message
+    assert real_check_id not in caplog.text
 
 
 # ---------------------------------------------------------------------------
@@ -334,3 +385,89 @@ def test_provider_error_with_status_code_str():
     err = ProviderError("x", status_code=503)
     assert str(err) == "x"
     assert err.status_code == 503
+
+
+# ---------------------------------------------------------------------------
+# Criterion: The source checks — "still fails" cases
+# ---------------------------------------------------------------------------
+
+
+def test_source_check_still_fails_main_has_print(monkeypatch):
+    """test_no_print_or_logging_in_source_files fails when main.py holds 'print('."""
+    from tests import test_checks  # noqa: PLC0415
+
+    # Craft text: main.py has print(, source_url.py is clean
+    _main_text = "import logging\nprint('oops')\n"
+    _source_url_text = "# source_url module\n"
+
+    def mock_read_text(self, encoding="utf-8"):
+        name = self.name
+        if name == "main.py":
+            return _main_text
+        if name == "source_url.py":
+            return _source_url_text
+        return ""
+
+    with patch.object(Path, "read_text", mock_read_text):
+        with pytest.raises(AssertionError):
+            test_checks.test_no_print_or_logging_in_source_files()
+
+
+def test_source_check_still_fails_source_url_has_print(monkeypatch):
+    """test_no_print_or_logging_in_source_files fails when source_url.py holds 'print('."""
+    from tests import test_checks  # noqa: PLC0415
+
+    _main_text = "import logging\n"
+    _source_url_text = "print('oops')\n"
+
+    def mock_read_text(self, encoding="utf-8"):
+        name = self.name
+        if name == "main.py":
+            return _main_text
+        if name == "source_url.py":
+            return _source_url_text
+        return ""
+
+    with patch.object(Path, "read_text", mock_read_text):
+        with pytest.raises(AssertionError):
+            test_checks.test_no_print_or_logging_in_source_files()
+
+
+def test_source_check_still_fails_source_url_has_logging(monkeypatch):
+    """test_no_print_or_logging_in_source_files fails when source_url.py holds 'logging'."""
+    from tests import test_checks  # noqa: PLC0415
+
+    _main_text = "import logging\n"
+    _source_url_text = "import logging\n"
+
+    def mock_read_text(self, encoding="utf-8"):
+        name = self.name
+        if name == "main.py":
+            return _main_text
+        if name == "source_url.py":
+            return _source_url_text
+        return ""
+
+    with patch.object(Path, "read_text", mock_read_text):
+        with pytest.raises(AssertionError):
+            test_checks.test_no_print_or_logging_in_source_files()
+
+
+def test_source_check_passes_with_import_logging_in_main(monkeypatch):
+    """test_no_print_or_logging_in_source_files passes when main.py holds 'import logging'."""
+    from tests import test_checks  # noqa: PLC0415
+
+    _main_text = "import logging\nlogger = logging.getLogger('app.checks')\n"
+    _source_url_text = "# source_url module\n"
+
+    def mock_read_text(self, encoding="utf-8"):
+        name = self.name
+        if name == "main.py":
+            return _main_text
+        if name == "source_url.py":
+            return _source_url_text
+        return ""
+
+    with patch.object(Path, "read_text", mock_read_text):
+        # Must not raise
+        test_checks.test_no_print_or_logging_in_source_files()
