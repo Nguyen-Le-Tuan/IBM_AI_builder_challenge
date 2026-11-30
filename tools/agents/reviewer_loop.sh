@@ -174,7 +174,7 @@ review_pr() { # NUMBER BRANCH SHA TITLE
         fi
       fi ;;
     FAIL)
-      rounds="$(counter_inc "review-fails-pr-$pr")"
+      rounds="$(counter_inc "review-fails-pr-$pr")" || rounds="$MAX_REVIEW_ROUNDS"   # cannot count: a human takes it
       if [ "$rounds" -ge "$MAX_REVIEW_ROUNDS" ]; then
         echo >> "$d/body.md"; echo "This is failed round $rounds. The PR goes to a human." >> "$d/body.md"
         verdict "$pr" "$short" "FAIL" "needs-human" "$d/body.md"

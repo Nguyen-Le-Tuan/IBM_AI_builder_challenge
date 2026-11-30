@@ -186,13 +186,27 @@ run_with_timeout() { # SECONDS CMD...
   else log "warning: no timeout command on this machine; running without a time limit"; "$@"; fi
 }
 
+is_wsl() { [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null; }
+WSL_AWAKE_NOTE="on WSL, --keep-awake cannot stop Windows from sleeping; set Windows to never sleep while plugged in (Settings > System > Power)"
+
 # Re-run the calling script under an idle/sleep inhibitor. Closing the lid can still suspend the laptop.
+# --keep-awake never stops a loop from starting: when no inhibitor can be taken (none installed, systemd
+# refuses one without interactive authentication, as on WSL or over SSH), the loop runs without one and says so.
 keep_awake() { # SCRIPT ARGS...
   [ "${AGENTS_AWAKE:-}" = 1 ] && return 0
   export AGENTS_AWAKE=1
+  if is_wsl; then
+    log "warning: $WSL_AWAKE_NOTE"
+    return 0
+  fi
   if command -v systemd-inhibit >/dev/null 2>&1; then
-    exec systemd-inhibit --what=idle:sleep --who=iehl-agents --why="agent loop" "$@"
-  elif command -v caffeinate >/dev/null 2>&1; then
+    if systemd-inhibit --what=idle:sleep --who=iehl-agents --why="keep-awake check" true >/dev/null 2>&1; then
+      exec systemd-inhibit --what=idle:sleep --who=iehl-agents --why="agent loop" "$@"
+    fi
+    log "warning: systemd-inhibit refused a sleep inhibitor, so the loop runs without one; set the power settings by hand"
+    return 0
+  fi
+  if command -v caffeinate >/dev/null 2>&1; then
     exec caffeinate -i "$@"
   fi
   log "warning: no systemd-inhibit or caffeinate; set the power settings by hand"
@@ -237,9 +251,27 @@ readonly_model() {
 }
 
 # --- Counters and budgets (plain files under the state dir) ---
-counter_get() { cat "$STATE_DIR/counters/$1" 2>/dev/null || echo 0; }
-counter_set() { printf '%s\n' "$2" > "$STATE_DIR/counters/$1"; }
-counter_inc() { local n; n=$(( $(counter_get "$1") + 1 )); counter_set "$1" "$n"; echo "$n"; }
+# A counter file that does not exist reads as 0. An empty one is a write that a
+# full disk cut short (this happened to lane A1 on 2026-11-24): counter_get then
+# fails, so the caps that read it fail closed instead of counting again from 0.
+counter_get() { # NAME -> prints the value; returns 1 if the file exists but holds nothing
+  local f="$STATE_DIR/counters/$1" v
+  [ -e "$f" ] || { echo 0; return 0; }
+  v="$(cat "$f" 2>/dev/null)" && [ -n "$v" ] || return 1
+  printf '%s\n' "$v"
+}
+COUNTER_WRITE_FAILED=0   # counter_set sets it to 1 when a write fails (not from inside a $(...) subshell)
+counter_set() { # NAME VALUE; writes a hidden temporary file, then renames it over the
+  # counter, so a write that fails keeps the old value; returns 1 when it fails
+  local f="$STATE_DIR/counters/$1" tmp
+  if tmp="$(mktemp "$STATE_DIR/counters/.$1.XXXXXX" 2>/dev/null)"; then
+    if printf '%s\n' "$2" > "$tmp" 2>/dev/null && mv -f "$tmp" "$f" 2>/dev/null; then return 0; fi
+    rm -f "$tmp"
+  fi
+  warn "could not write the counter $1 in $STATE_DIR/counters (is the disk full?)"
+  COUNTER_WRITE_FAILED=1; return 1
+}
+counter_inc() { local n; n="$(counter_get "$1")" || return 1; n=$(( n + 1 )); counter_set "$1" "$n" || return 1; echo "$n"; }
 num_add() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.3f", a + b }'; }
 num_ge() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 >= b + 0) }'; }
 
@@ -376,9 +408,16 @@ submit_work() {
     gh issue edit "$issue" --add-label needs-human
     return 5
   fi
+  # Return 6 when the commit fails: the work stays staged in DIR, and running Bob again would not fix it.
+  # Seen on lane D1 (WSL, 2026-11-23): git had no user.name or user.email, the commit failed four times without a
+  # word in the log, and every next pass ran Bob again.
+  if [ "$DRY_RUN" != 1 ] && ! git -C "$dir" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then
+    warn "$code #$issue: git has no user.name or user.email on this laptop, so nothing was committed. Set them (git config --global user.name ... and user.email ...), then run tools/agents/submit.sh $code $issue from $dir"
+    return 6
+  fi
   tid="$(printf '%s' "$title" | grep -o 'T[0-9][0-9]*' | head -1)"
   act git -C "$dir" commit -q -m "${tid:-#$issue}: $(printf '%s' "$title" | sed 's/^\[[A-Z][0-9]*\][[:space:]]*//; s/^T[0-9][0-9]*[[:space:]]*//')" \
-      -m "Issue: #$issue" -m "$note" || return 1
+      -m "Issue: #$issue" -m "$note" || { warn "$code #$issue: git commit failed (git's message is on the terminal above); the work stays staged in $dir"; return 6; }
   sha="$(git -C "$dir" rev-parse --short HEAD 2>/dev/null)"
   say "committed $sha; pushing $branch"
   act git -C "$dir" push -q -u origin "$branch" || { warn "$code #$issue: git push failed"; return 1; }

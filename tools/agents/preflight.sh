@@ -16,7 +16,11 @@ echo "Preflight for lane $CODE ($(lane_human "$CODE")), base branch $BASE_BRANCH
 for c in git gh python3 bob; do if have "$c"; then ok "$c is installed"; else fail "$c is not installed"; fi; done
 have bob && ok "Bob Shell version $(bob --version 2>/dev/null | head -1)"
 if have timeout || have gtimeout; then ok "a timeout command exists"; else warn "no timeout command (on macOS: brew install coreutils); runs have no time limit"; fi
-if have systemd-inhibit || have caffeinate; then ok "a keep-awake tool exists"; else warn "no keep-awake tool; set the power settings by hand"; fi
+if is_wsl; then warn "$WSL_AWAKE_NOTE"
+elif have systemd-inhibit && systemd-inhibit --what=idle:sleep --who=iehl-agents --why="preflight check" true >/dev/null 2>&1; then ok "systemd-inhibit can keep this machine awake"
+elif have systemd-inhibit; then warn "systemd-inhibit refused a sleep inhibitor (no interactive authentication here); --keep-awake runs without one, so set the power settings by hand"
+elif have caffeinate; then ok "caffeinate can keep this machine awake"
+else warn "no keep-awake tool; set the power settings by hand"; fi
 if have pgrep && ps -o comm= -p $$ >/dev/null 2>&1; then ok "pgrep and ps work, so Ctrl+C also ends a running Bob or Claude call"
 else warn "no pgrep or ps -o (Git Bash on Windows?): Ctrl+C stops the loop but may leave a Bob run going; use WSL, or check with your task manager"; fi
 if python3 "$AG_DIR/live.py" --mode plain </dev/null 2>/dev/null; then ok "the live view (tools/agents/live.py) runs"; else fail "python3 cannot run tools/agents/live.py"; fi
@@ -28,6 +32,8 @@ else fail "gh is signed in as $me, but lane $CODE belongs to $(lane_login "$CODE
 vis="$(gh repo view --json visibility --jq .visibility 2>/dev/null)"
 if [ -n "$vis" ]; then ok "repo $REPO_SLUG is reachable ($vis)"; else fail "cannot reach $REPO_SLUG with this account"; fi
 if git -C "$REPO_ROOT" fetch --quiet origin 2>/dev/null; then ok "git can fetch from origin"; else fail "git cannot fetch from origin (run: gh auth setup-git)"; fi
+if git -C "$REPO_ROOT" var GIT_AUTHOR_IDENT >/dev/null 2>&1; then ok "git has a user name and email, so the loop can commit"
+else fail "git has no user.name or user.email, so the loop cannot commit: git config --global user.name \"Your Name\" and git config --global user.email <your GitHub noreply address>"; fi
 
 if git -C "$REPO_ROOT" rev-parse -q --verify "origin/$BASE_BRANCH" >/dev/null 2>&1; then
   ok "branch $BASE_BRANCH exists on origin"
