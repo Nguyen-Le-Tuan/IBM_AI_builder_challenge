@@ -79,11 +79,13 @@ export function initHover(
 ): HoverHandle {
   let shown: Finding | null = null;
   let shownAnchor: AnchorRect | null = null;
+  let shownOthers: Finding[] = [];
 
   function hide(): void {
     controller.hide();
     shown = null;
     shownAnchor = null;
+    shownOthers = [];
   }
 
   function handleMouseMove(event: Event): void {
@@ -120,19 +122,27 @@ export function initHover(
         return;
       }
 
-      // Step 4: same finding already shown
-      if (hit.finding === shown && controller.current() !== null) return;
+      // Step 4: same finding already shown, with same others
+      const others = hits.slice(1).map((h) => h.finding);
+      if (
+        hit.finding === shown &&
+        controller.current() !== null &&
+        others.length === shownOthers.length &&
+        others.every((f, i) => f === shownOthers[i])
+      ) return;
 
       // Step 5: show
       const anchor = anchorOf(rectsOf(hit.range));
       if (anchor === null) { hide(); return; }
-      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain, hit.claim, hits.slice(1).map((h) => h.finding));
+      controller.show(hit.finding, anchor, { x, y }, hit.sourceUrl, hit.chain, hit.claim, others);
       shown = hit.finding;
       shownAnchor = anchor;
+      shownOthers = others;
     } catch {
       try { controller.hide(); } catch { /* ignore */ }
       shown = null;
       shownAnchor = null;
+      shownOthers = [];
     }
   }
 
@@ -144,6 +154,7 @@ export function initHover(
       try { controller.hide(); } catch { /* ignore */ }
       shown = null;
       shownAnchor = null;
+      shownOthers = [];
     }
   }
 
@@ -154,6 +165,7 @@ export function initHover(
       try { controller.hide(); } catch { /* ignore */ }
       shown = null;
       shownAnchor = null;
+      shownOthers = [];
     }
   }
 
@@ -169,6 +181,7 @@ export function initHover(
       if (shown !== null) {
         shown = null;
         shownAnchor = null;
+        shownOthers = [];
         try { controller.hide(); } catch { /* ignore */ }
       }
     },
