@@ -8,30 +8,8 @@ export const defaultRectsOf: RectsOf = (range) =>
   Array.from(range.getClientRects(), (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
 
 export function findingAt(painted: PaintedFinding[], point: Point, rectsOf: RectsOf): PaintedFinding | null {
-  if (!isFinite(point.x) || !isFinite(point.y)) return null;
-  const { x, y } = point;
-  let best: PaintedFinding | null = null;
-  let bestPriority = -1;
-  for (const entry of painted) {
-    const rects = rectsOf(entry.range);
-    let under = false;
-    for (const r of rects) {
-      if (r.left <= x && x <= r.right && r.top <= y && y <= r.bottom) {
-        under = true;
-        break;
-      }
-    }
-    if (!under) continue;
-    const color = entry.finding.color;
-    const priority = Object.prototype.hasOwnProperty.call(PRIORITY, color)
-      ? (PRIORITY as Record<string, number>)[color]!
-      : 0;
-    if (best === null || priority > bestPriority) {
-      best = entry;
-      bestPriority = priority;
-    }
-  }
-  return best;
+  const all = findingsAt(painted, point, rectsOf);
+  return all.length > 0 ? all[0]! : null;
 }
 
 
@@ -56,7 +34,14 @@ export function findingsAt(painted: PaintedFinding[], point: Point, rectsOf: Rec
       : 0;
     hits.push({ entry, priority, index: i });
   }
-  hits.sort((a, b) => b.priority - a.priority || a.index - b.index);
+  hits.sort((a, b) => {
+    const byPriority = b.priority - a.priority;
+    if (byPriority !== 0) return byPriority;
+    const aLost = typeof a.entry.finding.lost_at_hop === "string" ? 0 : 1;
+    const bLost = typeof b.entry.finding.lost_at_hop === "string" ? 0 : 1;
+    if (aLost !== bLost) return aLost - bLost;
+    return a.index - b.index;
+  });
   return hits.map((h) => h.entry);
 }
 
