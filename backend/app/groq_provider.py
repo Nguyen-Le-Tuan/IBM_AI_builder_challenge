@@ -110,7 +110,7 @@ class GroqProvider:
 def provider_from_env(env: Mapping[str, str]) -> Provider:
     """Build a provider from the given environment mapping.
 
-    Reads LLM_PROVIDER, LLM_API_KEY and LLM_MODEL from *env*.
+    Reads LLM_PROVIDER, LLM_API_KEY, LLM_MODEL and LLM_BASE_URL from *env*.
     The module itself never reads the process environment.
     """
     provider_name = env.get("LLM_PROVIDER", "")
@@ -121,4 +121,7 @@ def provider_from_env(env: Mapping[str, str]) -> Provider:
             api_key=env.get("LLM_API_KEY", ""),
             model=env.get("LLM_MODEL", ""),
         )
+    if provider_name == "ollama":
+        from app.ollama_provider import OllamaProvider
+        return OllamaProvider(model=env.get("LLM_MODEL", ""), base_url=env.get("LLM_BASE_URL", ""))
     raise ProviderError("unknown provider")
