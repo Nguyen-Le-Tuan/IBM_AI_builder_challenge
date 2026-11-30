@@ -180,7 +180,7 @@ check '! grep -q '"'"'@import'"'"' fixture/styles.css' "AC9: styles.css has no @
 
 # AC (T35): rerender.html
 # AC: line count exactly 38
-check '[ $(wc -l < fixture/rerender.html) -eq 38 ]' "T35: rerender.html has 38 lines"
+check '[ $(wc -l < fixture/rerender.html) -eq 39 ]' "T35: rerender.html has 39 lines"
 
 # AC: exact line content checks (whole-line, one occurrence each)
 RR_L1='<!doctype html>'
@@ -293,6 +293,13 @@ check '[ '"$HTTP_LINES_RR"' -eq '"$KNOWN_LINES_RR"' ]' "T35: all http:// lines i
 # AC: index.html does not contain rerender.html, still has no <script
 check '! grep -q '"'"'rerender\.html'"'"' fixture/index.html' "T35: index.html does not reference rerender.html"
 check '! grep -q '"'"'<script'"'"' fixture/index.html' "T35: index.html still has no <script"
+
+# T65: each of the five fixture pages declares an empty icon (no favicon.ico request)
+for f in fixture/index.html fixture/rerender.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html; do
+  check '[ $(grep -cxF '"'"'<link rel="icon" href="data:,">'"'"' '"$f"') -eq 1 ]' "T65: $f has exactly one whole line <link rel=\"icon\" href=\"data:,\">"
+  check '[ $(grep -cF '"'"'rel="icon"'"'"' '"$f"') -eq 1 ]' "T65: $f has exactly one line containing rel=\"icon\""
+  check 'ssl=$(grep -nF '"'"'rel="stylesheet"'"'"' '"$f"'); ssl=${ssl%%:*}; il=$(grep -nxF '"'"'<link rel="icon" href="data:,">'"'"' '"$f"'); il=${il%%:*}; hl=$(grep -nxF '"'"'</head>'"'"' '"$f"'); hl=${hl%%:*}; [ "$ssl" -lt "$il" ] && [ "$il" -lt "$hl" ]' "T65: $f icon line is after stylesheet and before </head>"
+done
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
