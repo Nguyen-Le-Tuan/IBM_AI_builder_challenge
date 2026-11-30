@@ -37,7 +37,7 @@ check '! grep -q "0\.0\.0\.0" fixture/serve.sh' "AC2: serve.sh does not contain 
 # AC3: post links in index.html use 8200 URLs; no href="sources/ left
 check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/sleep-report.html">Health Agency Example: sleep and memory survey</a>'"'"' fixture/index.html) -eq 4 ]' "AC3: sleep-report link appears four times with 8200 URL"
 check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>'"'"' fixture/index.html) -eq 2 ]' "AC3: coffee-news link appears twice with 8200 URL"
-check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 6 ]' "AC3: exactly six post-link anchors"
+check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 7 ]' "AC3: exactly seven post-link anchors"
 check '! grep -qF '"'"'href="sources/'"'"' fixture/index.html' "AC3: no href=\"sources/ in index.html"
 
 # AC4: source pages have 8100 stylesheet and back links; no ../ left
@@ -82,13 +82,13 @@ check 'grep -qF '"'"'<title>MOCK Journal Example: abstract</title>'"'"' fixture/
 check 'grep -qF '"'"'<title>MOCK Health Agency Example: sleep survey</title>'"'"' fixture/sources/sleep-report.html' "AC7: title in sleep-report.html"
 
 # AC7 (from earlier): MOCK badges, article structure
-check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 6 ]' "AC7: exactly six article.post elements"
+check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 7 ]' "AC7: exactly seven article.post elements"
 check 'grep -qF '"'"'<article class="post" data-post-id="p1" data-mock="true">'"'"' fixture/index.html' "AC7: p1 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p2" data-mock="true">'"'"' fixture/index.html' "AC7: p2 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p7" data-mock="true">'"'"' fixture/index.html' "AC7: p7 article present"
 check 'p1l=$(grep -n '"'"'data-post-id="p1"'"'"' fixture/index.html); p1l=${p1l%%:*}; p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; [ "$p1l" -lt "$p2l" ]' "AC7: p1 before p2"
 check 'p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; p7l=$(grep -n '"'"'data-post-id="p7"'"'"' fixture/index.html); p7l=${p7l%%:*}; [ "$p2l" -lt "$p7l" ]' "AC7: p2 before p7"
-check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 6 ]' "AC7: exactly six mock-badge spans"
+check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 7 ]' "AC7: exactly seven mock-badge spans"
 
 # AC (T22): p8 and p9 article lines present exactly once each
 check '[ $(grep -cF '"'"'<article class="post" data-post-id="p8" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T22: p8 article line present once"
@@ -167,6 +167,14 @@ check 'l=$(grep -nF "$P10_P1" fixture/index.html); l=${l%%:*}; dl=$(grep -nF "$D
 check 'dl=$(grep -nF "$DETAILS_LINE" fixture/index.html); dl=${dl%%:*}; l=$(grep -nF "$P10_P2" fixture/index.html); l=${l%%:*}; [ "$dl" -lt "$l" ]' "T25: <details> before p10 para2"
 check 'dc=$(grep -nF "$DETAILS_CLOSE" fixture/index.html); dc=${dc%%:*}; p10l=$(grep -nF '"'"'data-post-id="p10"'"'"' fixture/index.html); p10l=${p10l%%:*}; [ "$p10l" -lt "$dc" ]' "T25: p10 article before </details>"
 check 'p9l=$(grep -nF '"'"'data-post-id="p9"'"'"' fixture/index.html); p9l=${p9l%%:*}; p10l=$(grep -nF '"'"'data-post-id="p10"'"'"' fixture/index.html); p10l=${p10l%%:*}; [ "$p9l" -lt "$p10l" ]' "T25: p9 before p10"
+
+# T70: p12 post checks
+check '[ $(grep -cF '"'"'<article class="post" data-post-id="p12" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T70: p12 article line present once"
+check '[ $(grep -cF '"'"'<span class="post-author">Sample Account H</span>'"'"' fixture/index.html) -eq 1 ]' "T70: Sample Account H present once"
+check '[ $(grep -cF '"'"'<p class="post-text">Green tea cuts the risk of heart disease in half, a new study proves.</p>'"'"' fixture/index.html) -eq 1 ]' "T70: p12 post text exact"
+check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/green-tea-study.html">Health News Example: green tea study</a>'"'"' fixture/index.html) -eq 1 ]' "T70: p12 green-tea link exact"
+check 'p10l=$(grep -nF '"'"'data-post-id="p10"'"'"' fixture/index.html); p10l=${p10l%%:*}; p12l=$(grep -nF '"'"'data-post-id="p12"'"'"' fixture/index.html); p12l=${p12l%%:*}; [ "$p10l" -lt "$p12l" ]' "T70: p12 after p10"
+check '! test -f fixture/sources/green-tea-study.html' "T70: fixture/sources/green-tea-study.html does not exist"
 
 # T25: styles.css new selectors
 check 'grep -qF '"'"'.post-more {'"'"' fixture/styles.css' "T25: styles.css has .post-more {"
