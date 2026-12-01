@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.schemas import Finding, Span
 from app.validate import numbers_in, validate
 
@@ -258,7 +260,8 @@ def test_quantity_contradicted_no_number_in_source_dropped():
 def test_quantity_contradicted_sets_differ_subset_kept():
     # MOCK source: "The effect was 15% in women and 40% in men."
     # source_quote has both "15%" and "40%"; post_quote "15%" is in source set
-    # but sets differ → kept
+    # but sets differ → kept. Night branch 2026-12-01 (Claude): kept, but shown as "changed": the post's
+    # number is in the source quote, so no contradiction is confirmed by the numbers.
     mock_source2 = "MOCK: The effect was 15% in women and 40% in men."  # MOCK
     result = validate(
         [make(
@@ -272,6 +275,7 @@ def test_quantity_contradicted_sets_differ_subset_kept():
     )
     assert len(result) == 1
     assert result[0].source_quote_verified is True
+    assert result[0].color == "changed"
 
 
 # ---------------------------------------------------------------------------
@@ -475,7 +479,8 @@ def test_stale_finding_confirmed_by_dates_is_kept_with_a_dated_note():
     f = out[0]
     assert f.color == "time_mismatch" and f.source_quote_verified is True
     assert f.explanation == ("The source is dated 2023-03-14, more than a year before this check (2026-12-01). "
-                             "The post presents it as new.")
+                             "The post's wording presents it as new; the date of the post itself is not known "
+                             "to this check.")
 
 
 def test_stale_finding_without_dates_is_dropped():
@@ -506,3 +511,39 @@ def test_superseded_type_is_still_dropped():
     """MOCK: only 'stale_presented_as_new' can be confirmed by dates."""
     f = make(**{**STALE, "type": "superseded_presented_as_current"})
     assert validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01") == []
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): fixes after an independent review of the branch
+# ---------------------------------------------------------------------------
+
+
+def test_stale_finding_is_not_moved_to_another_document():
+    """MOCK: the date of d2 confirms the finding, but its quote is only in d1: dropped, not re-attributed."""
+    texts = {"d1": "MOCK article. A fresh look at naps and memory in adults.", "d2": SOURCE}
+    f = make(**{**STALE, "source_quote": "A fresh look at naps and memory in adults"})
+    assert validate([f], texts, {"d2": "2023-03-14", "d1": "2026-11-20"}, "2026-12-01") == []
+
+
+@pytest.mark.parametrize("post_quote", ["A New Zealand study", "just 20 minutes a day", "the New England Journal",
+                                        "a study out today"])
+def test_stale_finding_needs_a_word_that_presents_the_finding_as_new(post_quote):
+    """MOCK: a name with 'New', 'just' and 'today' do not present a finding as new."""
+    f = make(**{**STALE, "post_quote": post_quote})
+    assert validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01") == []
+
+
+@pytest.mark.parametrize("post_quote", ["A new study", "New research shows", "the latest trial", "a recent paper"])
+def test_stale_finding_is_kept_for_words_that_present_it_as_new(post_quote):
+    f = make(**{**STALE, "post_quote": post_quote})
+    assert len(validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01")) == 1
+
+
+def test_contradicted_quantity_whose_number_is_in_the_source_quote_is_not_coral():
+    """MOCK: the post says 70 percent, and the source quote has 70 too (70 percent of 120 participants):
+    the numbers confirm no contradiction, so the finding is shown as changed, never as contradicted."""
+    source = "MOCK: The effect was seen in 70 percent of the 120 participants."
+    f = make(type="quantity_contradicted", color="contradicts", post_quote="by 70 percent",
+             source_quote="seen in 70 percent of the 120 participants")
+    out = validate([f], {"d2": source})
+    assert [x.color for x in out] == ["changed"]

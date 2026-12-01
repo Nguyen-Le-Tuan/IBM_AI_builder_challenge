@@ -627,9 +627,20 @@ def test_rate_limit_honours_retry_after_with_a_cap():
     provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
     assert waits == [7.0]
     waits2: list[float] = []
-    provider2, _ = _rate_limit_provider([429, 200], waits2, headers={"retry-after": "300"})
+    provider2, _ = _rate_limit_provider([429, 200], waits2, headers={"retry-after": "45"})
     provider2.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
     assert waits2 == [20.0]
+
+
+def test_rate_limit_with_a_long_retry_after_fails_at_once():
+    """MOCK: 'retry-after' above a minute is a daily allowance: no wait, no second request.
+    (Before the review of the night branch, such a request was retried four times, 20 s apart.)"""
+    waits: list[float] = []
+    provider, seen = _rate_limit_provider([429, 200], waits, headers={"retry-after": "300"})
+    with pytest.raises(ProviderError) as info:
+        provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert info.value.status_code == 429
+    assert len(seen) == 1 and waits == []
 
 
 def test_other_error_status_is_not_retried():

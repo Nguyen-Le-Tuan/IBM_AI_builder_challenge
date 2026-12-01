@@ -21,6 +21,8 @@ in the submission reverses it, so the team should agree before the clip is publi
    cd backend && set -a && . ./.env && set +a && export CHECKS_IN_BACKGROUND=1 LLM_PROVIDER=ollama LLM_MODEL=granite3.3:8b LLM_BASE_URL=http://127.0.0.1:11434 && .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --host 127.0.0.1 --port 8000
    ```
    For the faster Groq model, leave out the three `LLM_…` overrides. Then the selected text goes to Groq.
+   On 2026-12-01 Groq's daily allowance for this key is used up until about 3:30 AM ET on December 2
+   (every check ends in "Check failed — try again"), so use Granite today.
 2. **Load the extension:** `chrome://extensions` → Developer mode → Load unpacked → `extension/dist`
    (already built from this branch).
 3. **Pick a post** whose title states a finding and that links to an article you can open without a

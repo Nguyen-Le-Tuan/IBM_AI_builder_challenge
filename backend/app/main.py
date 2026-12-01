@@ -124,8 +124,15 @@ def create_app(
             store.set_status(check_id, STATUS_FAILED)
             logger.warning("%s: %s", CHECK_FAILED_LOG, type(exc).__name__)
         else:
-            results.put(check_id, annotation)
-            store.set_status(check_id, STATUS_COMPLETE)
+            try:
+                results.put(check_id, annotation)
+                store.set_status(check_id, STATUS_COMPLETE)
+            except Exception as exc:
+                logger.warning("%s: %s", CHECK_FAILED_LOG, type(exc).__name__)
+                try:
+                    store.set_status(check_id, STATUS_FAILED)
+                except Exception:
+                    pass
         finally:
             with stages_lock:
                 stages.pop(check_id, None)

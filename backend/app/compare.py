@@ -142,6 +142,8 @@ def compare(
 
     kept: list[Finding] = []
     seen: set[tuple[str, int, int]] = set()
+    # Anything the model reported besides a match, also an item that is discarded below.
+    reported_other = any(item.type.strip() != MATCH_TYPE for item in answer.findings)
 
     for item in answer.findings:
         ftype = item.type.strip()
@@ -207,10 +209,13 @@ def compare(
         if len(kept) == MAX_FINDINGS:
             break
 
-    # "Matches source" stands alone: it is kept only when the model reported no difference.
+    # "Matches source" stands alone: it is kept only when the model reported nothing else, not even
+    # an item that was discarded above (a difference with a misquoted phrase is still a difference).
     differences = [f for f in kept if f.type != MATCH_TYPE]
     if differences:
         kept = differences
+    elif reported_other:
+        kept = []
     else:
         kept = kept[:1]
 

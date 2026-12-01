@@ -13,6 +13,7 @@ import pytest
 
 from app.fetch import FakeFetcher, FetchResponse, FetchedPage, Link
 from app.pipeline import (
+    matches_covering_the_claim,
     HOP2_DOC_ID,
     HYPERLINK_BASIS,
     LOST_AT_ARTICLE,
@@ -469,3 +470,37 @@ def test_lost_at_hop_is_the_post_step_when_the_whole_quote_is_in_the_article():
     article = "MOCK. Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
     quote = "daily coffee was associated with a lower incidence in aged mice. This was an observational study."
     assert lost_at_hop(_omission(quote), article) == "d1\u2192post"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): fixes after an independent review of the branch
+# ---------------------------------------------------------------------------
+
+
+def test_lost_at_hop_is_not_given_when_the_article_has_part_of_a_sentence():
+    """MOCK: the article carries nine words of the first sentence, without its full stop."""
+    article = "MOCK article. The effect was observed in 24 adult male mice, the authors say."
+    quote = "The effect was observed in 24 adult male mice. It lasted 12 weeks."
+    assert lost_at_hop(_omission(quote), article) is None
+    assert lost_at_hop(_omission("The effect was observed in 24 adult male mice during the trial."), article) is None
+
+
+def test_lost_at_hop_short_quote_is_still_all_or_nothing():
+    """MOCK: a quote of fewer than five words is either in the article or not."""
+    assert lost_at_hop(_omission("in aged mice"), "MOCK article about mice of any age.") == "d2\u2192d1"
+    assert lost_at_hop(_omission("in aged mice"), "MOCK article: seen in aged mice only.") == "d1\u2192post"
+
+
+def _match(source_quote: str) -> Finding:
+    return Finding(type="matches_source", color="matches", post_span=Span(start=0, end=4), source_doc="d1",
+                   source_quote=source_quote, source_quote_verified=True, post_quote="MOCK")
+
+
+def test_a_match_must_cover_every_number_of_the_claim():
+    """MOCK: the claim says 70 percent; the matched words and the source quote leave the number out."""
+    claim = "Napping cuts heart risk by 70 percent"
+    assert matches_covering_the_claim([_match("Napping was associated with a lower heart risk.")], claim) == []
+    kept = matches_covering_the_claim([_match("Napping cut heart risk by 70 percent in the trial.")], claim)
+    assert len(kept) == 1
+    other = _omission("in aged mice")
+    assert matches_covering_the_claim([other], claim) == [other]

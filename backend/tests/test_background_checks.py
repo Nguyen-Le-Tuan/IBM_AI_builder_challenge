@@ -83,3 +83,22 @@ def test_without_the_setting_a_check_still_runs_in_the_request():
     client = TestClient(create_app(checker=checker))
     r = client.post("/checks", json=BODY)
     assert r.status_code == 202 and r.json()["status"] == "complete"
+
+
+def test_a_background_check_whose_result_cannot_be_stored_ends_as_failed():
+    """MOCK: storing the result raises. The check must not stay 'running' (the reader would wait
+    four minutes); it ends as failed. Added after an independent review of the night branch."""
+    from app.results import ResultStore
+
+    class BrokenStore(ResultStore):
+        def put(self, check_id, annotation):
+            raise RuntimeError("MOCK: store is broken")
+
+    def checker(check_id, post_text, source_url, on_stage=None):
+        return EXAMPLE.model_copy(update={"check_id": check_id})
+
+    client = TestClient(create_app(checker=checker, background=True, results=BrokenStore()))
+    r = client.post("/checks", json=BODY)
+    final = _wait_for(client, r.json()["check_id"], lambda r: r.status_code != 200 or r.json().get("status") != "running")
+    assert final["status_code"] == 502
+    assert "MOCK post text" not in json.dumps(final["body"])

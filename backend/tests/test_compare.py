@@ -664,3 +664,18 @@ def test_user_message_carries_dates_only_when_both_are_known():
     assert set(json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, None))) == {"claim", "passages"}
     dated = json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, "2026-12-01"))
     assert dated["source_dates"] == {"d1": "2023-03-14"} and dated["today"] == "2026-12-01"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): fix after an independent review of the branch
+# ---------------------------------------------------------------------------
+
+
+def test_matches_source_is_dropped_when_a_reported_difference_was_discarded():
+    """MOCK: the model reports a difference whose post_quote is not in the claim, and a match.
+    The difference cannot be kept, but the match must not stand: the model did report a difference."""
+    m = item(type="matches_source", source_quote="was associated with a lower incidence of")
+    misquoted = item(type="quantity_contradicted", post_quote="not in the claim")
+    assert compare(CLAIM, PASSAGES, fake_for([misquoted, m])) == []
+    unknown = item(type="some_unknown_type")
+    assert compare(CLAIM, PASSAGES, fake_for([m, unknown])) == []

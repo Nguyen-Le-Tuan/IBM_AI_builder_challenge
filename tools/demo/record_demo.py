@@ -1475,6 +1475,9 @@ class Director:
 
 # ------------------------------------------------------------------ post-production
 
+END_NOTE = ""   # one more line for the end card; set by a spliced re-cut
+
+
 def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=False, real_scene=False):
     logo = (iehl.REPO / "assets" / "logo.svg").read_text()
     common = """<style>
@@ -1505,7 +1508,7 @@ def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=
     end = f"""<!doctype html><meta charset=utf-8>{common}<div class=wrap><div class=logo>{logo}</div>
       <h1 style="font-size:60px">Inline Evidence Highlights</h1>
       <div class=end>Recorded from <code>{BRANCH}</code> at <code>{sha}</code> on {DATE}<br>
-      Model: <code>{model}</code> via Groq{more_models}<br>
+      Model: <code>{model}</code> via Groq{more_models}{END_NOTE}<br>
       {mock_line} · Not medical advice{credits}{rehearsal}</div></div>"""
     b = pw.chromium.launch()
     pg = b.new_page(viewport={"width": 1920, "height": 1080})
@@ -1718,6 +1721,11 @@ def main():
     ap.add_argument("--drop", default="", help="with --rebuild: comma list of scene ids to leave out, e.g. s6b_also")
     ap.add_argument("--no-open-evidence", action="store_true", help="leave out the Open evidence scenes (7a, 7b)")
     ap.add_argument("--rebuild", default="", help="take_meta_*.json: re-cut a recorded take, no checks")
+    ap.add_argument("--only", default="", help="record only these scenes, with no feed and no p7 scenes: "
+                                               "comma list of p13,p14,p1,p12. The take is meant for --splice")
+    ap.add_argument("--splice", default="", help="with --rebuild: take_meta_*.json of a second recording whose "
+                                                 "scenes are added to the cut (the end card names its commit)")
+    ap.add_argument("--splice-after", default="s10_p13", help="with --splice: the scene id they follow")
     ap.add_argument("--scene-start", default="",
                     help="with --rebuild: SCENE=SECONDS to start a scene later, e.g. s9_p2=21.0")
     a = ap.parse_args()
@@ -1781,10 +1789,16 @@ def main():
         d.page.wait_for_load_state("load")
         cast.start()
         time.sleep(0.5)
+        only = set(filter(None, a.only.split(",")))
         try:
-            d.scene_feed()
-            ok = False
-            for attempt in range(a.max_retakes + 1):
+            ok = bool(only)
+            if only:
+                d.skip = {"p13", "p14", "p1", "p12", "p2", "real", "granite"} - only
+                d.feed()   # the badge and the step chips, as in every page scene
+                d.move(1100, 600, dur=0.1)
+            else:
+                d.scene_feed()
+            for attempt in range(0 if only else a.max_retakes + 1):
                 if attempt > 0 and not REHEARSAL:
                     time.sleep(a.retake_pause)  # the model provider limits requests per minute
                 if d.p7_block(attempt, last_attempt=(attempt == a.max_retakes)):
@@ -1937,6 +1951,36 @@ def rebuild(a, meta):
     drop = set(filter(None, a.drop.split(",")))
     scenes = [sc for sc in meta["scenes"] if sc["id"] not in drop]
     meta["captions"] = [c for c in meta["captions"] if c["scene"] not in drop]
+    events = [e for e in meta.get("narr_events_wall", []) if e["scene"] not in drop]
+    spliced = []
+    if a.splice:
+        # Scenes of a second recording join this cut. Their frames stay in their own work folder and are
+        # read under their own cast names; every time is wall-clock, so nothing has to be shifted.
+        global END_NOTE
+        other = json.loads(Path(a.splice).expanduser().read_text())
+        owork = Path(other["work"])
+        for name, sub in (other.get("casts") or {"feed": "frames"}).items():
+            idx = owork / sub / "index.jsonl"
+            if idx.exists():
+                frames["splice_" + name] = [(e["t"], owork / sub / e["f"])
+                                            for e in map(json.loads, idx.read_text().splitlines())]
+        add = [dict(sc, cast="splice_" + sc.get("cast", "feed"), spliced_from=other["sha"]) for sc in other["scenes"]
+               if sc["id"] not in drop]
+        ids = [sc["id"] for sc in add]
+        if not add:
+            raise SystemExit("--splice: the second recording has no scene to add")
+        at = next((i for i, sc in enumerate(scenes) if sc["id"] == a.splice_after), None)
+        if at is None:
+            raise SystemExit(f"--splice-after: no scene {a.splice_after!r} in this take")
+        scenes[at + 1:at + 1] = add
+        meta["captions"] += [c for c in other["captions"] if c["scene"] in ids]
+        events += [e for e in other.get("narr_events_wall", []) if e["scene"] in ids]
+        titles = " and ".join(f"\u201c{sc['title']}\u201d" for sc in add)
+        if other["sha"] != meta["sha"]:
+            END_NOTE = (f"<br><span style='font-size:24px'>The scene {titles} was recorded later, at "
+                        f"<code>{other['sha']}</code></span>")
+        spliced = [{"scenes": ids, "sha": other["sha"], "meta": str(a.splice), "work": str(owork)}]
+        print(f"spliced {ids} (recorded at {other['sha']}) after {a.splice_after}")
     for spec in filter(None, a.scene_start.split(",")):
         sid, off = spec.split("=")
         sc = next(x for x in scenes if x["id"] == sid)
@@ -1947,10 +1991,14 @@ def rebuild(a, meta):
         nfile = a.out / "narration" / "durations.json"
         if nfile.exists() and not a.no_narration:
             NARR.update(json.loads(nfile.read_text()))
-        events = [e for e in meta.get("narr_events_wall", []) if e["scene"] not in drop]
         postproduce(a, pw, frames, scenes, meta["captions"], meta["sha"], meta.get("origin_dev"),
                     time.strftime("%H%M%S"), meta.get("checks_this_run"), meta.get("checks_total"), work,
                     events, [m for m in meta.get("models", [])[1:]], bool(meta.get("real_scene")))
+    if spliced:
+        latest = a.out / "video" / "take_meta_latest.json"
+        made = json.loads(latest.read_text())
+        made["spliced"] = spliced
+        latest.write_text(json.dumps(made, indent=2, ensure_ascii=False, default=str))
 
 if __name__ == "__main__":
     main()

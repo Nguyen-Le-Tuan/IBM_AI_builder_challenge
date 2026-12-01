@@ -22,6 +22,7 @@ GROQ_TIMEOUT_SECONDS = 30.0
 RATE_LIMIT_STATUS = 429
 RATE_LIMIT_WAITS = (3.0, 8.0, 15.0, 20.0)   # seconds before the 2nd to 5th try: a per-minute limit clears in that time
 RATE_LIMIT_MAX_WAIT = 20.0
+RATE_LIMIT_GIVE_UP = 60.0   # a longer "retry-after" is a daily allowance: waiting here cannot help
 SCHEMA_INSTRUCTION = "Answer with one JSON object that matches this JSON Schema:"
 
 
@@ -97,10 +98,12 @@ class GroqProvider:
             wait = RATE_LIMIT_WAITS[attempt]
             asked = response.headers.get("retry-after", "")
             try:
-                wait = max(wait, float(asked))
+                asked_seconds = float(asked)
             except ValueError:
-                pass
-            self._sleep(min(wait, RATE_LIMIT_MAX_WAIT))
+                asked_seconds = 0.0
+            if asked_seconds > RATE_LIMIT_GIVE_UP:
+                break
+            self._sleep(min(max(wait, asked_seconds), RATE_LIMIT_MAX_WAIT))
 
         if _http_error:
             raise ProviderError("provider request failed")

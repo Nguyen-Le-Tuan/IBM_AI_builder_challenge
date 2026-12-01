@@ -126,6 +126,7 @@ Counting "done" as 1 and a partial item as one half to three quarters: about **1
   - **"Also flagged here".** Recorded, then cut to fit three minutes. `take_meta_full_recording.json` is the 181.9 s cut with it.
   - **"Check failed — try again"** and **Reddit**.
 - **Stills:** `~/iehl-demo/out_night/stills/`, 13 PNG files.
+- **Subtitles:** `demo_final_2026-12-01.srt`, next to the video: the captions drawn in the frames, with their times. `README.txt` in the same folder says what every other file there is; two failed recordings and an uninspected re-cut are in folders named so.
 - **Nobody has listened to it.** Claude can measure the sound (level, timing, no overlapping lines) but cannot hear it. Please check the voice and the music by ear.
 
 ## Reddit

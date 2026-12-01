@@ -16,9 +16,11 @@ from app.schemas import Finding
 NUMBER_PATTERN = r"\d+(?:[.,]\d+)*"
 STALE_TYPE = "stale_presented_as_new"
 STALE_DAYS = 365
+# Words that present a finding as new. "new" before a capitalised word is a name ("New Zealand",
+# "New England Journal"), and "just" or "today" say nothing about the finding's age.
 NEW_WORDS = re.compile(
-    r"\b(new|newly|brand-new|latest|recent|recently|just|breaking|today|this week|this month)\b",
-    re.IGNORECASE,
+    r"(?i:\b(?:newly|brand-new|latest|recent|recently|breaking|this week|this month)\b)"
+    r"|\b[Nn]ew\b(?!\s+[A-Z])"
 )
 
 
@@ -86,7 +88,8 @@ def validate(
                 continue
             f = f.model_copy(update={
                 "explanation": f"The source is dated {stale_date.isoformat()}, more than a year before this check "
-                               f"({today[:10]}). The post presents it as new.",
+                               f"({today[:10]}). The post's wording presents it as new; the date of the post "
+                               f"itself is not known to this check.",
             })
 
         # 3. Verbatim check.
@@ -96,7 +99,9 @@ def validate(
         #     the model cut short with an ellipsis, is replaced by the source's own wording. A quote
         #     that is in another document of the chain is attributed to that document.
         if not found:
-            order = [f.source_doc] + [d for d in source_texts if d != f.source_doc]
+            # A time-mismatch finding stays with the document whose date confirmed it.
+            others = [] if stale_date is not None else [d for d in source_texts if d != f.source_doc]
+            order = [f.source_doc] + others
             for doc_id in order:
                 wording = source_wording(f.source_quote, source_texts[doc_id])
                 if wording is not None:
@@ -131,12 +136,17 @@ def validate(
             )
             continue
 
-        # 6. Contradicted quantity: check that distinct numbers exist on both sides.
+        # 6. Contradicted quantity: both sides must have numbers, and not the same ones. It stays
+        #    "Contradicts source" only when the post has a number that the source quote does not. When
+        #    every number of the post is also in the quote (which has more), no contradiction is
+        #    confirmed by the numbers, and the finding is shown as "changed".
         if f.type == "quantity_contradicted":
             post_numbers = numbers_in(f.post_quote or "")
             source_numbers = numbers_in(f.source_quote)
             if not post_numbers or not source_numbers or post_numbers == source_numbers:
                 continue
+            if post_numbers < source_numbers:
+                f = f.model_copy(update={"color": "changed"})
 
         # 6b. "Contradicts source" is the costliest label to get wrong (Journal section 5, rule 1), and only
         #     a contradicted quantity can be confirmed here, by its numbers. Any other contradiction the
