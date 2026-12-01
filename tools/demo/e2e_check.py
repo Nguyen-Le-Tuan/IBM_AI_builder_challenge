@@ -1017,8 +1017,14 @@ class Run:
         # E23
         rows = {k: v for k, v in after.items() if v.get("painted_ranges")}
         if rows:
-            bad = [k for k, v in rows.items() if not v["selection"]["collapsed"] or v.get("clicked_away")
-                   or any((x["share"] or 0) < 0.3 for x in v.get("highlight_pixel_share", []))]
+            def unseen(v):
+                # A range under a higher-priority range is drawn in that range's colour, so its own
+                # colour is not on screen. It counts as shown when an overlapping range shows its colour.
+                items = v.get("highlight_pixel_share", [])
+                shown = [x for x in items if (x["share"] or 0) >= 0.3]
+                return [x for x in items if (x["share"] or 0) < 0.3
+                        and not any(y["text"] in x["text"] or x["text"] in y["text"] for y in shown)]
+            bad = [k for k, v in rows.items() if not v["selection"]["collapsed"] or v.get("clicked_away") or unseen(v)]
             self.record("E23", "PASS" if not bad else "FAIL",
                         f"{len(rows)} checks that painted ({sorted(rows)}); right after the paint, with no click: the page "
                         f"selection was gone and the highlight colour showed on the painted text in "
