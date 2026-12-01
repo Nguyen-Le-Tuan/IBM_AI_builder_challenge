@@ -96,16 +96,9 @@ def test_dockerfile_forbidden_content():
     """Dockerfile contains none of the forbidden substrings."""
     content = _DOCKERFILE.read_text(encoding="utf-8")
     for substring in _FORBIDDEN_SUBSTRINGS:
-        # 'ADD ' check: useradd is explicitly allowed, so only reject lines
-        # where the instruction itself starts with ADD (after stripping).
-        if substring == "ADD ":
-            lines = content.splitlines()
-            bad = [ln for ln in lines if ln.lstrip().startswith("ADD ")]
-            assert not bad, f"Dockerfile must not contain ADD instructions; found: {bad}"
-        else:
-            assert substring not in content, (
-                f"Dockerfile must not contain {substring!r}"
-            )
+        assert substring not in content, (
+            f"Dockerfile must not contain {substring!r}"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -139,7 +132,7 @@ def test_dockerfile_non_root_user_ordering():
 def test_dockerignore_lines():
     """The .dockerignore file has exactly the eight expected entries in order."""
     content = _DOCKERIGNORE.read_text(encoding="utf-8")
-    actual = [ln for ln in content.splitlines() if ln.strip()]
+    actual = content.splitlines()
     assert actual == _EXPECTED_DOCKERIGNORE_LINES, (
         f".dockerignore lines mismatch.\nExpected:\n"
         + "\n".join(_EXPECTED_DOCKERIGNORE_LINES)
