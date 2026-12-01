@@ -57,6 +57,21 @@ def fits(ann, post_text, source_url):
     return True
 
 
+def page_missing(url):
+    """True when a fixture source address (127.0.0.1:8200 only) answers 404."""
+    if not url or not url.startswith("http://127.0.0.1:8200/"):
+        return False
+    import urllib.error
+    import urllib.request
+    try:
+        urllib.request.urlopen(url, timeout=3).read()
+    except urllib.error.HTTPError as e:
+        return e.code == 404
+    except Exception:  # noqa: BLE001
+        return False
+    return False
+
+
 def richness(ann):
     """Prefer the take that exercises the most card features."""
     fs = findings(ann)
@@ -103,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
         time.sleep(DELAY)
         fitting = sorted((a for a in TAKES if fits(a, post_text, source_url)), key=richness, reverse=True)
         del body, post_text  # nothing of the request is kept
+        if not fitting and page_missing(source_url):
+            # The source page does not exist (fixture post p12): replay a stored result that has no source.
+            fitting = [a for a in TAKES if not a.get("sources") and not a.get("claims")][:1]
         if not fitting:
             return self.send_json(502, {"detail": "no stored take fits this request (rehearsal stand-in)"})
         SEQ += 1

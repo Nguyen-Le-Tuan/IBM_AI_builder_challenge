@@ -2,16 +2,20 @@
 
 Written by Claude (Anthropic). This is test and recording tooling, not product code. It drives the built extension in Playwright's Chromium on the MOCK fixture (`127.0.0.1:8100` and `:8200`) only. It never changes product files or what the extension draws.
 
-It follows `prompts/demo/browser_e2e_demo_video_v2.md`. The results are in `docs/demo/`: the run of 2026-11-29 on the frozen `dev` at `a029030` (`e2e_report_2026-11-29.md`, `shot_list_2026-11-29.md`), and the first run of 2026-11-26 on `2971026`.
+It follows `prompts/demo/browser_e2e_demo_video_v2.md` and its delta, `browser_e2e_demo_video_v3.md`. The results are in `docs/demo/`:
+- the run of 2026-12-01 on the frozen `dev` at `3f6084a` (`e2e_report_2026-12-01.md`, `shot_list_2026-12-01.md`): the re-test after the fixes, and the final video;
+- the run of 2026-11-29 on `a029030`;
+- the first run of 2026-11-26 on `2971026`.
 
 | File | What it does |
 |---|---|
 | `iehl.py` | Shared helpers: browser session with `extension/dist`, real mouse drags and hovers, reading the highlights, the "Checking…" state and the card, backend log parsing, the check ledger, and what the card should show, computed from the `Annotation` |
-| `e2e_check.py` | Functional tests E01–E21 (results go to `<out>/e2e/results.json`, screenshots to `<out>/screenshots/`) |
-| `record_demo.py` | One-command draft walkthrough video, plus `--proof` (overlay on/off check) and `--rebuild` (re-cut a take without checks) |
+| `e2e_check.py` | Functional tests E01–E28 (results go to `<out>/e2e/results.json`, screenshots to `<out>/screenshots/`) |
+| `record_demo.py` | One-command walkthrough video (`demo_final_<date>.mp4`) and the stills for the slides (`<out>/stills/`), plus `--proof` (overlay on/off check) and `--rebuild` (re-cut a take without checks) |
 | `overlay.js` | Cursor, captions, callouts, spotlight, step chips and the MOCK badge, in a closed shadow root with `pointer-events: none` |
 | `capture.py` | Frame grabber, run by `record_demo.py` as a child process over a loopback CDP port. One process per tab: the feed, and the source tab that "Open evidence" opens |
 | `glide_trace.py` | One post, one model check: which card shows as the pointer glides along the highlight, and when it arrives from outside (bug B-06) |
+| `fragment_probe.py` | No model check: for every verified quote in the job's takes, opens the address that "Open evidence" builds and says whether Chromium highlighted the quote (bug B-08: a quote that crosses two paragraphs is not highlighted) |
 | `replay_backend.py` | **Rehearsal only.** A stand-in for the backend that replays stored results, so the scripts can be tried without spending model checks |
 
 ## Setup (once)
@@ -24,7 +28,7 @@ python3 -m venv ~/iehl-demo/.venv-demo
 
 ## Run
 
-Use one `--out` folder per job. The job's start date (UTC) is written to `<out>/job.json` on the first run and names the video. The ledger `<out>/checks_ledger.jsonl` counts every `POST /checks`; `record_demo.py` refuses to start past 50. `<out>` holds videos, takes, screenshots and logs; never commit it.
+Use one `--out` folder per job. The job's start date (UTC) is written to `<out>/job.json` on the first run and names the video. The ledger `<out>/checks_ledger.jsonl` counts every `POST /checks`; `record_demo.py` refuses to start past the job's budget (`iehl.BUDGET`: 40 for prompt v3, 50 for v2). `<out>` holds videos, takes, screenshots and logs; never commit it.
 
 Start the fixture and the backend as the prompt says, with the backend's output in `<out>/logs/backend.log`, then build the extension with `cd extension && npm run build`.
 
@@ -39,8 +43,11 @@ Start the fixture and the backend as the prompt says, with the backend's output 
 ```
 
 - E12 needs the backend stopped, so run it on its own: stop the backend, run `e2e_check.py --only E12`, start the backend again. It also fills the second half of E15.
-- Pass `--lost-hop-caption` to `record_demo.py` only when E21 passed on the same commit.
-- `--skip p2`, `--skip p1` and `--no-open-evidence` leave scenes out. The draft must be 60–120 s.
+- Run `e2e_check.py` first. `record_demo.py` reads `<out>/e2e/results.json` and leaves out a scene whose test did not pass in this job: the lost-hop scene needs E22, the p12 scene and the result line in the p1 scene need E26.
+- A p7 take whose card has no usable lost-hop sentence is retaken, up to `--max-retakes`; the last allowed take is kept without that scene. `--no-lost-hop` turns this off.
+- `--skip` takes a comma list of `p12`, `p1`, `p13`, `p2` and `also`. `p2` is skipped by default: it is not in the final shot list. `--no-open-evidence` leaves the two "Open evidence" scenes out. The final cut must be 90–120 s.
+- Stills are saved between scenes, from the same takes as the video, with the MOCK badge and without captions or callouts.
+- Between p7 takes the recorder clears the dropped take's highlights with the extension's own controls and no model check: Check on the page banner, then Cancel in the link prompt. Without this, the dropped take's card can open in the next take.
 
 ## Tests
 
@@ -62,6 +69,20 @@ Two more tests are this tooling's own. They reuse the takes of the run, so they 
 | E21 | The lost-hop sentence is shown for an omission finding, and the fixture text agrees with `lost_at_hop` |
 
 The report of 2026-11-26 (prompt v1) called these two E15 and E16.
+
+E22–E28 are the tests of prompt v3.
+
+| ID | What it checks | Checks |
+|---|---|---|
+| E22 | B-01: in at least one take, a card's main finding is the omission finding and shows the lost-hop sentence | computed from the takes |
+| E23 | B-02: right after a check paints, with no click, the page selection is gone and the highlight colour shows on the painted text (a pixel check) | computed |
+| E24 | B-06: the E20 sweep on p2 | computed |
+| E25 | B-07: every card is inside the window at 1440×900 and 1280×720; with the wheel, a capped card's body scrolls to its end, the card stays open and the page does not scroll | none (after the p7 check) |
+| E26 | The result line on p12 (its source page does not exist), whether it stays with the text on scroll, that a new selection hides it, and the other lines seen in the run (p1, the banner) | 1 |
+| E27 | p13: the colours and types the model returns | 1 |
+| E28 | No console error and no `favicon.ico` request on the feed and five more fixture pages | none |
+
+`check_selection` reads the page right after each check, before any click: the selection, the result line and a screenshot. It clicks an empty spot only when a selection still covers painted text.
 
 ## Rehearsal without model checks
 
@@ -87,5 +108,13 @@ The rehearsal's leads were tested on the frozen `dev`. The report has the detail
 | A tall card can leave the window | Confirmed: bug B-07 |
 | `lost_at_hop` is compared case-sensitively | Seen in 1 take of 6: bug B-03 |
 | Chromium highlights the quote in the tab that "Open evidence" opens | Confirmed: test E16 |
+
+## What the run of 2026-12-01 found
+
+The fixes for B-01, B-02, B-03, B-05, B-06 and B-07 hold on the frozen `dev` at `3f6084a`. The report has the details and the new bugs.
+
+- **A failed check is usually Groq's rate limit.** The backend now logs one line per failed check (`check failed: ProviderError status=429`). Leave some seconds between checks; p8 (four paragraphs) is the heaviest.
+- **The result line hides on any mouse release.** Read it before clicking anywhere. A drag that starts on text that is still selected moves the text and selects nothing, so select another post to make a new selection.
+- **The wait after a check** keeps sampling for two seconds after the backend has answered: the paint, or the result line, follows the answer by a moment.
 
 `iehl.selection_text` returns the text the extension sends (`range.toString()`), in which a finding's `post_span` counts. The rendered selection (`selection_shown_text`) has a blank line between paragraphs and must not be used for spans.

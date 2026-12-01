@@ -1,4 +1,4 @@
-"""Record the draft product walkthrough video in one command.
+"""Record the product walkthrough video in one command (final cut of prompt v3).
 
 Written by Claude (Anthropic). Demo tooling, not product code.
 
@@ -10,12 +10,15 @@ What it does:
      (tools/demo/overlay.js, fixture feed only), and records with CDP Page.startScreencast.
   3. Plays the scenes of the shot list (docs/demo/shot_list_<date>.md) with LIVE checks. Every scene
      is validated against what the extension actually drew; a p7 take that lacks what the scenes need
-     is retaken (up to --max-retakes); optional beats ("Also flagged here", the quote highlighted in
-     the source tab) and the p1 and p2 scenes are dropped (never staged) when their take does not show
-     what their captions say.
+     (among them the lost-hop sentence on the card) is retaken, up to --max-retakes; optional beats
+     ("Also flagged here", the quote highlighted in the source tab) and the p12, p1, p13 and p2 scenes
+     are dropped (never staged) when their take does not show what their captions say.
+     A scene is also left out when the test that backs it did not pass in this job (<out>/e2e/results.json).
   4. Renders title and end cards from HTML, cuts each scene to its own clip, cross-fades them,
-     and writes demo_draft_<date>.mp4, scenes/*.mp4, captions.srt and poster.png.
+     and writes demo_final_<date>.mp4, scenes/*.mp4, captions.srt and poster.png.
      <date> is the UTC date on which the job in --out started (out/job.json).
+  5. Between scenes it saves still screenshots (1920x1080) to <out>/stills/, for the slides. They are
+     the same takes as the video, without captions or callouts.
 
 The overlay draws only a cursor, captions, callouts, a spotlight, step chips, a MOCK badge and a
 text panel. It never changes the extension's highlights, its "Checking..." state or its card.
@@ -62,7 +65,13 @@ LABELS = {
 COLOR_WORD = {"matches": "Mint", "changed": "Amber", "contradicts": "Coral", "time_mismatch": "Lavender",
               "not_found": "Slate"}
 CDP_PORT = 9333  # loopback only; the capture child process attaches here
-CHECKS_PER_RUN = 4  # p7, p2 (+1 retry), p1
+CHECKS_PER_RUN = 4  # p7, p12 (no model call), p1, p13
+LOST_TEXT = {
+    "d1\u2192post": "Not in the post; the article has it.",
+    "d2\u2192d1": "In the study; not found word for word in the article.",
+}
+RESULT_UNAVAILABLE = "\u2205 Source unavailable \u2014 not judged"
+RESULT_NO_DIFF = "\u2713 No differences found against "
 BUDGET = iehl.BUDGET
 
 def ffmpeg_exe():
@@ -193,6 +202,35 @@ class Director:
         self.casts = {"feed": cast}
         self.work = None           # set by main(): this take's work folder
         self.badge_text = BADGE + (" · " + REHEARSAL_NOTE if REHEARSAL else "")
+        self.stills: list[str] = []
+        self.skip = set(x for x in args.skip.split(",") if x)
+
+    # ---- which tests passed in this job (a scene is shown only when its test passed)
+    def passed(self, *tids):
+        # A rehearsal only tries the scripts out: it looks at the job's own results, one folder up.
+        f = (self.a.out.parent if REHEARSAL else self.a.out) / "e2e" / "results.json"
+        if not f.exists():
+            return False
+        res = json.loads(f.read_text())
+        return all(res.get(t, {}).get("status") in ("PASS", "RECORDED") for t in tids)
+
+    def still(self, name, page=None, cast=None):
+        """A clean screenshot between scenes (no caption, no callout), for the slides. Capture is paused."""
+        d = self.a.out / "stills"
+        d.mkdir(parents=True, exist_ok=True)
+        c = cast or self.cast
+        pausable = hasattr(c, "pause")
+        if pausable:
+            c.pause()
+        try:
+            time.sleep(0.45)  # captions and callouts fade out in 0.3 s
+            (page or self.page).screenshot(path=str(d / f"{name}.png"))
+            self.stills.append(name)
+        except Exception as e:  # noqa: BLE001
+            print(f"  still {name}: {type(e).__name__}: {e}")
+        finally:
+            if pausable:
+                c.resume()
 
     # ---- overlay helpers (no-ops without the overlay)
     def ov(self, fn, *args):
@@ -305,6 +343,7 @@ class Director:
         self.click(hold=0.1)
         painted, done, check_id = None, False, None
         status_seen = None
+        t_done = None
         t0 = time.time()
         while time.time() - t0 < timeout:
             if status_seen is None:
@@ -322,8 +361,13 @@ class Director:
             if pt["items"]:
                 painted = pt
                 break
-            if done and time.time() - t_click > 1.5:
-                painted = pt
+            if iehl.result_line(self.page).get("visible"):
+                painted = pt   # nothing painted: the extension shows its result line instead
+                break
+            if done and t_done is None:
+                t_done = time.time()
+            if t_done is not None and time.time() - t_done > 2.0:
+                painted = pt   # the backend answered and nothing appeared
                 break
             time.sleep(0.05)
         time.sleep(0.4)
@@ -342,7 +386,53 @@ class Director:
             (self.takes / f"take_{purpose}_{check_id}.json").write_text(json.dumps(ann, indent=2, ensure_ascii=False))
         return {"painted": painted or iehl.painted(self.page), "check_id": check_id, "annotation": ann,
                 "posts": [p["status"] for p in posts], "seconds": time.time() - t_click,
-                "status_seen": status_seen, "status_after": iehl.status_state(self.page)["visible"]}
+                "status_seen": status_seen, "status_after": iehl.status_state(self.page)["visible"],
+                "result_line": iehl.result_line(self.page), "selection": iehl.selection_state(self.page)}
+
+    def clear_painted(self):
+        """Between takes: remove the highlights of a dropped take, so that nothing of it reaches the video.
+
+        Uses the extension's own controls and no model check: pressing Check clears the old highlights at
+        once; on the page banner, which has no link nearby, the extension then asks for a source address,
+        and Cancel sends nothing (test E10). Returns True when nothing is painted afterwards."""
+        page = self.page
+        if not iehl.painted(page)["items"]:
+            return True
+        before = self.log_len()
+        self.move(1180, 300, dur=0.3)
+        self.click(hold=0.3)
+        self.scroll_to("p.mock-banner", 0.1)
+        self.drag_text("p.mock-banner", dur=0.8)
+        time.sleep(0.4)
+        b = iehl.check_button(page)
+        if b:
+            self.move((b["left"] + b["right"]) / 2, (b["top"] + b["bottom"]) / 2, dur=0.4)
+            self.click(hold=0.7)
+            pr = iehl.prompt_state(page)
+            if pr and pr["visible"]:
+                xy = page.evaluate(
+                    """() => { const h = document.querySelector('[data-ieh-source-prompt]');
+                         const b = Array.from(h.shadowRoot.querySelectorAll('button')).find(x => x.textContent.trim() === 'Cancel');
+                         const r = b.getBoundingClientRect(); return {x:(r.left+r.right)/2, y:(r.top+r.bottom)/2}; }""")
+                self.move(xy["x"], xy["y"], dur=0.4)
+                self.click(hold=0.5)
+        self.move(1180, 300, dur=0.3)
+        self.click(hold=0.4)
+        reqs, _ = iehl.new_backend_requests(self.log, before)
+        for r in reqs:
+            if r["method"] == "POST":   # must not happen: Cancel sends nothing
+                self.ledger.add("record:clear_painted", None, r["status"])
+        ok = not iehl.painted(page)["items"]
+        print(f"  cleared the dropped take's highlights with Check + Cancel on the banner: {ok}; "
+              f"requests sent: {sum(1 for r in reqs if r['method'] == 'POST')}")
+        return ok
+
+    def visible_part(self, rect, box):
+        """Is this part of the card on screen? In a capped card the body scrolls under the buttons."""
+        if not rect or not box:
+            return False
+        limit = box["actions"]["top"] if box.get("capped") and box.get("actions") else box["rect"]["bottom"]
+        return rect["top"] >= box["rect"]["top"] - 0.5 and rect["bottom"] <= limit + 0.5
 
     def deselect(self):
         """A user clicks an empty spot; the selection otherwise hides the highlights (bug B-02)."""
@@ -371,18 +461,40 @@ class Director:
         time.sleep(0.6)
         self.caption("A local test page. Every post and source here is fictional.", hold=3.6)
         self.end()
+        self.still("s2_feed")
 
-    def p7_block(self, attempt):
-        """Scenes 3-6 on p7. Returns True when the take shows everything the captions say."""
+    def p7_block(self, attempt, last_attempt=False):
+        """Scenes 3-8 on p7. Returns True when the take shows everything the captions say.
+
+        The "where the condition was lost" scene needs the card's main finding to be an omission finding
+        with the lost-hop sentence. A take without it is retaken, except the last allowed one, which is
+        kept without that scene."""
         page = self.page
         sel = 'article[data-post-id="p7"] .post-text'
         if attempt > 0:
             self.move(1180, 300, dur=0.4)
             self.click(hold=0.3)
+            self.ov("captionRegion")
+            try:
+                cleared = self.clear_painted()
+            except Exception as e:  # noqa: BLE001
+                cleared = False
+                print(f"  clear_painted: {type(e).__name__}: {e}")
+            self.retake_clean = cleared
+            if not cleared:
+                print("  the dropped take's highlights could not be cleared; they would show in the next take")
         self.ov("captionRegion")
         # p7 near the top: the card (quotes, verdict, strip, "Also flagged here", buttons) needs the room below
         self.scroll_to('article[data-post-id="p7"]', 0.05)
-        self.begin("s3_check", "Select p7 and press Check", ["E02", "E03"])
+        if attempt == 0:
+            # still for the slides: the Check button on a selection (outside any scene)
+            self.drag_text(sel, dur=0.8)
+            time.sleep(0.5)
+            if iehl.check_button(page):
+                self.still("s3_check_button_on_selection")
+            self.move(1180, 300, dur=0.4)
+            self.click(hold=0.4)
+        self.begin("s3_check", "Select p7 and press Check", ["E02", "E03", "E15"])
         self.ov("step", 0)
         post_rect = union(iehl.text_rects(page, sel))
         self.ov("callout", post_rect, "Select any post's text → Check", None, "bottom", "neutral", 40)
@@ -415,9 +527,18 @@ class Director:
             self.captions = [c for c in self.captions if c["scene"] != "s3_check"]
             return False
 
-        # scene 4: highlights
-        self.begin("s4_highlights", "Highlights appear", ["E04"])
-        self.deselect()
+        def retake(why, scenes, extra=()):
+            print(f"  p7 take {attempt}: {why} -> retake")
+            self.abandon()
+            self.scenes = [s for s in self.scenes if s["id"] not in scenes]
+            self.captions = [x for x in self.captions if x["scene"] not in tuple(scenes) + tuple(extra)]
+            return False
+
+        # scene 4: highlights. Since the B-02 fix the extension drops the selection itself (test E23).
+        self.begin("s4_highlights", "Highlights appear", ["E04", "E23"])
+        sel_gone = iehl.selection_state(page)["collapsed"]
+        if not sel_gone:
+            self.deselect()
         rng = self.ranges(iehl.painted(page))
         self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
         for i, it in enumerate(rng[:3]):
@@ -427,23 +548,42 @@ class Director:
         self.caption("The words that differ from the source are highlighted in the post.", hold=4.2)
         self.ov("clearCallouts")
         self.ov("spotlight", None)
-        self.end(painted=[(i["name"], i["text"]) for i in rng])
+        self.end(painted=[(i["name"], i["text"]) for i in rng], selection_gone_without_click=sel_gone)
+        self.still("s4_p7_highlights")
 
         # scene 5: hover card
-        self.begin("s5_card", "Hover the phrase: the evidence card", ["E05", "E06"])
+        self.begin("s5_card", "Hover the phrase: the evidence card", ["E05", "E06", "E17", "E19"])
         self.ov("step", 2)
         target = rng[0]
         tr = target["rects"][0]
         hx, hy = tr["left"] + (tr["right"] - tr["left"]) * 0.35, (tr["top"] + tr["bottom"]) / 2
         self.move(hx, hy, dur=1.1)
         c = iehl.wait_card(page, 3.0)
+        box = iehl.card_box(page)
         if not c or not c.get("post_quote") or not c.get("source_quote") or not c.get("chain") or not c.get("copy_rect"):
-            print(f"  p7 take {attempt}: card incomplete -> retake: {c}")
-            self.abandon()
-            self.scenes = [s for s in self.scenes if s["id"] not in ("s3_check", "s4_highlights")]
-            self.captions = [x for x in self.captions if x["scene"] not in ("s3_check", "s4_highlights", "s5_card")]
-            return False
+            return retake(f"card incomplete: {c}", ("s3_check", "s4_highlights"), ("s5_card",))
+        if not box or not box["inside_window"]:
+            return retake(f"card not inside the window: {box and box['rect']}", ("s3_check", "s4_highlights"), ("s5_card",))
         parts = c["parts"]
+        fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
+                    if f.get("post_quote") == c["post_quote"] and f.get("source_quote") == c["source_quote"]
+                    and (f.get("explanation") or f.get("context_note")) == c.get("note")), None)
+        if fnd is None:
+            fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
+                        if f.get("post_quote") == c["post_quote"] and f.get("source_quote") == c["source_quote"]), {})
+        # The lost-hop scene: the sentence is on the card, it is the one for the finding's value, the fixture
+        # text agrees with the value, and (for "not in the post") the post really lacks the quoted words.
+        hop = fnd.get("lost_at_hop")
+        post_text = "".join(page.evaluate("(s) => Array.from(document.querySelectorAll(s)).map(e => e.textContent)", sel))
+        quote_low = re.sub(r"\s+", " ", (fnd.get("source_quote") or "")).strip().lower()
+        lost_ok = bool(self.passed("E22") and not self.a.no_lost_hop and hop in LOST_TEXT
+                       and c.get("lost_hop") == LOST_TEXT[hop] and self.visible_part(parts.get("lost_hop"), box)
+                       and self.visible_part(parts.get("chain"), box)
+                       and iehl.lost_hop_is_right(ann, fnd) is True
+                       and (hop != "d1→post" or (quote_low and quote_low not in post_text.lower())))
+        if not lost_ok and not last_attempt and self.passed("E22") and not self.a.no_lost_hop:
+            return retake(f"the card's main finding has no usable lost-hop sentence (lost_at_hop={hop!r}, "
+                          f"sentence={c.get('lost_hop')!r})", ("s3_check", "s4_highlights"), ("s5_card",))
         c_color = target["color"]
         card_rect = c["rect"]
         # while the card is open, captions sit beside it, never on it
@@ -452,12 +592,11 @@ class Director:
             self.ov("captionRegion", card_rect["right"] + 28, vw - 16)
         elif card_rect["left"] - 28 - 16 >= 420:
             self.ov("captionRegion", 16, card_rect["left"] - 28)
-        self.ov("spotlight", union([card_rect, union(target["rects"])]), 12)
+        zoom_rect = union([card_rect, union(target["rects"])])
+        self.ov("spotlight", zoom_rect, 12)
         self.caption(f"Pointing at the phrase opens its card: “{c['label']}”.", hold=3.2)
         self.ov("callout", parts["post"], "What the post says", None, "left", "neutral", 40)
         self.caption("On the left, the words from the post.", hold=2.8)
-        fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
-                    if f.get("post_quote") == c["post_quote"] and f.get("source_quote") == c["source_quote"]), {})
         doc_word = {"d1": "the article", "d2": "the study"}.get(fnd.get("source_doc"), "the source")
         verified = fnd.get("source_quote_verified") is True
         self.ov("callout", parts["source"], "What the source says",
@@ -466,38 +605,55 @@ class Director:
                      else "On the right, the words the check quotes from the source.", hold=3.6)
         self.ov("clearCallouts")
         claim = next((cl for cl in ann.get("claims", []) if fnd in cl.get("findings", [])), {})
-        if c.get("verdict") and parts.get("verdict") and c["verdict"] == iehl.expected_verdict(ann, claim):
+        if (c.get("verdict") and self.visible_part(parts.get("verdict"), box)
+                and c["verdict"] == iehl.expected_verdict(ann, claim)):
             self.ov("callout", parts["verdict"], "The verdict on the whole claim", "With the pages it was judged against",
                     "left", c_color, 40)
             self.caption("One line gives the verdict on the claim, and names the pages it was judged against.", hold=3.8)
             self.ov("clearCallouts")
-        lost_ok = (self.a.lost_hop_caption and c.get("lost_hop") and parts.get("lost_hop")
-                   and iehl.lost_hop_is_right(ann, fnd) is True)
-        if lost_ok:
-            self.ov("callout", union([parts["chain"], parts["lost_hop"]]), "Where the condition was lost",
-                    "The chain: post → article → study", "left", "neutral", 40)
-            self.caption("The strip shows the path the check followed, and the step where the condition was lost.",
-                         hold=4.4)
-        else:
+        if self.visible_part(parts.get("chain"), box) and c["chain"] == iehl.expected_chain(ann):
             self.ov("callout", parts["chain"], "The chain it followed: post → article → study",
                     "Each step names the page that was read", "left", "neutral", 40)
             self.caption("The strip shows the path the check followed: from the post to the article, then to the study.",
-                         hold=4.4)
-        self.ov("clearCallouts")
-        self.end(card=c, card_rect=card_rect, zoom_rect=union([card_rect, union(target["rects"])]),
-                 card_finding=fnd, source_doc_word=doc_word, lost_hop_captioned=bool(lost_ok))
+                         hold=4.2)
+            self.ov("clearCallouts")
+        self.end(card=c, card_rect=card_rect, zoom_rect=zoom_rect, card_box=box,
+                 card_finding=fnd, source_doc_word=doc_word)
+        self.still("s5_card_quotes_verdict_strip")
 
-        # scene 5b: "Also flagged here", only when this take's card has the section
+        # scene 6: where the condition was lost (storyboard 0:50-1:20)
+        if lost_ok:
+            self.begin("s6_lost", "Where the condition was lost", ["E22", "E21"])
+            self.ov("spotlight", zoom_rect, 12)
+            self.ov("callout", union([parts["chain"], parts["lost_hop"]]), "Lost at this step", c["lost_hop"],
+                    "left", c_color, 40)
+            if hop == "d1→post":
+                self.caption("Under the strip, the card names the step where a condition was lost: "
+                             "between the article and the post.", hold=5.2)
+                self.caption("The quoted words are in the article. The post does not have them.", hold=4.6)
+            else:
+                self.caption("Under the strip, the card names the step where a condition was lost: "
+                             "between the study and the article.", hold=5.2)
+                self.caption("The quoted words are in the study. The article does not have them word for word.", hold=4.6)
+            self.ov("clearCallouts")
+            self.end(lost_at_hop=hop, sentence=c["lost_hop"], source_quote=fnd.get("source_quote"),
+                     quote_in_post=False if hop == "d1→post" else None)
+            self.still("s6_card_lost_hop")
+
+        # scene 6b: "Also flagged here", only when this take's card has the section, and it is on screen
         also = c.get("also")
-        if also and also.get("items") and also.get("heading") == "Also flagged here":
-            self.begin("s5b_also", "Also flagged here", ["E18"])
+        if (also and also.get("items") and also.get("heading") == "Also flagged here" and "also" not in self.skip
+                and self.visible_part(also.get("rect"), box)):
+            self.begin("s6b_also", "Also flagged here", ["E18"])
             self.ov("callout", also["rect"], "Also flagged here", "The other flags on the same words", "left", "neutral", 40)
             self.caption("When more than one flag falls on the same words, the card lists the others.", hold=3.8)
             self.ov("clearCallouts")
             self.end(also=also)
+        if also and also.get("items") and self.visible_part(also.get("rect"), box):
+            self.still("s6b_also_flagged_here")
 
-        # scene 6: copy evidence note
-        self.begin("s6_copy", "Copy evidence note", ["E07"])
+        # scene 7: copy evidence note
+        self.begin("s7_copy", "Copy evidence note", ["E07"])
         page.evaluate("() => navigator.clipboard.writeText('')")
         cr = c["copy_rect"]
         self.ov("callout", cr, "Copy evidence note", None, "left", "neutral", 40, 3)
@@ -512,23 +668,24 @@ class Director:
         copied = bool(after and after.get("copy_button") == "Copied" and clip and len(clip.splitlines()) == 3)
         if copied:
             self.ov("panel", "Clipboard after the click (read back by the recorder)", clip)
-            time.sleep(4.6)
+            time.sleep(4.2)
             self.ov("panel", "", "")
         self.ov("spotlight", None)
         self.end(clipboard=clip, copied=copied)
         if not copied:
-            print("  copy did not complete; dropping scene 6")
+            print("  copy did not complete; dropping scene 7")
             self.scenes.pop()
-            self.captions = [x for x in self.captions if x["scene"] != "s6_copy"]
+            self.captions = [x for x in self.captions if x["scene"] != "s7_copy"]
         if not self.a.no_open_evidence:
             self.open_evidence_scenes(fnd, c_color)
         self.ov("captionRegion")
         self.move(1180, 650, dur=0.6)
-        (self.takes / f"take_p7_attempt{attempt}_card.json").write_text(json.dumps({"card": c, "clipboard": clip}, indent=2))
+        (self.takes / f"take_p7_attempt{attempt}_card.json").write_text(
+            json.dumps({"card": c, "clipboard": clip, "card_box": box, "lost_hop_scene": lost_ok}, indent=2))
         return True
 
     def open_evidence_scenes(self, fnd, color):
-        """Scenes 7a and 7b: click the card's own "Open evidence" link, then show the tab it opens.
+        """Scenes 8a and 8b: click the card's own "Open evidence" link, then show the tab it opens.
 
         The tab is the fixture's source page (MOCK, 127.0.0.1:8200). It gets the same badge. Whether
         Chromium highlighted the quote is measured in this take (a pixel comparison with the same page
@@ -538,9 +695,9 @@ class Director:
         cur = iehl.card(page)
         o = cur and cur.get("open")
         if not o or o["tag"] != "A" or o["target"] != "_blank":
-            print("  no Open evidence link on the card; scenes 7a/7b skipped")
+            print("  no Open evidence link on the card; scenes 8a/8b skipped")
             return
-        self.begin("s7a_open", "Open evidence: the click", ["E16"])
+        self.begin("s8a_open", "Open evidence: the click", ["E16"])
         self.ov("spotlight", cur["rect"], 12)
         self.ov("callout", o["rect"], "Open evidence", None, "left", "neutral", 40, 3)
         self.caption("Open evidence opens the source in a new tab.")
@@ -553,7 +710,7 @@ class Director:
                 self.click(hold=0.4)
             tab = pi.value
         except Exception as e:  # noqa: BLE001
-            print(f"  Open evidence opened no tab ({type(e).__name__}); scenes 7a/7b dropped")
+            print(f"  Open evidence opened no tab ({type(e).__name__}); scenes 8a/8b dropped")
             self.abandon()
             return
         self.ov("spotlight", None)
@@ -568,7 +725,7 @@ class Director:
             tab.wait_for_load_state("load")
             time.sleep(0.8)
             if not tab.url.startswith(iehl.SOURCES_ORIGIN + "/"):
-                print(f"  Open evidence went to {tab.url!r}, not the fixture; scene 7b dropped")
+                print(f"  Open evidence went to {tab.url!r}, not the fixture; scene 8b dropped")
                 return
             quote = (fnd.get("source_quote") or "").strip()
             info = tab.evaluate(iehl.JS_QUOTE_IN_PAGE, quote) if quote else {"found": False}
@@ -593,7 +750,7 @@ class Director:
                 src = ProcCapture(CDP_PORT, self.work / "frames_src", prefix=iehl.SOURCES_ORIGIN + "/")
                 src.start()
                 self.casts["src"] = src
-            self.begin("s7b_source", "Open evidence: the source tab", ["E16"])
+            self.begin("s8b_source", "Open evidence: the source tab", ["E16"])
             self.cur_scene["cast"] = "src" if src else "feed"
             time.sleep(0.6)
             if highlighted:
@@ -607,6 +764,8 @@ class Director:
             self.ov("clearCallouts")
             time.sleep(0.3)
             self.end(tab_url=tab.url, quote_highlighted=highlighted, quote_pixel_diff=diff, quote_on_page=info)
+            if highlighted:
+                self.still("s8b_source_tab_at_the_quote", page=tab, cast=src or feed_cast)
         finally:
             if src:
                 src.stop()
@@ -676,13 +835,117 @@ class Director:
         self.move(1180, 650, dur=0.6)
         self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c)
 
+    def p12_scene(self):
+        """Scene 9: a post whose source page does not exist. The extension's own result line says so."""
+        page = self.page
+        sel = 'article[data-post-id="p12"] .post-text'
+        if not self.passed("E26"):
+            print("  p12: test E26 did not pass in this job; scene left out")
+            return
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)
+        self.scroll_to('article[data-post-id="p12"]', 0.35)
+        href = page.evaluate("() => document.querySelector('article[data-post-id=\"p12\"] a.post-link').href")
+        missing = False
+        try:
+            urllib.request.urlopen(href, timeout=5).read()
+        except urllib.error.HTTPError as e:
+            missing = e.code == 404
+        except Exception:  # noqa: BLE001
+            missing = False
+        if not (href.startswith(iehl.SOURCES_ORIGIN + "/") and missing):
+            print(f"  p12: its link {href!r} did not answer 404; scene left out")
+            return
+        self.begin("s9_p12", "A source that cannot be read", ["E26"])
+        self.ov("step", 0)
+        self.caption("This post links to a page that does not exist.")
+        time.sleep(0.8)
+        self.drag_text(sel, dur=1.4)
+        time.sleep(0.4)
+        r = self.live_check("p12", timeout=30)
+        ann = r["annotation"] or {}
+        line = r["result_line"]
+        pt = iehl.painted(page)
+        if (r["check_id"] is None or ann.get("sources") or pt["items"] or not line.get("visible")
+                or line.get("text") != RESULT_UNAVAILABLE):
+            print(f"  p12: check_id={r['check_id']}, sources={len(ann.get('sources', []))}, painted={len(pt['items'])}, "
+                  f"line={line.get('text')!r}; dropping scene")
+            self.abandon()
+            return
+        lr = line["rect"]
+        self.move(min(lr["left"] + 60, CSS_VIEW[0] - 60), lr["bottom"] + 34, dur=0.6)
+        self.ov("spotlight", union(iehl.text_rects(page, sel) + [lr]), 14)
+        self.ov("callout", lr, "Source unavailable — not judged", "The extension's own result line", "right",
+                "not_found", 40)
+        self.caption("The source could not be read. The extension judges nothing, and says so.", hold=5.0)
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.end(check_id=r["check_id"], result_line=line["text"], link=href, link_status=404,
+                 sources_in_annotation=len(ann.get("sources", [])))
+        self.still("s9_p12_source_unavailable")
+
+    def p13_scene(self):
+        """Scene 10, optional: a post whose number its own source contradicts. Shown only with a Coral finding."""
+        page = self.page
+        sel = 'article[data-post-id="p13"] .post-text'
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)
+        self.scroll_to('article[data-post-id="p13"]', 0.55)
+        self.begin("s10_p13", "A number the source contradicts", ["E27"])
+        self.ov("step", 0)
+        self.caption("One more post, citing a study about walking.")
+        time.sleep(0.8)
+        self.drag_text(sel, dur=1.4)
+        time.sleep(0.4)
+        r = self.live_check("p13", timeout=45)
+        ann = r["annotation"] or {}
+        if not iehl.selection_state(page)["collapsed"] and iehl.painted(page)["items"]:
+            self.deselect()
+        rng = self.ranges(iehl.painted(page))
+        coral = [it for it in rng if it["color"] == "contradicts"]
+        if not coral:
+            print(f"  p13: no Coral finding in this take ({[(i['color'], i['text']) for i in rng]}); dropping scene")
+            self.abandon()
+            return
+        target = coral[0]
+        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+        self.ov("callout", union(target["rects"]), LABELS["contradicts"], "Coral highlight", "top", "contradicts", 34)
+        self.caption("Here a phrase is marked “Contradicts source”.", hold=3.4)
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.ov("step", 2)
+        tr = target["rects"][0]
+        self.move(tr["left"] + (tr["right"] - tr["left"]) * 0.5, (tr["top"] + tr["bottom"]) / 2, dur=1.0)
+        c = iehl.wait_card(page, 3.0)
+        box = iehl.card_box(page)
+        fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
+                    if c and f.get("post_quote") == c.get("post_quote") and f.get("source_quote") == c.get("source_quote")), {})
+        if (not c or c.get("label") != LABELS["contradicts"] or not c.get("post_quote") or not c.get("source_quote")
+                or not box or not box["inside_window"] or fnd.get("source_quote_verified") is not True):
+            print(f"  p13: the Coral card did not open as needed ({c and c.get('label')}); dropping scene")
+            self.abandon()
+            return
+        card_rect = c["rect"]
+        vw = CSS_VIEW[0]
+        if vw - 16 - (card_rect["right"] + 28) >= 420:
+            self.ov("captionRegion", card_rect["right"] + 28, vw - 16)
+        elif card_rect["left"] - 28 - 16 >= 420:
+            self.ov("captionRegion", 16, card_rect["left"] - 28)
+        self.ov("spotlight", union([card_rect, union(target["rects"])]), 12)
+        self.caption("Its card puts the post's words next to the source's own words.", hold=4.6)
+        self.ov("spotlight", None)
+        self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c, card_finding=fnd)
+        self.still("s10_p13_contradicts_card")
+        self.ov("captionRegion")
+        self.move(1180, 650, dur=0.6)
+
     def p1_scene(self):
         page = self.page
         sel = 'article[data-post-id="p1"] .post-text'
         self.move(1180, 300, dur=0.4)
         self.click(hold=0.3)
         self.scroll_to('article[data-post-id="p1"]', 0.3)
-        self.begin("s8_p1", "A faithful post: nothing highlighted", ["E08"])
+        self.begin("s9b_p1", "A faithful post: nothing highlighted", ["E08", "E26"])
         self.ov("step", 0)
         self.caption("A post worded like its source.")
         time.sleep(0.6)
@@ -691,16 +954,30 @@ class Director:
         r = self.live_check("p1", timeout=30)
         ann = r["annotation"] or {}
         nfind = sum(len(c.get("findings", [])) for c in ann.get("claims", []))
-        self.deselect()
+        line = r["result_line"]
         pt = iehl.painted(page)
         if r["check_id"] is None or ann.get("status") != "complete" or pt["items"] or nfind:
             print(f"  p1: check_id={r['check_id']}, findings={nfind}, painted={len(pt['items'])}; dropping scene")
             self.abandon()
             return
-        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
-        self.caption("The check finished and found nothing to flag, so nothing is highlighted.", hold=4.0)
+        has_line = bool(line.get("visible") and (line.get("text") or "").startswith(RESULT_NO_DIFF)
+                        and ann.get("claims") and self.passed("E26"))
+        if has_line:
+            # No click here: a click would hide the extension's result line.
+            lr = line["rect"]
+            self.move(min(lr["left"] + 60, CSS_VIEW[0] - 60), lr["bottom"] + 34, dur=0.6)
+            self.ov("spotlight", union(iehl.text_rects(page, sel) + [lr]), 14)
+            self.ov("callout", lr, "No differences found", "The extension's own result line", "right", "matches", 40)
+            self.caption("The check found nothing to flag. One line says so, and nothing is highlighted.", hold=4.6)
+            self.ov("clearCallouts")
+        else:
+            self.deselect()
+            self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+            self.caption("The check finished and found nothing to flag, so nothing is highlighted.", hold=4.0)
         self.ov("spotlight", None)
-        self.end(check_id=r["check_id"], findings=nfind)
+        self.end(check_id=r["check_id"], findings=nfind, result_line=line.get("text") if has_line else None)
+        if has_line:
+            self.still("s9b_p1_no_differences")
 
 
 # ------------------------------------------------------------------ post-production
@@ -817,19 +1094,23 @@ def card_summary(c):
 
 
 def expected_card(ann, painted_item_text):
-    """What findingAt() should pick at the middle of a painted range, computed from the Annotation."""
+    """The card's main finding at the middle of a painted range, computed from the Annotation.
+
+    The extension's rule (hover.ts, #121 and #133): the highest priority wins; among equal priorities a
+    finding whose `lost_at_hop` is a string comes first; then the painted order."""
     pri = {"contradicts": 5, "changed": 4, "time_mismatch": 3, "not_found": 2, "matches": 1}
     fs = [f for c in ann.get("claims", []) for f in c.get("findings", [])]
     tgt = next((f for f in fs if f.get("post_quote") == painted_item_text), None)
     if not tgt:
         return None
     mid = (tgt["post_span"]["start"] + tgt["post_span"]["end"]) / 2
-    best = None
-    for f in fs:
-        if f["post_span"]["start"] <= mid < f["post_span"]["end"]:
-            if best is None or pri.get(f["color"], 0) > pri.get(best["color"], 0):
-                best = f
-    return {"post_quote": best.get("post_quote"), "type": best["type"]} if best else None
+    under = [(i, f) for i, f in enumerate(fs) if f["post_span"]["start"] <= mid < f["post_span"]["end"]]
+    if not under:
+        return None
+    under.sort(key=lambda t: (-pri.get(t[1]["color"], 0), 0 if isinstance(t[1].get("lost_at_hop"), str) else 1, t[0]))
+    best = under[0][1]
+    return {"post_quote": best.get("post_quote"), "type": best["type"],
+            "note": best.get("explanation") or best.get("context_note"), "lost_at_hop": best.get("lost_at_hop")}
 
 
 def proof_run(pw, args):
@@ -868,7 +1149,9 @@ def proof_run(pw, args):
         results[mode] = {"check_id": r["check_id"], "painted": all_painted, "expected_painted": exp_painted,
                          "painted_matches_annotation": all_painted == exp_painted,
                          "card": card_summary(c), "expected_card": expected_card(ann, rng[0]["text"]),
-                         "card_matches_expected": bool(c) and c["post_quote"] == (expected_card(ann, rng[0]["text"]) or {}).get("post_quote"),
+                         "card_matches_expected": bool(c) and (c["post_quote"], c["note"]) == (
+                             (expected_card(ann, rng[0]["text"]) or {}).get("post_quote"),
+                             (expected_card(ann, rng[0]["text"]) or {}).get("note")),
                          "screenshot": str(shot), "t_card": t_card}
         cast.stop()
         frames = cast.frames
@@ -923,10 +1206,14 @@ def main():
     ap.add_argument("--proof", action="store_true", help="overlay on/off comparison (2 checks)")
     ap.add_argument("--no-overlay", action="store_true")
     ap.add_argument("--zoom", action="store_true", help="slow zoom on the card in scene 5 (crops the MOCK badge)")
-    ap.add_argument("--skip", default="", help="comma list of scenes to skip: p2,p1")
+    ap.add_argument("--skip", default="p2", help="comma list of scenes to skip: p12,p1,p13,p2,also "
+                                                    "(p2 is not in the final shot list, so it is skipped by default)")
+    ap.add_argument("--no-lost-hop", action="store_true",
+                    help="never show the lost-hop scene, and do not retake p7 for it")
+    ap.add_argument("--name", default="demo_final", help="file name of the video, before _<date>.mp4")
+    ap.add_argument("--retake-pause", type=float, default=25.0, help="seconds to wait before a p7 retake")
+    ap.add_argument("--drop", default="", help="with --rebuild: comma list of scene ids to leave out, e.g. s6b_also")
     ap.add_argument("--no-open-evidence", action="store_true", help="leave out the Open evidence scenes (7a, 7b)")
-    ap.add_argument("--lost-hop-caption", action="store_true",
-                    help="caption the lost-hop sentence on the card. Pass it only when test E21 passed on this commit")
     ap.add_argument("--rebuild", default="", help="take_meta_*.json: re-cut a recorded take, no checks")
     ap.add_argument("--scene-start", default="",
                     help="with --rebuild: SCENE=SECONDS to start a scene later, e.g. s9_p2=21.0")
@@ -958,7 +1245,9 @@ def main():
             preflight(a, 2)
             proof_run(pw, a)
             return
-        used0 = preflight(a, CHECKS_PER_RUN + a.max_retakes)
+        n_scenes = sum(1 for k in ("p12", "p1", "p13") if k not in a.skip.split(",")) + \
+            (2 if "p2" not in a.skip.split(",") else 0)
+        used0 = preflight(a, 1 + a.max_retakes + n_scenes)
         stamp = time.strftime("%H%M%S")
         work = a.out / "video" / f"work_{stamp}"
         s = iehl.Session(pw, a.out, viewport=CSS_VIEW, device_scale_factor=DSF,
@@ -979,16 +1268,21 @@ def main():
             d.scene_feed()
             ok = False
             for attempt in range(a.max_retakes + 1):
-                if d.p7_block(attempt):
+                if attempt > 0 and not REHEARSAL:
+                    time.sleep(a.retake_pause)  # the model provider limits requests per minute
+                if d.p7_block(attempt, last_attempt=(attempt == a.max_retakes)):
                     ok = True
                     break
             if not ok:
-                print("p7 never produced a usable take; scenes 3-6 dropped")
-            skip = set(x for x in a.skip.split(",") if x)
-            # p1 before p2: if the p2 take is dropped, its highlights would otherwise sit
-            # unexplained next to p1 while the p1 caption runs.
+                print("p7 never produced a usable take; scenes 3-8 dropped")
+            skip = d.skip
+            # The "honesty" scenes: a source that cannot be read, then a post with nothing to flag.
+            if "p12" not in skip:
+                d.p12_scene()
             if "p1" not in skip:
                 d.p1_scene()
+            if "p13" not in skip:
+                d.p13_scene()
             if "p2" not in skip:
                 d.p2_scene()
             time.sleep(0.5)
@@ -1040,12 +1334,12 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
         durs.append(dur)
         timeline.append({**{k: sc.get(k) for k in ("id", "title", "tests", "checks")}, "dur": dur,
                          "t0_wall": sc["t0"]})
-    end_mp4 = sdir / "s10_end.mp4"
+    end_mp4 = sdir / "s11_end.mp4"
     durs.append(still_clip(cards["end"], 5.5, end_mp4))
     clips.append(end_mp4)
-    timeline.append({"id": "s10_end", "title": "End card", "tests": [], "dur": durs[-1]})
+    timeline.append({"id": "s11_end", "title": "End card", "tests": [], "dur": durs[-1]})
 
-    final = vdir / f"{'rehearsal' if REHEARSAL else 'demo_draft'}_{DATE}.mp4"
+    final = vdir / f"{'rehearsal' if REHEARSAL else a.name}_{DATE}.mp4"
     xfade_all(clips, durs, final)
     total = media_duration(final)
 
@@ -1082,8 +1376,8 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
     (vdir / f"take_meta_{stamp}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str))
     shutil.copy(vdir / f"take_meta_{stamp}.json", vdir / "take_meta_latest.json")
     print(f"wrote {final} ({total:.1f}s), {len(clips)} clips, {n} captions")
-    if not 60 <= total <= 120:
-        print(f"NOTE: the draft must be 60-120 s; this cut is {total:.1f}s. Use --skip p2 or --no-open-evidence, or re-record.")
+    if not 90 <= total <= 120:
+        print(f"NOTE: the final cut must be 90-120 s; this cut is {total:.1f}s. Use --skip also or --skip p13, or re-record.")
 
 
 def rebuild(a, meta):
@@ -1094,7 +1388,9 @@ def rebuild(a, meta):
         idx = work / sub / "index.jsonl"
         if idx.exists():
             frames[name] = [(e["t"], work / sub / e["f"]) for e in map(json.loads, idx.read_text().splitlines())]
-    scenes = meta["scenes"]
+    drop = set(filter(None, a.drop.split(",")))
+    scenes = [sc for sc in meta["scenes"] if sc["id"] not in drop]
+    meta["captions"] = [c for c in meta["captions"] if c["scene"] not in drop]
     for spec in filter(None, a.scene_start.split(",")):
         sid, off = spec.split("=")
         sc = next(x for x in scenes if x["id"] == sid)
