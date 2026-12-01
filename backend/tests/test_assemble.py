@@ -394,7 +394,7 @@ def test_trace_custom_prompt_version():
         provenance=[],
         prompt_version="compare-v2",
     )
-    assert ann.trace.prompt_version == "compare-v3"
+    assert ann.trace.prompt_version == "compare-v2"
 
 
 # ---------------------------------------------------------------------------
