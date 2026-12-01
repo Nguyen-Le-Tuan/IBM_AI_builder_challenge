@@ -2,7 +2,7 @@ import { initHover } from "./hover.js";
 import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
-import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
+import { CheckSelectionMessage, isCheckFromMenuMessage, isCheckStageMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
 import { createResultLine, resultMessage, FAILED_MESSAGE } from "./result-line.js";
@@ -19,6 +19,8 @@ export interface ContentController {
   kept(): { range: Range; text: string } | null;
   painted(): PaintedFinding[];
   check(): void;
+  /** The running check has reached this stage (reported by the backend through the service worker). */
+  stage(name: string): void;
 }
 
 export interface HighlightScope {
@@ -57,7 +59,18 @@ export function browserHighlightDeps(doc: Document, scope: HighlightScope): High
   };
 }
 
-export function handleMenuMessage(message: unknown, controller: Pick<ContentController, "check">): boolean {
+export function handleMenuMessage(
+  message: unknown,
+  controller: Pick<ContentController, "check"> & Partial<Pick<ContentController, "stage">>,
+): boolean {
+  if (isCheckStageMessage(message)) {
+    try {
+      controller.stage?.(message.stage);
+    } catch {
+      // ignore
+    }
+    return true;
+  }
   if (isCheckFromMenuMessage(message)) {
     try {
       controller.check();
@@ -325,6 +338,13 @@ export function initContentScript(
         handleCheck();
       } catch {
         // ignore a failure of handleCheck()
+      }
+    },
+    stage(name: string) {
+      try {
+        checkStatus.setStage(name);
+      } catch {
+        // ignore
       }
     },
   };

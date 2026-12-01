@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Mapping, Optional
+from typing import Callable, Mapping, Optional
 
 from app.assemble import assemble
 from app.claims import extract_claims
@@ -24,6 +24,11 @@ SOURCE_KIND = "web_page"      # D-027 (b): every fetched page, until hop 2 class
 POST_PLATFORM = "web"         # D-018 (c); the request carries no platform
 POST_NODE = "post"
 POST_LINK_BASIS = "post_link"
+# The stages of one check, in order. A caller may be told when each starts (no text is passed along).
+STAGE_FETCHING = "fetching_source"
+STAGE_FOLLOWING = "following_source"
+STAGE_CLAIMS = "finding_claims"
+STAGE_COMPARING = "comparing"
 
 
 def source_doc(page: FetchedPage, doc_id: str = SOURCE_DOC_ID) -> Optional[SourceDoc]:
@@ -107,14 +112,25 @@ def run_check(
     source_url: Optional[str],
     provider: Provider,
     fetcher: Fetcher,
+    on_stage: Optional[Callable[[str], None]] = None,
 ) -> Annotation:
     """Run every pipeline stage and return one Annotation.
+
+    *on_stage*, when given, is called with a stage name as each stage starts.
+    A failure of that call is ignored.
 
     A ProviderError from extract_claims or compare passes through unchanged.
     The primary source of the hop-1 page is fetched once and shown as d2;
     each claim is compared with d1 and, when present, d2 in one call, and
     omission findings get lost_at_hop.
     """
+    def _stage(name: str) -> None:
+        if on_stage is not None:
+            try:
+                on_stage(name)
+            except Exception:
+                pass
+
     # Step 1: build PostRef (no post_id, no created_at, no platform in the request)
     post = PostRef(platform=POST_PLATFORM)
 
@@ -123,6 +139,7 @@ def run_check(
         return assemble(check_id, post, [], {}, [], [])
 
     # Step 3: fetch the page exactly once
+    _stage(STAGE_FETCHING)
     page = fetch_page(source_url, fetcher)
 
     # Step 4: build the source doc; if unavailable or empty, return empty annotation
@@ -131,10 +148,13 @@ def run_check(
         return assemble(check_id, post, [], {}, [], [])
 
     # Step 4b: fetch the hop-2 primary source (before extract_claims)
+    _stage(STAGE_FOLLOWING)
     hop2 = hop2_source(page, fetcher)
 
     # Step 5: extract claims
+    _stage(STAGE_CLAIMS)
     claims = extract_claims(post_text, provider)
+    _stage(STAGE_COMPARING)
 
     # Step 6: for each claim, select evidence from d1 and d2, compare once, validate
     hop2_text = hop2[2] if hop2 is not None else None

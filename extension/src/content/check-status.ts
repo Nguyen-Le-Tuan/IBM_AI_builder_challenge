@@ -1,9 +1,24 @@
 import { placeCheckButton } from "./button-position.js";
 
+export const CHECKING_TEXT = "Checking\u2026";
+/** What the status says for each stage the backend reports. An unknown stage keeps the plain text. */
+export const STAGE_TEXT: Record<string, string> = {
+  fetching_source: "Checking\u2026 reading the source",
+  following_source: "Checking\u2026 looking for the study it cites",
+  finding_claims: "Checking\u2026 finding the claims",
+  comparing: "Checking\u2026 comparing with the source",
+};
+
+export function stageText(stage: string): string {
+  return Object.prototype.hasOwnProperty.call(STAGE_TEXT, stage) ? STAGE_TEXT[stage]! : CHECKING_TEXT;
+}
+
 export interface CheckStatus {
   element: HTMLElement;
   show(rect: { left: number; bottom: number }): void;
   hide(): void;
+  /** Say which stage the running check is in. Has no effect on whether the status is shown. */
+  setStage(stage: string): void;
 }
 
 export function createCheckStatus(doc: Document): CheckStatus {
@@ -33,7 +48,7 @@ export function createCheckStatus(doc: Document): CheckStatus {
 
   const span = doc.createElement("span");
   span.setAttribute("role", "status");
-  span.textContent = "Checking\u2026";
+  span.textContent = CHECKING_TEXT;
   shadow.appendChild(span);
 
   doc.body.appendChild(host);
@@ -41,6 +56,7 @@ export function createCheckStatus(doc: Document): CheckStatus {
   return {
     element: host,
     show(rect: { left: number; bottom: number }) {
+      span.textContent = CHECKING_TEXT;
       host.removeAttribute("hidden");
       host.style.display = "";
 
@@ -81,6 +97,9 @@ export function createCheckStatus(doc: Document): CheckStatus {
     hide() {
       host.setAttribute("hidden", "");
       host.style.display = "none";
+    },
+    setStage(stage: string) {
+      span.textContent = stageText(stage);
     },
   };
 }

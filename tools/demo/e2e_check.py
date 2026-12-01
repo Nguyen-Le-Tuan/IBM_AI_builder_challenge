@@ -116,10 +116,10 @@ class Run:
         if t_click is None:
             return {"error": "no Check button"}
 
-        def finished(waited):  # the backend answered and nothing was painted (a post with no findings)
-            reqs, _ = iehl.new_backend_requests(self.log, before)
-            return waited > 1.5 and any(r["method"] == "GET" and r["status"] == 200 for r in reqs)
-        elapsed, pt, status = iehl.wait_painted_watch_status(self.page, timeout=timeout, done=finished)
+        # The wait ends at the paint or at the extension's result line (every check that paints nothing
+        # now gets one, a failed check too). The backend log no longer says when a check is over: with
+        # checks in the background, GET answers 200 while the check still runs.
+        elapsed, pt, status = iehl.wait_painted_watch_status(self.page, timeout=timeout)
         time.sleep(0.6)
         status["visible_after_0.6s"] = iehl.status_state(self.page)["visible"]
         # What a user sees right after the check, before any click (E23, E26).
@@ -324,7 +324,8 @@ class Run:
             data = {"seen": st["seen"], "texts": st["texts"], "first_seen_s": st["first_seen_s"],
                     "below_checked_text": below, "status_rect": st["first_rect"], "checked_text_rect": sel,
                     "visible_at_first_paint": st["visible_at_paint"], "visible_after": st["visible_after_0.6s"],
-                    "ok": st["seen"] and st["texts"] == ["Checking\u2026"] and below
+                    "ok": st["seen"] and bool(st["texts"]) and all(t.startswith("Checking\u2026") for t in st["texts"])
+                          and below
                           and st["visible_at_paint"] is False and st["visible_after_0.6s"] is False}
         parts = dict(self.results.get("E15", {}).get("parts", {}))
         parts[part] = data
@@ -1129,7 +1130,7 @@ class Run:
         self.E15_part("backend_down", data={
             "seen": st["seen"], "texts": st["texts"], "samples": st["samples"], "visible_after_5s": st["visible_at_end"],
             "checked_text_rect": sel_rect,
-            "ok": st["visible_at_end"] is False and all(t == "Checking\u2026" for t in st["texts"])})
+            "ok": st["visible_at_end"] is False and all(t.startswith("Checking\u2026") for t in st["texts"])})
         c = iehl.card(self.page)
         pr = iehl.prompt_state(self.page)
         failed_line = iehl.result_line(self.page)

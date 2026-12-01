@@ -364,11 +364,6 @@ class Director:
             if iehl.result_line(self.page).get("visible"):
                 painted = pt   # nothing painted: the extension shows its result line instead
                 break
-            if done and t_done is None:
-                t_done = time.time()
-            if t_done is not None and time.time() - t_done > 2.0:
-                painted = pt   # the backend answered and nothing appeared
-                break
             time.sleep(0.05)
         time.sleep(0.4)
         reqs, _ = iehl.new_backend_requests(self.log, before)

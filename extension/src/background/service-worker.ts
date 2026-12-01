@@ -4,7 +4,7 @@ import {
   runCheck,
   BACKEND_BASE_URL,
   DEFAULT_POLL_INTERVAL_MS,
-  DEFAULT_MAX_POLLS,
+  CHECK_MAX_POLLS,
 } from "./relay.js";
 import type { RelayDeps } from "./relay.js";
 
@@ -69,13 +69,22 @@ export function handleMessage(
 }
 
 if (typeof chrome !== "undefined" && chrome.runtime?.id) {
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) =>
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) =>
     handleMessage(message, sendResponse, {
       fetch: (input, init) => fetch(input, init),
       baseUrl: BACKEND_BASE_URL,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       pollIntervalMs: DEFAULT_POLL_INTERVAL_MS,
-      maxPolls: DEFAULT_MAX_POLLS,
+      maxPolls: CHECK_MAX_POLLS,
+      onStage: (stage) => {
+        const tabId = sender.tab?.id;
+        if (typeof tabId !== "number") return;
+        chrome.tabs
+          .sendMessage(tabId, { type: "CHECK_STAGE", stage }, { frameId: sender.frameId ?? 0 })
+          .catch(() => {
+            // the page may be gone; the check itself goes on
+          });
+      },
     })
   );
   chrome.runtime.onInstalled.addListener(() => {
