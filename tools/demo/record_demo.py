@@ -1924,7 +1924,7 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
     s5 = starts.get("s5_card")
     poster_t = (s5 + 6.0) if s5 is not None else 1.0
     ff("-ss", f"{poster_t:.2f}", "-i", final, "-frames:v", "1", vdir / "poster.png")
-    meta = {"sha": sha, "origin_dev": branch_base, "model": a.model, "duration": total, "date": DATE,
+    meta = {"sha": sha, "branch": BRANCH, "origin_dev": branch_base, "model": a.model, "duration": total, "date": DATE,
             "rehearsal": REHEARSAL, "video": str(final),
             "checks_this_run": checks_run, "checks_total": checks_total, "work": str(work),
             "narr_events_wall": list(narr_events), "narration": timeline_lines, "audio": audio and {k: audio[k] for k in ("seconds", "voice_peak", "mix_peak")},
@@ -1940,8 +1940,24 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
         print(f"NOTE: the contest allows 3 minutes; this cut is {total:.1f}s. Use --skip also, or --rebuild with --drop.")
 
 
+def branch_of(sha: str) -> str:
+    """The branch a recorded commit belongs to: "dev" when origin/dev has it, else a local branch that does."""
+    git = ["git", "-C", str(iehl.REPO)]
+    if subprocess.run(git + ["merge-base", "--is-ancestor", sha, "origin/dev"]).returncode == 0:
+        return "dev"
+    names = subprocess.run(git + ["branch", "--contains", sha, "--format=%(refname:short)"],
+                           capture_output=True, text=True).stdout.split()
+    if not names:
+        raise SystemExit(f"no branch contains {sha}; the end card cannot name where the take was recorded")
+    night = [n for n in names if n.startswith("night/")]
+    return (night or names)[0]
+
+
 def rebuild(a, meta):
     """Re-cut a recorded take from its saved frames (no browser, no checks)."""
+    global BRANCH
+    # The end card names the branch the take was recorded from; a re-cut must not fall back to "dev".
+    BRANCH = meta.get("branch") or branch_of(meta["sha"])
     work = Path(meta["work"])
     frames = {}
     for name, sub in {"feed": "frames", "src": "frames_src", "real": "frames_real", **(meta.get("casts") or {})}.items():
