@@ -5,10 +5,10 @@ file per run under `bob_log/` (129 records on `main` at `f49503a`).
 
 ## 2026-12-01 — branch `night/claude-2026-12-01` — written by Claude (Anthropic)
 
-**Who asked.** Truyen Anh, in his Claude Code session, at about 01:30 ET on 2026-12-01: full access on a
-new branch that continues from the current version, to improve the app overnight. He reported that
-Le Tuan had agreed. Asked who should write the product code, he chose "Claude writes", knowing that the
-competition asks for a prototype "developed primarily using IBM Bob".
+**Who asked.** Truyen Anh, in a Claude Code session, at about 01:30 ET on 2026-12-01: full access on a
+new branch that continues from the current version, to improve the app overnight. Truyen Anh reported
+that Le Tuan had agreed. Asked who should write the product code, Truyen Anh chose "Claude writes",
+after being told that the competition asks for a prototype "developed primarily using IBM Bob".
 
 **Where it is.** A local branch, cut from `main` at `f49503a`. Nothing was pushed, merged or opened as a
 pull request. The team decides what, if anything, is merged, and how the project page describes it.
@@ -31,8 +31,8 @@ was written.
 | `extension/src/card/` | A finding listed under "Also flagged here" shows its lost-hop sentence; a long quote becomes a range text fragment in "Open evidence". |
 | `extension/src/background/` | The relay passes stage names to the page and polls for up to four minutes. |
 
-**Tests.** Backend 716 passed, extension 652 passed, fixture 232 passed, on this branch. Fifteen older tests
-that encoded the earlier behaviour were updated, each with a comment that says what changed and why.
+**Tests.** Backend 716 passed, extension 652 passed, fixture 232 passed, on this branch. Older tests that
+encoded the earlier behaviour were updated, each with a comment that says what changed and why.
 
 **Decisions this reverses or extends** (for the team to confirm or reject): the backend may now say
 `supported` (an older test forbade the word); a finding with an unverified quote is repaired where the
