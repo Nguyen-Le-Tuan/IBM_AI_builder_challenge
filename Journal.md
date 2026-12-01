@@ -84,7 +84,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
-| Build progress | `VERIFIED` 2026-11-30 (`dev` at bfbf93e, `main` at bbc21c2) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Five of the six `fix` rows of D-031 and its log line are merged into `dev`; B-06 (#130, PR #142) waits for a human. PR #140 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **Feature freeze: reopened until 23:59 ET on Nov 30 (D-032)**; it was the end of Nov 28 (D-025). |
+| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze is in force** since T72 merged at 23:45 ET on Nov 30; only `fix` work is allowed. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
 | Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
@@ -127,6 +127,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-031 | 2026-11-29 | **Planner question 26 answered: which bugs of the browser test of 2026-11-29 become `fix` rows, and the planner may label those rows `fix`.** Le Tuan answered in his Claude session after reading PR #125 (`docs/demo/e2e_report_2026-11-29.md`). Truyen Anh's Claude session ran that test on `dev` at a029030, after the freeze.<br>**(a) Rows named:** all six planned `fix` rows on #2, in the planner's order:<br>• B-01 (B1);<br>• B-03 (A1);<br>• B-02 (B1). Naming it also answers question 18: once the highlights are painted, the content script collapses the page's selection;<br>• B-07 (D1);<br>• B-06 (B1);<br>• B-05 (C1).<br>**(b) B-01 is fixed in the order of findings, as the planner's row says.** Among findings of equal priority, one whose `lost_at_hop` is a string comes first, then the painted order. No colour changes.<br>Truyen Anh's session proposed instead to show the lost-hop sentence in the "Also flagged here" line (lane D1). That is not chosen now, because the storyboard scene (§11, 0:50–1:20) needs the omission finding's own quotes and strip. It may follow if a take shows an omission finding under a finding of another colour.<br>**(c) One more `fix` row, after the six (lane A1).** When a check fails, the backend logs one line: a fixed message, the exception's class name and, for a provider error, the HTTP status number. It never logs post text, a request or response body, or the key (D-006).<br>Why: one check of the run answered 502 with no reason in the log, and a failure during the live demo must be diagnosable. The planner had left this out as not a bug of an accepted feature; Le Tuan counts it as a fix of the error handling of T36 and T43.<br>**(d) Delegation, question 26 (b).** The B2 planner adds `fix` to each issue it writes from a row a member has named on #2, and says so in its approval comment, for example "`fix` added by the B2 planner (D-031)". It never does so for a row no member named. This part is in force once this row is on `main`; until then a member adds `fix` by hand. | Le Tuan | `DECIDED` |
 | D-032 | 2026-11-30 | **The feature freeze is reopened until 23:59 ET on 2026-11-30.** Le Tuan reopened it in his Claude session on 2026-11-30. The aim is to build more of the planned scope before the final re-test and video. It replaces the freeze date of D-025 (the end of 2026-11-28 ET); IBM's deadline is unchanged (Dec 2, 5 PM ET).<br>**(a) Until 23:59 ET on 2026-11-30** (2026-12-01T04:59Z), the B2 planner may approve issues without `fix`, but only for rows a member names on #2 for this decision. After that time only `fix` issues and pull requests are allowed again (D-025, `AGENTS.md` §5).<br>**(b) Scope.** A named row must sit inside the scope that §2 already records as `DECIDED`, or come with its own new §2 row. For example, a Granite adapter needs a row that reverses D-029 (b).<br>**(c) Not decided by this row:** which rows, and who writes the code when a lane's Bob has no Bobcoins left. IBM Bob stays the coding worker. Product code written by a Claude session would need its own §2 row and an honest record (`CLAUDE.md`). Each member first reports their remaining Bobcoins. | Le Tuan | `DECIDED` |
 | D-033 | 2026-11-30 | **How D-032's work runs tonight.** Lanes move to Brian's and Lok Sang's laptops, Le Tuan's Claude session plans, and Granite returns as an optional provider. Le Tuan decided this in his Claude session on 2026-11-30, after Lok Sang reported 35 Bobcoins left and Brian 39.08 of 50 (Bob Shell `/status`). Le Tuan and Truyen Anh cannot keep their laptops running tonight, and Truyen Anh's Claude Max ends at 10 PM ET.<br>**(a) Lanes, until 23:59 ET.**<br>• Brian's laptop runs lanes A1 and C1, and Lok Sang's runs B1 and D1, each on its owner's Bobcoins.<br>• Both apply a local, uncommitted edit to `tools/agents/config.sh`: A1's login becomes `brian-chin22`, B1's becomes `thehonoured1`, and `REVIEWER_LOGINS` adds `thehonoured1`. They undo it after the freeze.<br>• Le Tuan and Truyen Anh run no loop tonight.<br>**(b) Review.** Lok Sang's laptop runs `reviewer_loop.sh` with Lok Sang's own Claude Code or Codex. It merges PASS pull requests into `dev`, as before.<br>**(c) Planning, delegated.** The B2 planner is offline, so Le Tuan's Claude session writes tonight's issues from the rows in (d).<br>• A fresh subagent checks each issue against the planner's checklist.<br>• Le Tuan's session labels each checked issue `approved`, by Le Tuan's delegation (as D-010 did for source selection). Each approval comment says so.<br>**(d) Rows, by priority:**<br>• B-06 (#130), unblocked by removing its `needs-human` label;<br>• a status line after each check (B1);<br>• a fixture post whose source page is missing, for the "Source unavailable" scene (C1);<br>• a Granite provider through a local Ollama server (A1);<br>• Granite Guardian as an optional second groundedness check, off by default (A1).<br>If time allows: PDF source text with `pypdf` instead of Docling (A1), a backend Dockerfile (A1), and Chrome Web Store packaging (B1).<br>**(e) Granite.** This reverses D-029 (b) for an optional provider only. Groq and `openai/gpt-oss-120b` stay the default (D-029 (a), D-030). D-016 (d) still holds.<br>**(f) A safety tag.** `demo-safe-2026-11-30` marks `dev` at bfbf93e, with B-01 fixed. If tonight's work breaks something, the video can be recorded from this known-good commit. | Le Tuan | `DECIDED` |
+| D-034 | 2026-11-30 | **The feature freeze is extended for T72 (#152) only, until it merges into `dev`.** Le Tuan decided at 23:38 ET in his Claude session: "cứ dời cho đến khi nào xong, không bỏ" ("keep moving it until it is done; do not drop it"). No other row is reopened. Granite Guardian (T73, T74) is not covered. T72 merged at 23:45 ET (PR #157), before 23:59 ET, so the extension was not needed. Since then only `fix` work is allowed (D-025, D-032). | Le Tuan | `DECIDED` |
 
 ---
 
@@ -1822,3 +1823,47 @@ The rest (mobile, images and video, posts without links) should be stated as pos
   - whether Granite and Granite Guardian run through Ollama as the issues describe (`HYPOTHESIS` until someone runs them).
 
 **Plan updates.** §2: D-033 added, and D-029 (b) is marked superseded for an optional Granite provider. §3–§14 unchanged.
+
+### 2026-11-30 — Le Tuan (+ Claude) — The reopened freeze: what was built (D-034)
+
+- **Who ran what.**
+  - Lok Sang started no loop. Brian ran lanes A1, B1 and C1, and from about 20:00Z the reviewer with Claude Code, all on his laptop. He used the local `config.sh` edit of D-033 (a), with B1's login set to his own.
+  - Le Tuan's session wrote and approved the issues (D-033 (c)). A fresh subagent checked each brief and simulated it on a copy of `dev` before approval.
+  - The first checks found real defects in four briefs (T69, T71, T72, T73): a real model id in tests, untestable criteria, wrong facts about `FakeProvider`, and a row that no member had named (T72 then got its row on #2).
+- **Merged into `dev`:**
+
+  | Row | Issue | PR | Merge | Bobcoins (`bob_log/`) |
+  |---|---|---|---|---|
+  | T70, post p12 with a missing source | #145 | #149 | by hand, no review | 0.35 |
+  | T71, optional Ollama provider | #146 | #151 | by hand, no review | 0.78 |
+  | T69, the result line | #147 | #153 | reviewer PASS | 1.50 + 1.79 |
+  | T75, backend Dockerfile | #154 | #155 | reviewer PASS | 0.62 + 0.42 |
+  | T72, post p13 (70 vs 7 percent) | #152 | #157 | reviewer PASS | 0.92 |
+
+  - The merged runs cost 6.37 Bobcoins in all. The failed T73 runs are not in `bob_log/`, so the real total is higher.
+  - B-06 (#142) had been merged by hand the same afternoon, with a FAIL review on its test file; #130 was closed afterwards.
+  - CI passed on `dev` at 3f6084a.
+- **Not built.** Granite Guardian: T73 (#148) and T74 (#150).
+  - #148 went `needs-human` twice: 8 Bob runs and no pull request. Its cause was not seen.
+  - Le Tuan first set a drop deadline of 23:30 ET, then asked to wait. Both issues are still open.
+- **What hand merges cost.** Brian merged #142, #149 and #151 into `dev` by hand before the reviewer ran.
+  - **What went wrong.** A hand merge leaves the issue open. So the worker resumed #145 as "claimed, no open pull request" and ran Bob 4 more times.
+  - **The knock-on effect.** Those runs, and the failed T73 runs, left uncommitted changes in the lane worktrees (`…-A1` on the T73 branch, `…-C1` on the T70 branch). Every later issue on those lanes stopped while preparing the worktree, before Bob ran: T75 four times, T72 once. This went on until Brian stashed the changes and removed the issues' attempt counters, on Le Tuan's session's advice.
+  - **Lesson (`RECOMMENDED`).** Only the reviewer merges into `dev`. If a human merges, close the issue at once. A loop that says "uncommitted changes … a human cleans it up" needs a `git stash` in that worktree before anything else.
+- **#60 merged into `main`.** Brian approved and merged it at 19:37Z, although the team had agreed on 2026-11-29 to leave it until after Dec 2. Truyen Anh's review had found no bug, and the loops ran after it. It is not reverted.
+- **Also on `main` today:**
+  - #140 (`dev` with B-01 and B-06), merged with a merge commit;
+  - #143 (drafts of the project page and slides);
+  - #144 (D-032, D-033).
+- **D-034.** At 23:38 ET Le Tuan extended the freeze for T72 only. T72 merged at 23:45 ET, so the extension was not used. The freeze has been in force since.
+
+**Open.**
+- Granite Guardian (#148, #150): close them, or keep them for after Dec 2. Le Tuan decides.
+- PR #158 (`dev` → `main`): needs a review by a member other than Le Tuan, and a merge commit. A human reads #151 (T71), because no reviewer saw it.
+- The browser re-test and the final demo scenes with prompt v3 (PR #156), on `dev` at 3f6084a.
+- The submission: project page, slides, video, certificates for all four members, and publishing.
+
+**Plan updates.**
+- §1: the build-progress row is rewritten for 2026-12-01.
+- §2: D-034 is added.
+- §3–§14 are unchanged.
