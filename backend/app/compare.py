@@ -23,7 +23,7 @@ from app.quotes import utf16_span
 from app.schemas import Finding, Span
 
 COMPARE_TASK = "compare"
-COMPARE_PROMPT_VERSION = "compare-v2"
+COMPARE_PROMPT_VERSION = "compare-v3"
 MAX_FINDINGS = 6
 TYPE_COLORS: dict[str, str] = {
     "causality_strengthened": "changed",
@@ -63,6 +63,8 @@ Compare the claim with the passages. Report each place where the claim differs f
 Use a "contradicted" type only when a passage explicitly states something incompatible with the claim. If the conflict is only implied, use a weaker type. When a passage states a different number for the same quantity, that is explicit: use quantity_contradicted, not quantity_altered.
 
 Report each difference once. Never give two findings of the same type for the same words of the claim.
+
+Silence is not a difference. If the passages simply do not mention something the claim says (a name, an authority, a detail), report nothing for it: it is neither changed nor contradicted.
 
 For each finding give "type"; "post_quote", copied exactly from the claim, as short as possible; "doc_id" of the passage; "source_quote", copied exactly from that passage; and a short "explanation" in one sentence. For population_omitted and condition_omitted, also give a short "context_note", such as "Study population: mice.".
 

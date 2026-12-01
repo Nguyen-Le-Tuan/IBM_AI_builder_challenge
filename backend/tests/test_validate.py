@@ -437,3 +437,24 @@ def test_quote_that_is_nowhere_is_still_downgraded():
     f = make(source_quote="MOCK words that no document has at all")
     out = validate([f], SOURCES)
     assert out[0].color == "not_found" and out[0].source_quote_verified is False
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): only a contradicted quantity may be Coral
+# ---------------------------------------------------------------------------
+
+
+def test_unconfirmable_contradiction_is_shown_as_changed():
+    """MOCK: a 'fact_contradicted' finding cannot be confirmed by numbers, so it is not shown as Coral."""
+    f = make(type="fact_contradicted", color="contradicts")
+    out = validate([f], SOURCES)
+    assert len(out) == 1 and out[0].color == "changed" and out[0].type == "fact_contradicted"
+    assert out[0].source_quote_verified is True
+
+
+def test_contradicted_quantity_with_distinct_numbers_stays_coral():
+    """MOCK: the post says 50%, the source 15%: the contradiction is confirmed and stays Coral."""
+    f = make(type="quantity_contradicted", color="contradicts", post_quote="a 50% effect",
+             source_quote="The effect was 15% in the treated group.")
+    out = validate([f], SOURCES)
+    assert len(out) == 1 and out[0].color == "contradicts"

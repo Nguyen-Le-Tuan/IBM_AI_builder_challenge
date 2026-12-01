@@ -86,6 +86,12 @@ def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[F
             if not post_numbers or not source_numbers or post_numbers == source_numbers:
                 continue
 
+        # 6b. "Contradicts source" is the costliest label to get wrong (Journal section 5, rule 1), and only
+        #     a contradicted quantity can be confirmed here, by its numbers. Any other contradiction the
+        #     model reports is shown as "changed": the reader still sees both wordings side by side.
+        elif f.color == "contradicts":
+            f = f.model_copy(update={"color": "changed"})
+
         # 7. Verified.
         result.append(f.model_copy(update={"source_quote_verified": True}))
 

@@ -145,7 +145,7 @@ def test_one_changed_finding_annotation():
     assert f.explanation == "MOCK: association, not causation."
 
     # Trace
-    assert ann.trace.prompt_version == "compare-v2"
+    assert ann.trace.prompt_version == "compare-v3"
 
 
 # ---------------------------------------------------------------------------
@@ -186,13 +186,16 @@ def test_provider_fetcher_call_counts():
 # ---------------------------------------------------------------------------
 
 def test_contradiction_color_and_verdict():
-    """direction_contradicted type gives color='contradicts' and verdict='contradicted'."""
+    """Night branch 2026-12-01: a direction_contradicted finding cannot be confirmed mechanically, so it is
+    shown as 'changed' and the verdict is 'not_established'. Before, it gave 'contradicts' / 'contradicted'.
+    A contradicted quantity, confirmed by its numbers, still does (see tests/test_validate.py)."""
     ann = run_check("chk_t", POST, URL, _provider_contradicts(), _good_fetcher())
 
     claim = ann.claims[0]
-    assert claim.verdict == "contradicted"
+    assert claim.verdict == "not_established"
     assert len(claim.findings) == 1
-    assert claim.findings[0].color == "contradicts"
+    assert claim.findings[0].color == "changed"
+    assert claim.findings[0].type == "direction_contradicted"
 
 
 # ---------------------------------------------------------------------------
