@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Mapping
 
-from app.quotes import quote_in_source
+from app.quotes import quote_in_source, source_wording
 from app.schemas import Finding
 
 NUMBER_PATTERN = r"\d+(?:[.,]\d+)*"
@@ -39,6 +39,18 @@ def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[F
 
         # 3. Verbatim check.
         found = quote_in_source(f.source_quote, source_texts[f.source_doc])
+
+        # 3b. Repair, never invent. A quote that differs from the source only in letter case, or that
+        #     the model cut short with an ellipsis, is replaced by the source's own wording. A quote
+        #     that is in another document of the chain is attributed to that document.
+        if not found:
+            order = [f.source_doc] + [d for d in source_texts if d != f.source_doc]
+            for doc_id in order:
+                wording = source_wording(f.source_quote, source_texts[doc_id])
+                if wording is not None:
+                    f = f.model_copy(update={"source_quote": wording, "source_doc": doc_id})
+                    found = True
+                    break
 
         # 4. Not found + omission — drop.
         if not found and f.anchor_reason == "omission":

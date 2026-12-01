@@ -52,6 +52,37 @@ def quote_in_source_any_case(quote: str, source_text: str) -> bool:
 
 
 
+ELLIPSES = ("...", "\u2026")
+MIN_REPAIRED_QUOTE = 20   # characters: a shorter repaired quote proves too little
+
+
+def source_wording(quote: str, source_text: str) -> Optional[str]:
+    """Return the source's own wording of *quote*, or None when the source does not have it.
+
+    The quote is accepted when, after normalisation, it is in the source as written or with other
+    letter case. A model often ends a long quote with an ellipsis: then the part before it is used,
+    if it is long enough. The returned text is cut from the normalised source, so it is verbatim.
+    """
+    norm_source = normalize_text(source_text)
+    wanted = normalize_text(quote)
+    trimmed = False
+    for mark in ELLIPSES:
+        if wanted.endswith(mark):
+            wanted = wanted[: -len(mark)].rstrip()
+            trimmed = True
+    if not wanted or (trimmed and len(wanted) < MIN_REPAIRED_QUOTE):
+        return None
+    at = norm_source.find(wanted)
+    if at == -1:
+        low_source, low_wanted = norm_source.lower(), wanted.lower()
+        if len(low_source) != len(norm_source) or len(low_wanted) != len(wanted):
+            return None
+        at = low_source.find(low_wanted)
+    if at == -1:
+        return None
+    return norm_source[at : at + len(wanted)]
+
+
 def find_span(text: str, quote: str, occurrence: int = 0) -> Optional[Span]:
     """Find *quote* in *text* exactly and return a code-point Span.
 

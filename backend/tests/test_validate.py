@@ -120,10 +120,13 @@ def test_not_found_downgraded():
 
 
 def test_not_found_case_sensitive():
-    # MOCK: capital W — case counts; must be downgraded
+    # MOCK: capital W. Until 2026-12-01 this was downgraded to not_found. The night branch gives the
+    # finding the source's own wording instead, because the words are in the source.
     result = validate([make(source_quote="Was associated with")], SOURCES)
     assert len(result) == 1
-    assert result[0].color == "not_found"
+    assert result[0].color == "changed"
+    assert result[0].source_quote == "was associated with"
+    assert result[0].source_quote_verified is True
 
 
 # ---------------------------------------------------------------------------
@@ -397,3 +400,40 @@ def test_match_with_a_number_missing_from_the_quote_is_dropped():
     ok = make(type="matches_source", color="matches", post_quote="a 15% effect",
               source_quote="The effect was 15% in the treated group.")
     assert len(validate([ok], SOURCES)) == 1
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): repairing a quote, never inventing one
+# ---------------------------------------------------------------------------
+
+
+def test_quote_with_other_letter_case_gets_the_source_wording():
+    """MOCK: 'in aged mice, daily coffee' is in the source as 'In aged mice, daily coffee'."""
+    f = make(source_quote="in aged mice, daily coffee was associated")
+    out = validate([f], SOURCES)
+    assert len(out) == 1 and out[0].source_quote_verified is True and out[0].color == "changed"
+    assert out[0].source_quote == "In aged mice, daily coffee was associated"
+
+
+def test_quote_cut_short_with_an_ellipsis_is_trimmed():
+    """MOCK: the model ended the quote with '...'; the part before it is in the source."""
+    f = make(source_quote="daily coffee was associated with a lower ...")
+    out = validate([f], SOURCES)
+    assert out[0].source_quote == "daily coffee was associated with a lower" and out[0].source_quote_verified is True
+    short = make(source_quote="daily coffee...")
+    assert validate([short], SOURCES)[0].color == "not_found"
+
+
+def test_quote_from_another_document_is_attributed_to_it():
+    """MOCK: the finding names d2, but only d1 has the words."""
+    texts = {"d2": SOURCE, "d1": "MOCK article. Coffee drinkers were followed for ten years in this cohort."}
+    f = make(source_quote="Coffee drinkers were followed for ten years")
+    out = validate([f], texts)
+    assert out[0].source_doc == "d1" and out[0].source_quote_verified is True
+
+
+def test_quote_that_is_nowhere_is_still_downgraded():
+    """MOCK: nothing is repaired when no document has the words."""
+    f = make(source_quote="MOCK words that no document has at all")
+    out = validate([f], SOURCES)
+    assert out[0].color == "not_found" and out[0].source_quote_verified is False

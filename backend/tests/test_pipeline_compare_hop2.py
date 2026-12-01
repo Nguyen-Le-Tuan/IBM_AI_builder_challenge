@@ -280,7 +280,9 @@ def test_non_omission_finding_no_lost_at_hop():
 # ---------------------------------------------------------------------------
 
 def test_d2_finding_with_d1_quote_not_found():
-    """d2 finding with a source_quote that is in d1 but not d2 → not_found, not verified, no hop."""
+    """Night branch 2026-12-01: a d2 finding whose quote is only in d1 is attributed to d1 and verified.
+
+    Before, it was downgraded to not_found. The words are verbatim in d1, so the card can show them."""
     compare_answer = json.dumps({
         "findings": [{
             "type": "causality_strengthened",
@@ -296,13 +298,16 @@ def test_d2_finding_with_d1_quote_not_found():
     claim = ann.claims[0]
     assert len(claim.findings) == 1
     finding = claim.findings[0]
-    assert finding.color == "not_found"
-    assert finding.source_quote_verified is False
+    assert finding.source_doc == "d1"
+    assert finding.color == "changed"
+    assert finding.source_quote_verified is True
     assert finding.lost_at_hop is None
 
 
 def test_omit_d2_quote_only_in_d1_dropped():
-    """OMIT_D2 with source_quote only in d1 (not d2): unverified omission is dropped."""
+    """Night branch 2026-12-01: an omission finding whose quote is only in d1 is attributed to d1 and kept.
+
+    Before, it was dropped as unverified. A d1 omission is lost at the post step."""
     compare_answer = json.dumps({
         "findings": [{
             "type": "population_omitted",
@@ -317,8 +322,11 @@ def test_omit_d2_quote_only_in_d1_dropped():
     ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
 
     claim = ann.claims[0]
-    # Unverified omission is dropped
-    assert len(claim.findings) == 0
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.source_doc == "d1"
+    assert finding.source_quote_verified is True
+    assert finding.lost_at_hop == "d1\u2192post"
 
 
 # ---------------------------------------------------------------------------
