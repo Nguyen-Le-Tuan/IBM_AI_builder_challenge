@@ -165,7 +165,8 @@ JS_CARD = r"""
                   items: Array.from(also.querySelectorAll('[data-ieh-also-item]')).map(li => ({
                     icon: (li.querySelector('.card-also-icon') || {}).textContent || null,
                     label: (li.querySelector('.card-also-label') || {}).textContent || null,
-                    note: (li.querySelector('.card-also-note') || {}).textContent || null}))} : null,
+                    note: (li.querySelector('.card-also-note') || {}).textContent || null,
+                    lost_hop: (li.querySelector('[data-ieh-also-lost-hop]') || {}).textContent || null}))} : null,
     parts: {post: R(q('.card-post')), source: R(q('.card-source')), verdict: R(q('[data-ieh-verdict]')),
             chain: R(q('[data-ieh-chain]')), lost_hop: R(q('[data-ieh-lost-hop]')), header: R(q('.card-header'))},
     copy_button: btn ? btn.textContent : null,

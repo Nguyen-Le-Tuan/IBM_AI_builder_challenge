@@ -1825,7 +1825,7 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
             "checks_this_run": checks_run, "checks_total": checks_total, "work": str(work),
             "narr_events_wall": list(narr_events), "narration": timeline_lines, "audio": audio and {k: audio[k] for k in ("seconds", "voice_peak", "mix_peak")},
             "models": [a.model + " via Groq"] + list(models), "real_scene": real_scene,
-            "casts": {"feed": "frames", "src": "frames_src"},
+            "casts": {"feed": "frames", "src": "frames_src", "real": "frames_real"},
             "timeline": timeline, "scenes": scenes, "captions": captions,
             "capture": "tools/demo/capture.py: CDP Page.captureScreenshot JPEG q92, 1280x720 CSS px "
                        "at device scale 1.5 -> 1920x1080 device px"}
@@ -1840,7 +1840,7 @@ def rebuild(a, meta):
     """Re-cut a recorded take from its saved frames (no browser, no checks)."""
     work = Path(meta["work"])
     frames = {}
-    for name, sub in (meta.get("casts") or {"feed": "frames"}).items():
+    for name, sub in {"feed": "frames", "src": "frames_src", "real": "frames_real", **(meta.get("casts") or {})}.items():
         idx = work / sub / "index.jsonl"
         if idx.exists():
             frames[name] = [(e["t"], work / sub / e["f"]) for e in map(json.loads, idx.read_text().splitlines())]

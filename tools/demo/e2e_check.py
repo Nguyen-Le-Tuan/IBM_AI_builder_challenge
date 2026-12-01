@@ -684,9 +684,12 @@ class Run:
             c = iehl.card(self.page)
             if c:
                 also = [(i["label"], i["note"]) for i in ((c.get("also") or {}).get("items") or [])]
+                listed_hops = [[i["note"], i.get("lost_hop")] for i in ((c.get("also") or {}).get("items") or [])
+                               if i.get("lost_hop")]
                 key = (c["label"], c["post_quote"], c["note"], tuple(also))
                 if key not in cards:
                     cards[key] = {"label": c["label"], "post_quote": c["post_quote"], "note": c["note"],
+                                  "listed_hops": listed_hops,
                                   "lost_hop": c["lost_hop"], "chain": c["chain"], "also": also, "at": [x, y],
                                   "seen_in": [how],
                                   "screenshot": self.shot(tid, f"{label}-sweep{len(cards)}")}
@@ -719,10 +722,13 @@ class Run:
                 continue
             note = f.get("explanation") or f.get("context_note")
             shown = [c for c in cards if c.get("lost_hop") and c["note"] == note]
+            # Since the night branch a listed finding carries its sentence too ("Also flagged here").
+            listed = [h[1] for c in cards for h in c.get("listed_hops", []) if h[0] == note]
+            sentence = shown[0]["lost_hop"] if shown else (listed[0] if listed else None)
             lost.append({"type": f["type"], "lost_at_hop": f["lost_at_hop"],
                          "right_per_fixture_text": iehl.lost_hop_is_right(ann, f),
-                         "sentence_shown": shown[0]["lost_hop"] if shown else None,
-                         "sentence_matches_value": bool(shown) and shown[0]["lost_hop"] == LOST_TEXT.get(f["lost_at_hop"]),
+                         "sentence_shown": sentence, "shown_in": "main card" if shown else ("list" if listed else None),
+                         "sentence_matches_value": sentence is not None and sentence == LOST_TEXT.get(f["lost_at_hop"]),
                          "screenshot": shown[0]["screenshot"] if shown else None})
         self.reach[purpose] = {"reach": reach, "cards": cards, "lost": lost, "findings": len(reach)}
 
