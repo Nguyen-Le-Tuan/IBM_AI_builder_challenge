@@ -1132,6 +1132,7 @@ class Run:
             "ok": st["visible_at_end"] is False and all(t == "Checking\u2026" for t in st["texts"])})
         c = iehl.card(self.page)
         pr = iehl.prompt_state(self.page)
+        failed_line = iehl.result_line(self.page)
         s = self.shot("E12", "backend-down")
         # page still works: a new selection shows the button again
         self.page.mouse.click(1400, 20)
@@ -1140,7 +1141,9 @@ class Run:
         b = iehl.check_button(self.page)
         new_console = self.s.console[n_err:]
         ok = not pt["items"] and c is None and b is not None and not [m for m in new_console if m["type"] == "pageerror"]
+        self.results.setdefault("_v3", {})["failed_line"] = failed_line
         self.record("E12", "PASS" if ok else "FAIL",
+                    f"result line after the failed check: {failed_line.get('text')!r} (visible {failed_line.get('visible')}); "
                     f"painted={len(pt['items'])}, card={c is not None}, prompt visible={bool(pr and pr['visible'])}, "
                     f"page still selects and shows Check={b is not None}; new console messages: "
                     f"{[m['text'][:80] for m in new_console]}", screenshot=s)

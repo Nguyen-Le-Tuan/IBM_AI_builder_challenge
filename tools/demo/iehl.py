@@ -25,7 +25,7 @@ FEED = "http://127.0.0.1:8100/"
 FEED_ORIGIN = "http://127.0.0.1:8100"
 BACKEND = "http://127.0.0.1:8000"
 SOURCES_ORIGIN = "http://127.0.0.1:8200"
-BUDGET = 40  # model checks for one whole job (prompt v3; v2 allowed 50); one ledger per --out folder
+BUDGET = int(os.environ.get("IEHL_BUDGET", "40"))  # model checks for one job (v3: 40; v2: 50); one ledger per --out folder
 # Background colours of the extension's highlights (extension/src/content/highlights.ts), for pixel checks.
 HIGHLIGHT_RGB = {"matches": (0xD5, 0xF2, 0xE1), "changed": (0xFC, 0xEB, 0xC0), "contradicts": (0xFA, 0xD7, 0xCF),
                  "time_mismatch": (0xE6, 0xE0, 0xF8), "not_found": (0xE5, 0xE9, 0xEE)}
@@ -702,8 +702,14 @@ def expected_open_href(finding, source_url):
     from urllib.parse import quote
     q = (finding.get("source_quote") or "").strip()
     if finding.get("source_quote_verified") is True and q:
-        enc = quote(q, safe="!~*'()").replace("-", "%2D")  # encodeURIComponent, then "-" escaped
-        return source_url + ("" if "#" in source_url else "#") + ":~:text=" + enc
+        def enc(part):  # encodeURIComponent, then "-" escaped
+            return quote(part, safe="!~*'()").replace("-", "%2D")
+        words = q.split()
+        if len(words) >= 9:   # night branch 2026-12-01: a long quote is a range, first 4 words to last 4
+            frag = enc(" ".join(words[:4])) + "," + enc(" ".join(words[-4:]))
+        else:
+            frag = enc(q)
+        return source_url + ("" if "#" in source_url else "#") + ":~:text=" + frag
     return source_url
 
 

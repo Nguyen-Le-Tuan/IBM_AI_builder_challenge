@@ -5,7 +5,7 @@ import type { Annotation } from "../shared/annotation.js";
 import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
-import { createResultLine, resultMessage } from "./result-line.js";
+import { createResultLine, resultMessage, FAILED_MESSAGE } from "./result-line.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
@@ -107,6 +107,46 @@ export function initContentScript(
     if (pressId === pressCounter) checkStatus.hide();
   }
 
+  // The range and the text of the result line that is shown, so that it can follow the page on scroll.
+  let resultRoot: Range | null = null;
+  let resultText: string | null = null;
+
+  function placeResult(): void {
+    if (resultRoot === null || resultText === null) return;
+    let rect = { left: 0, bottom: 0 };
+    try {
+      const r = resultRoot.getBoundingClientRect();
+      rect = { left: r.left, bottom: r.bottom };
+    } catch {
+      // keep the zero rectangle
+    }
+    resultLine.show(rect, resultText);
+  }
+
+  function showResult(root: Range, message: string): void {
+    try {
+      resultRoot = root;
+      resultText = message;
+      placeResult();
+    } catch {
+      // ignore a failure of the result line
+    }
+  }
+
+  function hideResult(): void {
+    resultRoot = null;
+    resultText = null;
+    try { resultLine.hide(); } catch { /* ignore */ }
+  }
+
+  function handleScroll(): void {
+    try {
+      if (resultLine.isShown()) placeResult();
+    } catch {
+      // ignore
+    }
+  }
+
   function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
@@ -121,10 +161,14 @@ export function initContentScript(
           (response: unknown) => {
             endStatus(pressId);
             try {
-              if (highlightDeps === null) return;
               if (pressId !== pressCounter) return;
               const annotation = annotationFromResponse(response);
-              if (annotation === null) return;
+              if (annotation === null) {
+                // The check did not finish: say so, instead of leaving the reader with nothing.
+                showResult(root, FAILED_MESSAGE);
+                return;
+              }
+              if (highlightDeps === null) return;
               if (root.toString() !== text) return;
               paintedList = paintAnnotation(root, annotation, highlightDeps);
               try {
@@ -148,14 +192,7 @@ export function initContentScript(
               try {
                 const msg = resultMessage(annotation);
                 if (msg !== null && paintedList.length === 0) {
-                  let rect = { left: 0, bottom: 0 };
-                  try {
-                    const r = root.getBoundingClientRect();
-                    rect = { left: r.left, bottom: r.bottom };
-                  } catch {
-                    // keep the zero rectangle
-                  }
-                  resultLine.show(rect, msg);
+                  showResult(root, msg);
                 }
               } catch {
                 // ignore a failure of the result line
@@ -171,6 +208,7 @@ export function initContentScript(
           },
           () => {
             endStatus(pressId);
+            if (pressId === pressCounter) showResult(root, FAILED_MESSAGE);
           }
         );
       } else {
@@ -213,7 +251,7 @@ export function initContentScript(
     // 6. Hide the Check button and the state of an earlier check.
     checkButton.hide();
     checkStatus.hide();
-    try { resultLine.hide(); } catch { /* ignore */ }
+    hideResult();
 
     // 7. If a link was found, or there is no prompt, send at once.
     if (sourceUrl !== null || prompt === null) {
@@ -239,7 +277,7 @@ export function initContentScript(
     // Ignore events originating from the check button host itself
     if (event.target === checkButton.element) return;
 
-    try { resultLine.hide(); } catch { /* ignore */ }
+    hideResult();
 
     const sel = doc.getSelection();
     if (!sel || sel.rangeCount === 0) {
@@ -272,6 +310,7 @@ export function initContentScript(
   doc.addEventListener("mouseup", handleSelectionEvent);
   doc.addEventListener("keyup", handleSelectionEvent);
   doc.addEventListener("selectionchange", handleSelectionChange);
+  doc.addEventListener("scroll", handleScroll, true);
 
   return {
     kept() {

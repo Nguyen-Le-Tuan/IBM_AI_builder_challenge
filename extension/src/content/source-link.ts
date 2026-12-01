@@ -1,4 +1,6 @@
 export const MAX_SOURCE_LINK_CLIMB = 6;
+/** Attributes in which some pages keep a post's outbound address on a container element. */
+export const LINK_ATTRIBUTES = ["content-href", "data-href", "data-url"];
 
 /**
  * Returns the absolute address of the first qualifying cross-origin http(s)
@@ -79,13 +81,38 @@ export function findSourceUrl(
       // Stop after an article (post boundary).
       if (localName === "article" || role === "article") return null;
 
-      el = elem.parentElement ?? null;
+      el = elem.parentElement ?? shadowHostOf(elem);
     }
 
     return null;
   } catch {
     return null;
   }
+}
+
+/** The host element of the shadow tree that `elem` is the top of, or null. */
+function shadowHostOf(elem: Element): Element | null {
+  try {
+    const root = (elem as unknown as { getRootNode?: () => unknown }).getRootNode?.() as
+      { host?: unknown } | undefined;
+    const host = root?.host as (Element | undefined);
+    return host !== undefined && host !== null && host.nodeType === 1 ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+function qualifying(value: string | null | undefined, pageOrigin: string, pageUrl: string): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(value, pageUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (parsed.origin === pageOrigin) return null;
+  return parsed.href;
 }
 
 /**
@@ -123,6 +150,12 @@ function searchElement(
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
     if (parsed.origin === pageOrigin) continue;
     return parsed.href;
+  }
+
+  // No link inside: some pages keep the post's outbound address in an attribute of the container.
+  for (const name of LINK_ATTRIBUTES) {
+    const found = qualifying(elem.getAttribute(name), pageOrigin, pageUrl);
+    if (found !== null) return found;
   }
 
   return null;
