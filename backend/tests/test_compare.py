@@ -628,9 +628,9 @@ def test_no_claim_text_in_error():
 def test_constants():
     """Check MAX_FINDINGS, COMPARE_PROMPT_VERSION, OMISSION_TYPES, COMPARE_SYSTEM."""
     assert MAX_FINDINGS == 6
-    assert COMPARE_PROMPT_VERSION == "compare-v2"
+    assert COMPARE_PROMPT_VERSION == "compare-v3"
     assert OMISSION_TYPES == {"population_omitted", "condition_omitted"}
-    assert len(COMPARE_SYSTEM) == 3121
+    assert len(COMPARE_SYSTEM) == 3311
     assert COMPARE_SYSTEM.startswith("You help a reader see where")
     assert COMPARE_SYSTEM.endswith('"explanation": "..."}]}')
     assert not COMPARE_SYSTEM.endswith("\n")
