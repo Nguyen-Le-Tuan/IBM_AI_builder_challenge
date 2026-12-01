@@ -606,18 +606,18 @@ def test_rate_limit_then_success():
     provider, seen = _rate_limit_provider([429, 429, 200], waits)
     assert provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK")) == "MOCK answer"
     assert len(seen) == 3
-    assert waits == [2.0, 5.0]
+    assert waits == [3.0, 8.0]
 
 
 def test_rate_limit_gives_up():
-    """MOCK: 429 every time gives a ProviderError with status 429 after four requests."""
+    """MOCK: 429 every time gives a ProviderError with status 429 after five requests."""
     waits: list[float] = []
     provider, seen = _rate_limit_provider([429], waits)
     with pytest.raises(ProviderError) as info:
         provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
     assert info.value.status_code == 429
-    assert len(seen) == 4
-    assert waits == [2.0, 5.0, 12.0]
+    assert len(seen) == 5
+    assert waits == [3.0, 8.0, 15.0, 20.0]
 
 
 def test_rate_limit_honours_retry_after_with_a_cap():

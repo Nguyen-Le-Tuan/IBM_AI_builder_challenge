@@ -20,7 +20,7 @@ from app.provider import Provider, ProviderError, ProviderRequest
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_TIMEOUT_SECONDS = 30.0
 RATE_LIMIT_STATUS = 429
-RATE_LIMIT_WAITS = (2.0, 5.0, 12.0)   # seconds before the 2nd, 3rd and 4th try
+RATE_LIMIT_WAITS = (3.0, 8.0, 15.0, 20.0)   # seconds before the 2nd to 5th try: a per-minute limit clears in that time
 RATE_LIMIT_MAX_WAIT = 20.0
 SCHEMA_INSTRUCTION = "Answer with one JSON object that matches this JSON Schema:"
 

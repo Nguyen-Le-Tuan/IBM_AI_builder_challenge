@@ -477,8 +477,13 @@ class Director:
             self.cur_scene["checks"] += len(posts)
         ann = None
         if check_id:
-            ann = iehl.fetch_annotation(check_id)
-            (self.takes / f"take_{purpose}_{check_id}.json").write_text(json.dumps(ann, indent=2, ensure_ascii=False))
+            try:
+                ann = iehl.fetch_annotation(check_id)
+                (self.takes / f"take_{purpose}_{check_id}.json").write_text(json.dumps(ann, indent=2, ensure_ascii=False))
+            except Exception as e:  # noqa: BLE001  (a failed check answers 502: the take has no result)
+                print(f"  {purpose}: the check has no result ({type(e).__name__}); "
+                      f"the extension's line reads {iehl.result_line(self.page).get('text')!r}")
+                ann = None
         return {"painted": painted or iehl.painted(self.page), "check_id": check_id, "annotation": ann,
                 "posts": [p["status"] for p in posts], "seconds": time.time() - t_click,
                 "status_seen": status_seen, "status_after": iehl.status_state(self.page)["visible"],
