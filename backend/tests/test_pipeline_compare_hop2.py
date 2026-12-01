@@ -439,3 +439,33 @@ def test_lost_at_hop_unknown_source_doc():
 # ---------------------------------------------------------------------------
 # test_no_finding_relative_to_both_sources is in test_pipeline_hop2.py and runs
 # with the full test suite; nothing else in that file was changed.
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): a quote that is only partly in the article
+# ---------------------------------------------------------------------------
+
+
+def _omission(quote: str) -> Finding:
+    return Finding(type="population_omitted", color="changed", post_span=Span(start=0, end=4), source_doc="d2",
+                   source_quote=quote, source_quote_verified=True, post_quote="MOCK", anchor_reason="omission")
+
+
+def test_lost_at_hop_is_not_given_when_only_one_sentence_of_the_quote_is_in_the_article():
+    """MOCK: the quote has two sentences of the study; the article has the first only."""
+    article = "MOCK article. A study reports that daily coffee was associated with a lower incidence in aged mice."
+    quote = "Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) is None
+
+
+def test_lost_at_hop_is_the_article_step_when_no_sentence_of_the_quote_is_in_the_article():
+    article = "MOCK article about something else entirely."
+    quote = "Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) == "d2\u2192d1"
+    assert lost_at_hop(_omission("This was an observational study."), article) == "d2\u2192d1"
+
+
+def test_lost_at_hop_is_the_post_step_when_the_whole_quote_is_in_the_article():
+    article = "MOCK. Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    quote = "daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) == "d1\u2192post"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import re
 from typing import Callable, Mapping, Optional
 
 from app.assemble import assemble
@@ -30,6 +31,7 @@ STAGE_FETCHING = "fetching_source"
 STAGE_FOLLOWING = "following_source"
 STAGE_CLAIMS = "finding_claims"
 STAGE_COMPARING = "comparing"
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 def source_doc(page: FetchedPage, doc_id: str = SOURCE_DOC_ID) -> Optional[SourceDoc]:
@@ -94,7 +96,10 @@ def lost_at_hop(finding: Finding, hop1_text: str) -> Optional[str]:
     Only omission findings (anchor_reason == "omission") get a value.
     A d1 omission is always lost at the post step (d1→post).
     A d2 omission is lost at d1→post when the quote is still in the hop-1 text
-    (letter case is ignored for this check), otherwise at d2→d1.
+    (letter case is ignored for this check), and at d2→d1 when none of the quote's
+    sentences is in it. When only part of the quote is in the hop-1 text, the hop
+    cannot be told from the words, and no value is given: saying nothing is better
+    than naming the wrong step.
     """
     if finding.anchor_reason != "omission":
         return None
@@ -103,6 +108,9 @@ def lost_at_hop(finding: Finding, hop1_text: str) -> Optional[str]:
     if finding.source_doc == HOP2_DOC_ID:
         if quote_in_source_any_case(finding.source_quote, hop1_text):
             return LOST_AT_POST
+        sentences = [part for part in SENTENCE_END.split(finding.source_quote) if part.strip()]
+        if len(sentences) > 1 and any(quote_in_source_any_case(part, hop1_text) for part in sentences):
+            return None
         return LOST_AT_ARTICLE
     return None
 

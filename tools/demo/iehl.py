@@ -576,9 +576,9 @@ def page_text(url: str) -> str:
     import html as _html
     with urllib.request.urlopen(url, timeout=10) as r:
         raw = r.read().decode("utf-8", "replace")
-    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\\1>", " ", raw)
+    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
     txt = _html.unescape(re.sub(r"<[^>]+>", " ", raw))
-    return re.sub(r"\\s+", " ", txt).strip()
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 def lost_hop_is_right(ann: dict, finding: dict) -> bool | None:
@@ -591,7 +591,7 @@ def lost_hop_is_right(ann: dict, finding: dict) -> bool | None:
     if not hop:
         return None
     urls = {s["doc_id"]: s["url"] for s in ann.get("sources", [])}
-    q = re.sub(r"\\s+", " ", finding.get("source_quote", "")).strip().lower()
+    q = re.sub(r"\s+", " ", finding.get("source_quote", "")).strip().lower()
     if not q:
         return False
     t1 = page_text(urls["d1"]).lower() if "d1" in urls else ""

@@ -118,3 +118,14 @@ The fixes for B-01, B-02, B-03, B-05, B-06 and B-07 hold on the frozen `dev` at 
 - **The wait after a check** keeps sampling for two seconds after the backend has answered: the paint, or the result line, follows the answer by a moment.
 
 `iehl.selection_text` returns the text the extension sends (`range.toString()`), in which a finding's `post_span` counts. The rendered selection (`selection_shown_text`) has a blank line between paragraphs and must not be used for spans.
+
+## Night branch of 2026-12-01 (`night/claude-2026-12-01`)
+
+Written by Claude. The report is [`docs/demo/night_report_2026-12-01.md`](../../docs/demo/night_report_2026-12-01.md).
+
+- **Tests E01–E29.** E29 is the "Time mismatch" case on fixture post p14. The check button now has two parts: Check and "Other source…".
+- **The recorder makes a narrated video.** `narration.json` holds the spoken lines, `audio.py` speaks them with Piper (voice files under `~/iehl-demo/tts/`), generates the music from sine waves and mixes both. `--rebuild` re-cuts from the recorded takes without a new check; `--drop <scene ids>` leaves scenes out of the cut.
+- **Two model providers.** `record_demo.py` starts the product backend itself, with Groq or with local Granite through Ollama (`start_backend`). It stops only the backend it finds on port 8000 with this project's command line.
+- **Count Groq tokens, not checks.** The free tier gives this model 200,000 tokens a day, over a rolling 24 hours. One check on p7 costs several thousand. `--check-gap` and `--retake-pause` space the checks; they do not help once the day's allowance is gone.
+- **Other tools.** `consistency.py` repeats the checks on chosen posts through the API and counts what came back. `real_page_probe.py` checks one sentence of a real public page against a source the reader names; it never opens a social platform and stops at a bot check. `fragment_probe.py` tests "Open evidence" text fragments. `api_probe.py` sends one check.
+- **`IEHL_BUDGET`** sets the ceiling on checks for one output folder (default 40).

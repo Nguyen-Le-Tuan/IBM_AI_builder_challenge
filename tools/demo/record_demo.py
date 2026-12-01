@@ -274,6 +274,7 @@ class Director:
         self.narr_until = 0.0               # wall-clock time at which the line being spoken ends
         self.models: list[str] = []         # model names actually used by the scenes that are kept
         self.real_scene = False             # the "real public page" scene is in the take
+        self.last_check = 0.0               # wall-clock time of the last check sent to the model provider
 
     # ---- which tests passed in this job (a scene is shown only when its test passed)
     def passed(self, *tids):
@@ -436,6 +437,7 @@ class Director:
         b = iehl.check_button(self.page)
         if b is None:
             return {"error": "no Check button"}
+        self.last_check = time.time()
         self.move((b["left"] + b["right"]) / 2, (b["top"] + b["bottom"]) / 2, dur=0.6)
         time.sleep(0.35)
         self.ov("step", 1)
@@ -527,6 +529,19 @@ class Director:
               f"requests sent: {sum(1 for r in reqs if r['method'] == 'POST')}")
         return ok
 
+    def quota_pause(self):
+        """Between scenes: wait until the provider's per-minute token allowance has refilled.
+
+        The free Groq tier allows 8,000 tokens a minute, about two checks. A check that starts too soon
+        after another is answered 429 and retried for most of a minute, or fails. The wait is never
+        inside a scene, so it is not in the video."""
+        if REHEARSAL or not self.a.check_gap:
+            return
+        wait = self.last_check + self.a.check_gap - time.time()
+        if wait > 0:
+            print(f"  waiting {wait:.0f} s for the provider's per-minute allowance")
+            time.sleep(wait)
+
     def visible_part(self, rect, box):
         """Is this part of the card on screen? In a capped card the body scrolls under the buttons."""
         if not rect or not box:
@@ -594,6 +609,7 @@ class Director:
                 self.still("s3_check_button_on_selection")
             self.move(1180, 300, dur=0.4)
             self.click(hold=0.4)
+        self.quota_pause()
         self.begin("s3_check", "Select p7 and press Check", ["E02", "E03", "E15"])
         self.ov("step", 0)
         post_rect = union(iehl.text_rects(page, sel))
@@ -999,6 +1015,7 @@ class Director:
         self.move(1180, 300, dur=0.4)
         self.click(hold=0.3)
         self.scroll_to('article[data-post-id="p13"]', 0.55)
+        self.quota_pause()
         self.begin("s10_p13", "A number the source contradicts", ["E27"])
         self.ov("captionTop", True)
         self.ov("step", 0)
@@ -1068,6 +1085,7 @@ class Director:
         self.move(1180, 300, dur=0.4)
         self.click(hold=0.3)
         self.scroll_to('article[data-post-id="p14"]', 0.55)
+        self.quota_pause()
         self.begin("s10b_p14", "An old source presented as new", ["E29"])
         self.ov("captionTop", True)
         self.ov("step", 0)
@@ -1263,6 +1281,7 @@ class Director:
                 cap = ProcCapture(CDP_PORT, self.work / "frames_real", prefix="https://www.fda.gov/")
                 cap.start()
                 self.casts["real"] = cap
+            self.quota_pause()
             self.begin("s13_real", "A real public page", ["real page"])
             self.cur_scene["cast"] = "real" if cap else "feed"
             self.ov("step", 0)
@@ -1313,6 +1332,7 @@ class Director:
                 pt, line = iehl.painted(tab), iehl.result_line(tab)
             seconds = round(time.time() - t_click, 1)
             time.sleep(0.5)
+            self.last_check = time.time()
             self.ledger.add("record:real_page", None, 202)
             if self.cur_scene is not None:
                 self.cur_scene["checks"] += 1
@@ -1375,6 +1395,7 @@ class Director:
         self.move(1180, 300, dur=0.4)
         self.click(hold=0.3)
         self.scroll_to('article[data-post-id="p1"]', 0.3)
+        self.quota_pause()
         self.begin("s9b_p1", "A faithful post: nothing highlighted", ["E08", "E26"])
         self.ov("step", 0)
         self.caption("A post worded like its source.", say="p1_intro")
@@ -1691,7 +1712,9 @@ def main():
                     help="never show the lost-hop scene, and do not retake p7 for it")
     ap.add_argument("--name", default="demo_final", help="file name of the video, before _<date>.mp4")
     ap.add_argument("--no-narration", action="store_true", help="no spoken lines and no music")
-    ap.add_argument("--retake-pause", type=float, default=25.0, help="seconds to wait before a p7 retake")
+    ap.add_argument("--retake-pause", type=float, default=5.0, help="extra seconds to wait before a p7 retake")
+    ap.add_argument("--check-gap", type=float, default=65.0,
+                    help="least seconds between two checks sent to the model provider (its per-minute allowance); 0: none")
     ap.add_argument("--drop", default="", help="with --rebuild: comma list of scene ids to leave out, e.g. s6b_also")
     ap.add_argument("--no-open-evidence", action="store_true", help="leave out the Open evidence scenes (7a, 7b)")
     ap.add_argument("--rebuild", default="", help="take_meta_*.json: re-cut a recorded take, no checks")
