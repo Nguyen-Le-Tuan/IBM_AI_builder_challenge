@@ -78,3 +78,61 @@ test("a CHECK_STAGE message reaches the controller's stage()", () => {
   assert.equal(seen.join(","), "comparing");
   assert.equal(isCheckStageMessage({ type: "CHECK_STAGE" }), false);
 });
+
+// ---- "Other source…": the reader names the source
+import { initContentScript } from "./content-script.js";
+import { CHOOSE_TEXT } from "./source-prompt.js";
+
+function chooseSetup() {
+  const window = new Window({ url: "http://127.0.0.1:8100/feed.html", settings: { disableErrorCapturing: true } });
+  const doc = window.document as unknown as Document;
+  doc.body.innerHTML = `<main><article id="a1"><p>MOCK post text about coffee.</p><a href="https://news.example/found">news</a></article></main>`;
+  const sent: Array<{ post_text: string; source_url: string | null }> = [];
+  const controller = initContentScript(doc, ((m: { post_text: string; source_url: string | null }) => {
+    sent.push(m);
+    return new Promise(() => {});
+  }) as never, null, true);
+  const p = doc.querySelector("#a1 p")!;
+  const range = doc.createRange();
+  range.selectNodeContents(p);
+  const realGet = doc.getSelection.bind(doc);
+  (doc as unknown as { getSelection: () => unknown }).getSelection = () =>
+    ({ rangeCount: 1, getRangeAt: () => range, isCollapsed: false, removeAllRanges() {}, toString: () => range.toString() });
+  doc.dispatchEvent(new (window as unknown as { MouseEvent: typeof MouseEvent }).MouseEvent("mouseup", { bubbles: true }));
+  (doc as unknown as { getSelection: () => unknown }).getSelection = realGet;
+  return { doc, sent, controller };
+}
+
+test("the Check button has a second button, 'Other source…'", () => {
+  const { doc } = chooseSetup();
+  const buttons = doc.querySelector("[data-ieh-check]")!.shadowRoot!.querySelectorAll("button");
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0]!.textContent, "Check");
+  assert.equal(buttons[1]!.textContent, "Other source\u2026");
+});
+
+test("'Other source…' opens the prompt with the found link filled in, and sends the link the reader gives", () => {
+  const { doc, sent } = chooseSetup();
+  const buttons = doc.querySelector("[data-ieh-check]")!.shadowRoot!.querySelectorAll("button");
+  (buttons[1] as unknown as HTMLButtonElement).click();
+  assert.equal(sent.length, 0, "nothing is sent before the reader confirms");
+  const prompt = doc.querySelector("[data-ieh-source-prompt]")!;
+  assert.equal(prompt.hasAttribute("hidden"), false);
+  const root = prompt.shadowRoot!;
+  assert.equal(root.querySelector("[data-part=text]")!.textContent, CHOOSE_TEXT);
+  const field = root.querySelector("[data-part=input]") as unknown as HTMLInputElement;
+  assert.equal(field.value, "https://news.example/found");
+  field.value = "https://journal.example/the-real-source";
+  (root.querySelector("[data-part=submit]") as unknown as HTMLButtonElement).click();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.source_url, "https://journal.example/the-real-source");
+  assert.equal(sent[0]!.post_text, "MOCK post text about coffee.");
+});
+
+test("the plain Check button still sends the found link at once", () => {
+  const { doc, sent } = chooseSetup();
+  const buttons = doc.querySelector("[data-ieh-check]")!.shadowRoot!.querySelectorAll("button");
+  (buttons[0] as unknown as HTMLButtonElement).click();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]!.source_url, "https://news.example/found");
+});

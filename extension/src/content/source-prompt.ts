@@ -1,6 +1,9 @@
 export const MAX_SOURCE_URL_LENGTH = 2048;
 export const PROMPT_TEXT =
   "No source link was found near your selection. Paste the link to the source:";
+/** Shown when the reader asks to choose the source: the link that was found, if any, is filled in. */
+export const CHOOSE_TEXT =
+  "Check against this source. Paste another link if it is not the one you mean:";
 export const PROMPT_ERROR_TEXT =
   "Enter a full link that starts with http:// or https://";
 
@@ -31,9 +34,16 @@ export interface SourcePromptHandlers {
   onCancel(): void;
 }
 
+export interface SourcePromptOptions {
+  /** The line above the field. Default: PROMPT_TEXT. */
+  text?: string;
+  /** What the field holds at first. Default: nothing. */
+  value?: string;
+}
+
 export interface SourcePrompt {
   element: HTMLElement;
-  open(handlers: SourcePromptHandlers): void;
+  open(handlers: SourcePromptHandlers, options?: SourcePromptOptions): void;
   close(): void;
   isOpen(): boolean;
 }
@@ -150,9 +160,10 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
     errorP.textContent = "";
   }
 
-  function open(handlers: SourcePromptHandlers): void {
+  function open(handlers: SourcePromptHandlers, options?: SourcePromptOptions): void {
     currentHandlers = handlers;
-    (field as HTMLInputElement).value = "";
+    textP.textContent = typeof options?.text === "string" ? options.text : PROMPT_TEXT;
+    (field as HTMLInputElement).value = typeof options?.value === "string" ? options.value : "";
     hideError();
     host.removeAttribute("hidden");
     (host as HTMLElement & { style: CSSStyleDeclaration }).style.display = "";

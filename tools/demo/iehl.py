@@ -179,8 +179,13 @@ JS_CHECK_BUTTON = r"""
 () => {
   const h = document.querySelector('[data-ieh-check]');
   if (!h || h.hasAttribute('hidden') || h.style.display === 'none') return null;
-  const r = h.getBoundingClientRect();
-  return {left:r.left, top:r.top, right:r.right, bottom:r.bottom,
+  // The rectangle is the "Check" button's own. Since the night branch the host also holds a second
+  // button, "Other source…" (`choose`); `host` is the rectangle of both together.
+  const R = (e) => { const r = e.getBoundingClientRect(); return {left:r.left, top:r.top, right:r.right, bottom:r.bottom}; };
+  const buttons = h.shadowRoot ? h.shadowRoot.querySelectorAll('button') : [];
+  const r = buttons.length ? R(buttons[0]) : R(h);
+  const choose = h.shadowRoot ? h.shadowRoot.querySelector('button[data-part=choose]') : null;
+  return {...r, host: R(h), choose: choose ? R(choose) : null,
           vw: document.documentElement.clientWidth, vh: document.documentElement.clientHeight};
 }
 """

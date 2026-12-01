@@ -241,7 +241,8 @@ class Run:
         b1 = iehl.check_button(self.page)
         sel1 = iehl.selection_text(self.page)
         s1 = self.shot("E02", "button")
-        inside1 = b1 is not None and b1["left"] >= 0 and b1["top"] >= 0 and b1["right"] <= b1["vw"] and b1["bottom"] <= b1["vh"]
+        h1 = b1 and b1.get("host", b1)
+        inside1 = b1 is not None and h1["left"] >= 0 and h1["top"] >= 0 and h1["right"] <= b1["vw"] and h1["bottom"] <= b1["vh"]
         # near the bottom edge: shrink the window so p7's text sits ~6 px above the bottom
         rect = iehl.text_rects(self.page, post_sel("p7"))[-1]
         self.page.mouse.click(1400, 20)  # clear selection on an empty area
@@ -252,7 +253,8 @@ class Run:
         time.sleep(0.3)
         b2 = iehl.check_button(self.page)
         s2 = self.shot("E02", "bottom-edge")
-        inside2 = b2 is not None and b2["top"] >= 0 and b2["bottom"] <= b2["vh"] and b2["right"] <= b2["vw"]
+        h2 = b2 and b2.get("host", b2)
+        inside2 = b2 is not None and h2["top"] >= 0 and h2["bottom"] <= b2["vh"] and h2["right"] <= b2["vw"]
         self.page.set_viewport_size(orig)
         ok = inside1 and inside2 and sel1 == "Coffee prevents Alzheimer's, a new study shows."
         self.record("E02", "PASS" if ok else "FAIL",

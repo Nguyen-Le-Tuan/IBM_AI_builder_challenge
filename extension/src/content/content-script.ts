@@ -10,7 +10,7 @@ import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
 import { findSourceUrl } from "./source-link.js";
-import { createSourcePrompt } from "./source-prompt.js";
+import { createSourcePrompt, CHOOSE_TEXT } from "./source-prompt.js";
 import type { SourcePrompt } from "./source-prompt.js";
 
 export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
@@ -88,7 +88,10 @@ export function initContentScript(
   highlightDeps: HighlightDeps | null = null,
   askForSource: boolean = false
 ): ContentController {
-  const checkButton = createCheckButton(doc, handleCheck);
+  // The second button ("Other source…") exists only where the reader can be asked for a link.
+  const checkButton = askForSource
+    ? createCheckButton(doc, () => handleCheck(false), () => handleCheck(true))
+    : createCheckButton(doc, () => handleCheck(false));
   const checkStatus = createCheckStatus(doc);
   const resultLine = createResultLine(doc);
   let keptRange: Range | null = null;
@@ -232,7 +235,7 @@ export function initContentScript(
     }
   }
 
-  function handleCheck() {
+  function handleCheck(choose: boolean = false) {
     // 1. If there is no kept text, return.
     if (keptText === null) return;
 
@@ -266,8 +269,8 @@ export function initContentScript(
     checkStatus.hide();
     hideResult();
 
-    // 7. If a link was found, or there is no prompt, send at once.
-    if (sourceUrl !== null || prompt === null) {
+    // 7. If a link was found and the reader did not ask to choose, or there is no prompt, send at once.
+    if ((sourceUrl !== null && !choose) || prompt === null) {
       sendCheck(root, text, sourceUrl, thisPressId);
     } else {
       // Open the prompt; capture root, text and pressId for the callbacks.
@@ -279,7 +282,7 @@ export function initContentScript(
           onCancel: () => {
             // nothing
           },
-        });
+        }, choose ? { text: CHOOSE_TEXT, value: sourceUrl ?? "" } : undefined);
       } catch {
         // If prompt.open throws, nothing is sent and no exception leaves handleCheck.
       }
