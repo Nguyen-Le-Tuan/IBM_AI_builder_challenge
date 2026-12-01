@@ -5,6 +5,7 @@ import type { Annotation } from "../shared/annotation.js";
 import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
+import { createResultLine, resultMessage } from "./result-line.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
@@ -76,6 +77,7 @@ export function initContentScript(
 ): ContentController {
   const checkButton = createCheckButton(doc, handleCheck);
   const checkStatus = createCheckStatus(doc);
+  const resultLine = createResultLine(doc);
   let keptRange: Range | null = null;
   let keptText: string | null = null;
 
@@ -143,6 +145,21 @@ export function initContentScript(
               } catch {
                 // ignore a failure of the selection-removal step
               }
+              try {
+                const msg = resultMessage(annotation);
+                if (msg !== null && paintedList.length === 0) {
+                  let rect = { left: 0, bottom: 0 };
+                  try {
+                    const r = root.getBoundingClientRect();
+                    rect = { left: r.left, bottom: r.bottom };
+                  } catch {
+                    // keep the zero rectangle
+                  }
+                  resultLine.show(rect, msg);
+                }
+              } catch {
+                // ignore a failure of the result line
+              }
             } catch {
               try {
                 if (highlightDeps !== null) clearHighlights(highlightDeps.registry);
@@ -196,6 +213,7 @@ export function initContentScript(
     // 6. Hide the Check button and the state of an earlier check.
     checkButton.hide();
     checkStatus.hide();
+    try { resultLine.hide(); } catch { /* ignore */ }
 
     // 7. If a link was found, or there is no prompt, send at once.
     if (sourceUrl !== null || prompt === null) {
@@ -220,6 +238,8 @@ export function initContentScript(
   function handleSelectionEvent(event: Event) {
     // Ignore events originating from the check button host itself
     if (event.target === checkButton.element) return;
+
+    try { resultLine.hide(); } catch { /* ignore */ }
 
     const sel = doc.getSelection();
     if (!sel || sel.rangeCount === 0) {
