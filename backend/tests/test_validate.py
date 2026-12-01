@@ -458,3 +458,51 @@ def test_contradicted_quantity_with_distinct_numbers_stays_coral():
              source_quote="The effect was 15% in the treated group.")
     out = validate([f], SOURCES)
     assert len(out) == 1 and out[0].color == "contradicts"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): "presented as new" is kept only when the dates confirm it
+# ---------------------------------------------------------------------------
+
+STALE = dict(type="stale_presented_as_new", color="time_mismatch", post_quote="A brand-new study",
+             source_quote="daily coffee was associated with a lower incidence of dementia")
+
+
+def test_stale_finding_confirmed_by_dates_is_kept_with_a_dated_note():
+    """MOCK: the source is dated 2023-03-14 and the check is on 2026-12-01."""
+    out = validate([make(**STALE)], SOURCES, {"d2": "2023-03-14"}, "2026-12-01")
+    assert len(out) == 1
+    f = out[0]
+    assert f.color == "time_mismatch" and f.source_quote_verified is True
+    assert f.explanation == ("The source is dated 2023-03-14, more than a year before this check (2026-12-01). "
+                             "The post presents it as new.")
+
+
+def test_stale_finding_without_dates_is_dropped():
+    """MOCK: no dates, as before the night branch."""
+    assert validate([make(**STALE)], SOURCES) == []
+    assert validate([make(**STALE)], SOURCES, {}, "2026-12-01") == []
+    assert validate([make(**STALE)], SOURCES, {"d2": "not a date"}, "2026-12-01") == []
+
+
+def test_stale_finding_with_a_recent_source_is_dropped():
+    """MOCK: the source is eleven months old."""
+    assert validate([make(**STALE)], SOURCES, {"d2": "2026-01-10"}, "2026-12-01") == []
+
+
+def test_stale_finding_needs_a_word_that_presents_it_as_new():
+    """MOCK: the quoted words of the post do not say 'new'."""
+    f = make(**{**STALE, "post_quote": "A study shows"})
+    assert validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01") == []
+
+
+def test_stale_finding_needs_a_verbatim_quote():
+    """MOCK: a time-mismatch finding whose quote is not in the source is dropped, not downgraded."""
+    f = make(**{**STALE, "source_quote": "MOCK words that are not in the source at all"})
+    assert validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01") == []
+
+
+def test_superseded_type_is_still_dropped():
+    """MOCK: only 'stale_presented_as_new' can be confirmed by dates."""
+    f = make(**{**STALE, "type": "superseded_presented_as_current"})
+    assert validate([f], SOURCES, {"d2": "2023-03-14"}, "2026-12-01") == []

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from typing import Callable, Mapping, Optional
 
 from app.assemble import assemble
@@ -113,11 +114,14 @@ def run_check(
     provider: Provider,
     fetcher: Fetcher,
     on_stage: Optional[Callable[[str], None]] = None,
+    today: Optional[str] = None,
 ) -> Annotation:
     """Run every pipeline stage and return one Annotation.
 
     *on_stage*, when given, is called with a stage name as each stage starts.
     A failure of that call is ignored.
+    *today* (YYYY-MM-DD) is the date of the check; the default is the current date. With the
+    sources' own dates it lets a finding "presented as new" be confirmed.
 
     A ProviderError from extract_claims or compare passes through unchanged.
     The primary source of the hop-1 page is fetched once and shown as d2;
@@ -161,13 +165,18 @@ def run_check(
     texts: dict[str, str] = {SOURCE_DOC_ID: page.text}
     if hop2_text is not None:
         texts[HOP2_DOC_ID] = hop2_text
+    dates: dict[str, str] = {}
+    for dated in [doc] + ([hop2[0]] if hop2 is not None else []):
+        if dated.published_at:
+            dates[dated.doc_id] = dated.published_at
+    check_date = today if today else datetime.date.today().isoformat()
     findings_by_claim: dict[str, list] = {}
     for claim in claims:
         passages = select_evidence(claim.post_quote, SOURCE_DOC_ID, page.text)
         if hop2_text is not None:
             passages = passages + select_evidence(claim.post_quote, HOP2_DOC_ID, hop2_text)
-        found = compare(claim, passages, provider)
-        validated = validate(found, texts)
+        found = compare(claim, passages, provider, dates, check_date)
+        validated = validate(found, texts, dates, check_date)
         findings_by_claim[claim.claim_id] = [
             f.model_copy(update={"lost_at_hop": lost_at_hop(f, page.text)})
             for f in validated

@@ -12,7 +12,7 @@ exception message.
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Mapping, Optional
 
 from pydantic import BaseModel
 
@@ -23,7 +23,7 @@ from app.quotes import utf16_span
 from app.schemas import Finding, Span
 
 COMPARE_TASK = "compare"
-COMPARE_PROMPT_VERSION = "compare-v3"
+COMPARE_PROMPT_VERSION = "compare-v4"
 MAX_FINDINGS = 6
 TYPE_COLORS: dict[str, str] = {
     "causality_strengthened": "changed",
@@ -57,7 +57,7 @@ Compare the claim with the passages. Report each place where the claim differs f
 - population_contradicted: the claim names a population the source says it did not study.
 - direction_contradicted: the source reports the opposite effect, or no effect.
 - fact_contradicted: the source explicitly states another fact that is incompatible with the claim.
-- stale_presented_as_new: the claim calls the finding new, but the source is more than 12 months older than the post.
+- stale_presented_as_new: the claim calls the finding new or recent, but "source_dates" gives that source a date more than 12 months before "today". Use it only when the user message has both.
 - superseded_presented_as_current: a passage shows that the finding was revised or retracted.
 
 Use a "contradicted" type only when a passage explicitly states something incompatible with the claim. If the conflict is only implied, use a weaker type. When a passage states a different number for the same quantity, that is explicit: use quantity_contradicted, not quantity_altered.
@@ -93,19 +93,33 @@ class CompareAnswer(BaseModel):
     findings: list[FindingItem]
 
 
-def compare_user_message(claim: ExtractedClaim, passages: list[Passage]) -> str:
-    """Return the user message JSON for the compare stage."""
-    return json.dumps(
-        {
-            "claim": claim.post_quote,
-            "passages": [{"doc_id": p.doc_id, "text": p.text} for p in passages],
-        },
-        ensure_ascii=False,
-    )
+def compare_user_message(
+    claim: ExtractedClaim,
+    passages: list[Passage],
+    source_dates: Optional[Mapping[str, str]] = None,
+    today: Optional[str] = None,
+) -> str:
+    """Return the user message JSON for the compare stage.
+
+    When the sources' dates and today's date are both known, they are added, so that the model can
+    report a finding that is presented as new although its source is old.
+    """
+    message: dict = {
+        "claim": claim.post_quote,
+        "passages": [{"doc_id": p.doc_id, "text": p.text} for p in passages],
+    }
+    if source_dates and today:
+        message["source_dates"] = dict(source_dates)
+        message["today"] = today
+    return json.dumps(message, ensure_ascii=False)
 
 
 def compare(
-    claim: ExtractedClaim, passages: list[Passage], provider: Provider
+    claim: ExtractedClaim,
+    passages: list[Passage],
+    provider: Provider,
+    source_dates: Optional[Mapping[str, str]] = None,
+    today: Optional[str] = None,
 ) -> list[Finding]:
     """Compare *claim* against *passages* using *provider*.
 
@@ -119,7 +133,7 @@ def compare(
     request = ProviderRequest(
         task=COMPARE_TASK,
         system=COMPARE_SYSTEM,
-        user=compare_user_message(claim, passages),
+        user=compare_user_message(claim, passages, source_dates, today),
     )
     answer = complete_json(provider, request, CompareAnswer)
 

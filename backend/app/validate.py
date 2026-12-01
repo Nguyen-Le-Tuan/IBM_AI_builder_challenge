@@ -6,13 +6,51 @@ Standard library + pydantic + app.quotes + app.schemas only.
 
 from __future__ import annotations
 
+import datetime
 import re
-from typing import Mapping
+from typing import Mapping, Optional
 
 from app.quotes import quote_in_source, source_wording
 from app.schemas import Finding
 
 NUMBER_PATTERN = r"\d+(?:[.,]\d+)*"
+STALE_TYPE = "stale_presented_as_new"
+STALE_DAYS = 365
+NEW_WORDS = re.compile(
+    r"\b(new|newly|brand-new|latest|recent|recently|just|breaking|today|this week|this month)\b",
+    re.IGNORECASE,
+)
+
+
+def parse_date(text: str) -> Optional[datetime.date]:
+    """Return the date at the start of *text* (YYYY-MM-DD), or None."""
+    try:
+        return datetime.date.fromisoformat(text.strip()[:10])
+    except (ValueError, AttributeError):
+        return None
+
+
+def stale_source_date(
+    finding: Finding,
+    source_dates: Optional[Mapping[str, str]],
+    today: Optional[str],
+) -> Optional[datetime.date]:
+    """Return the source's date when a 'presented as new' finding is confirmed by the dates, else None.
+
+    Confirmed means: the finding's source has a known date, that date is more than a year before
+    *today*, and the quoted words of the post contain a word that presents the finding as new.
+    """
+    if finding.type != STALE_TYPE or not source_dates or not today:
+        return None
+    source_date = parse_date(source_dates.get(finding.source_doc, ""))
+    now = parse_date(today)
+    if source_date is None or now is None:
+        return None
+    if (now - source_date).days <= STALE_DAYS:
+        return None
+    if not NEW_WORDS.search(finding.post_quote or ""):
+        return None
+    return source_date
 
 
 def numbers_in(text: str) -> set[str]:
@@ -20,10 +58,17 @@ def numbers_in(text: str) -> set[str]:
     return set(re.findall(NUMBER_PATTERN, text))
 
 
-def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[Finding]:
+def validate(
+    findings: list[Finding],
+    source_texts: Mapping[str, str],
+    source_dates: Optional[Mapping[str, str]] = None,
+    today: Optional[str] = None,
+) -> list[Finding]:
     """Return the validated subset of *findings*, each cross-checked against its source.
 
-    *source_texts* maps doc_id → full source text.
+    *source_texts* maps doc_id → full source text. *source_dates* maps doc_id → the source's date
+    (YYYY-MM-DD) and *today* is the date of the check; a time-mismatch finding is kept only when
+    both are given and confirm it.
     The input list and its Finding objects are never mutated.
     """
     result: list[Finding] = []
@@ -33,9 +78,16 @@ def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[F
         if f.source_doc not in source_texts:
             continue
 
-        # 2. Time mismatch — drop (no dates available to verify).
+        # 2. Time mismatch — kept only when the dates confirm it; then the note states the dates.
+        stale_date = None
         if f.color == "time_mismatch":
-            continue
+            stale_date = stale_source_date(f, source_dates, today)
+            if stale_date is None:
+                continue
+            f = f.model_copy(update={
+                "explanation": f"The source is dated {stale_date.isoformat()}, more than a year before this check "
+                               f"({today[:10]}). The post presents it as new.",
+            })
 
         # 3. Verbatim check.
         found = quote_in_source(f.source_quote, source_texts[f.source_doc])
@@ -52,8 +104,8 @@ def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[F
                     found = True
                     break
 
-        # 4. Not found + omission — drop.
-        if not found and f.anchor_reason == "omission":
+        # 4. Not found + omission — drop. A time-mismatch finding without a verbatim quote too.
+        if not found and (f.anchor_reason == "omission" or stale_date is not None):
             continue
 
         # 4b. "Matches source" needs a verbatim source quote, and no number of the post may be

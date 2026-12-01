@@ -662,6 +662,10 @@ class Run:
         cards = {}
         stops = []
         for item in pt["items"]:
+            # Leave the text before each painted range: the card of the range before may lie over this one,
+            # and a pointer that comes to it under that card rightly opens nothing. Inside one range the
+            # pointer glides without leaving, which is where the cards must follow it (bug B-06).
+            stops.append(("leave", 0, 0))
             for r in item["rects"]:
                 y = (r["top"] + r["bottom"]) / 2
                 x = r["left"] + 2
@@ -673,6 +677,10 @@ class Run:
                 for frac in (0.2, 0.5, 0.8):
                     stops.append(("fresh", r["left"] + (r["right"] - r["left"]) * frac, (r["top"] + r["bottom"]) / 2))
         for how, x, y in stops:
+            if how == "leave":
+                self.mouse.move(1400, 880, steps=3)
+                time.sleep(0.15)
+                continue
             if how == "fresh":
                 self.mouse.move(1400, 880, steps=3)
                 time.sleep(0.12)

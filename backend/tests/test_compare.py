@@ -628,9 +628,9 @@ def test_no_claim_text_in_error():
 def test_constants():
     """Check MAX_FINDINGS, COMPARE_PROMPT_VERSION, OMISSION_TYPES, COMPARE_SYSTEM."""
     assert MAX_FINDINGS == 6
-    assert COMPARE_PROMPT_VERSION == "compare-v3"
+    assert COMPARE_PROMPT_VERSION == "compare-v4"
     assert OMISSION_TYPES == {"population_omitted", "condition_omitted"}
-    assert len(COMPARE_SYSTEM) == 3311
+    assert len(COMPARE_SYSTEM) == 3386
     assert COMPARE_SYSTEM.startswith("You help a reader see where")
     assert COMPARE_SYSTEM.endswith('"explanation": "..."}]}')
     assert not COMPARE_SYSTEM.endswith("\n")
@@ -649,3 +649,18 @@ def test_compare_py_no_forbidden_strings():
     source = compare_path.read_text(encoding="utf-8")
     assert "print(" not in source, "Forbidden string 'print(' found in compare.py"
     assert "import logging" not in source, "Forbidden string 'import logging' found in compare.py"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): the sources' dates in the user message
+# ---------------------------------------------------------------------------
+
+
+def test_user_message_carries_dates_only_when_both_are_known():
+    """MOCK: without dates the message is as before; with them it has two more keys."""
+    from app.compare import compare_user_message
+    plain = json.loads(compare_user_message(CLAIM, PASSAGES))
+    assert set(plain) == {"claim", "passages"}
+    assert set(json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, None))) == {"claim", "passages"}
+    dated = json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, "2026-12-01"))
+    assert dated["source_dates"] == {"d1": "2023-03-14"} and dated["today"] == "2026-12-01"
