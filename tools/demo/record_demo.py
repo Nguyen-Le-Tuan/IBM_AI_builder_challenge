@@ -51,6 +51,7 @@ HERE = Path(__file__).resolve().parent
 DATE = None        # set in main() from out/job.json
 REHEARSAL = False  # set in main(): port 8000 is the replay stand-in
 REHEARSAL_NOTE = "Rehearsal: stored result replayed, not a live check"
+BRANCH = "dev"     # set in main(): the branch the recording was made from
 CSS_VIEW = (1280, 720)
 DSF = 1.5  # 1280x720 CSS px -> 1920x1080 device px
 OUT_W, OUT_H = 1920, 1080
@@ -72,6 +73,61 @@ LOST_TEXT = {
 }
 RESULT_UNAVAILABLE = "\u2205 Source unavailable \u2014 not judged"
 RESULT_NO_DIFF = "\u2713 No differences found against "
+NARR: dict = {}   # narration line id -> {"text", "dur"}; filled in main() from <out>/narration/durations.json
+GRANITE_MODEL = "granite3.3:8b"
+OLLAMA_URL = "http://127.0.0.1:11434"
+
+
+def listening_pid(port: int):
+    """PID of the process listening on 127.0.0.1:<port>, or None."""
+    r = subprocess.run(["ss", "-ltnpH"], capture_output=True, text=True).stdout
+    for line in r.splitlines():
+        if f"127.0.0.1:{port} " in line:
+            m = re.search(r"pid=(\d+)", line)
+            return int(m.group(1)) if m else None
+    return None
+
+
+def start_backend(kind: str, log: Path, wait: float = 20.0):
+    """Start the product backend on port 8000 for one model provider and return its PID.
+
+    The command is the team's own start command: the shell loads backend/.env (this script never reads
+    it), then, for Granite, three settings are overridden so that the local Ollama server is used.
+    """
+    extra = ""
+    if kind == "granite":
+        extra = f" LLM_PROVIDER=ollama LLM_MODEL={GRANITE_MODEL} LLM_BASE_URL={OLLAMA_URL}"
+    cmd = (f"cd {iehl.REPO}/backend && set -a && . ./.env && set +a && export FETCH_ALLOW_LOOPBACK=1 "
+           f"CHECKS_IN_BACKGROUND=1{extra} && exec .venv/bin/python -m uvicorn --factory "
+           f"app.main:create_app_from_env --host 127.0.0.1 --port 8000")
+    with log.open("a") as f:
+        subprocess.Popen(["bash", "-c", cmd], stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+    t0 = time.time()
+    while time.time() - t0 < wait:
+        pid = listening_pid(8000)
+        if pid:
+            return pid
+        time.sleep(0.3)
+    return None
+
+
+def stop_backend():
+    """Stop the backend on port 8000, only if it is this project's uvicorn process."""
+    pid = listening_pid(8000)
+    if not pid:
+        return True
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_text().replace("\0", " ")
+    except OSError:
+        return False
+    if "app.main:create_app_from_env" not in cmdline:
+        print(f"  port 8000 is held by another program (pid {pid}); not touched")
+        return False
+    subprocess.run(["kill", str(pid)])
+    t0 = time.time()
+    while time.time() - t0 < 10 and listening_pid(8000):
+        time.sleep(0.2)
+    return listening_pid(8000) is None
 BUDGET = iehl.BUDGET
 
 def ffmpeg_exe():
@@ -204,6 +260,9 @@ class Director:
         self.badge_text = BADGE + (" · " + REHEARSAL_NOTE if REHEARSAL else "")
         self.stills: list[str] = []
         self.skip = set(x for x in args.skip.split(",") if x)
+        self.narr_events: list[dict] = []   # {id, t (wall clock), scene}
+        self.narr_until = 0.0               # wall-clock time at which the line being spoken ends
+        self.models: list[str] = []         # model names actually used by the scenes that are kept
 
     # ---- which tests passed in this job (a scene is shown only when its test passed)
     def passed(self, *tids):
@@ -237,7 +296,14 @@ class Director:
         if self.overlay:
             self.act.evaluate(f"(a) => window.__demo && window.__demo.{fn}(...a)", list(args))
 
-    def caption(self, text, hold=0.0):
+    def caption(self, text, hold=0.0, say=None):
+        """Show a caption. `say` names a narration line: it starts with the caption, never before the
+        previous line has ended, and the caption is held at least until the line is over."""
+        line = NARR.get(say) if say else None
+        if line:
+            wait = self.narr_until - time.time()
+            if wait > 0:
+                time.sleep(wait)
         now = time.time()
         if self.cur_caption:
             self.cur_caption["t1"] = now
@@ -246,14 +312,35 @@ class Director:
             self.cur_caption = {"t0": now + 0.26, "t1": None, "text": text, "scene": self.cur_scene["id"]}
             self.captions.append(self.cur_caption)
         self.ov("caption", text or "")
+        if line and self.cur_scene is not None:
+            start = time.time() + 0.3
+            self.narr_events.append({"id": say, "t": start, "scene": self.cur_scene["id"]})
+            self.narr_until = start + line["dur"] + 0.3
+            if hold:
+                hold = max(hold, line["dur"] + 0.7)
         if hold:
             time.sleep(hold)
+
+    def finish_line(self):
+        """Wait until the narration line being spoken is over."""
+        wait = self.narr_until - time.time()
+        if wait > 0:
+            time.sleep(wait)
+
+    def drop_scenes(self, ids):
+        """Forget scenes of a dropped take: the scenes, their captions and their narration."""
+        ids = tuple(ids)
+        self.scenes = [s for s in self.scenes if s["id"] not in ids]
+        self.captions = [c for c in self.captions if c["scene"] not in ids]
+        self.narr_events = [e for e in self.narr_events if e["scene"] not in ids]
+        self.narr_until = 0.0
 
     def begin(self, sid, title, tests):
         self.cur_scene = {"id": sid, "title": title, "tests": tests, "t0": time.time(), "checks": 0, "cast": "feed"}
         return self.cur_scene
 
     def end(self, **meta):
+        self.finish_line()
         sc = self.cur_scene
         sc["t1"] = time.time()
         sc.update(meta)
@@ -269,6 +356,8 @@ class Director:
         """Drop the current scene (its captions too)."""
         sid = self.cur_scene["id"] if self.cur_scene else None
         self.captions = [c for c in self.captions if not (c["scene"] == sid and c.get("_attempt") is None)]
+        self.narr_events = [e for e in self.narr_events if e["scene"] != sid]
+        self.narr_until = 0.0
         self.cur_caption = None
         self.ov("caption", "")
         self.ov("clearCallouts")
@@ -454,7 +543,7 @@ class Director:
         self.feed()
         self.move(1100, 600, dur=0.1)
         time.sleep(0.6)
-        self.caption("A local test page. Every post and source here is fictional.", hold=3.6)
+        self.caption("A local test page. Every post and source here is fictional.", hold=3.6, say="intro")
         self.end()
         self.still("s2_feed")
 
@@ -493,7 +582,7 @@ class Director:
         self.ov("step", 0)
         post_rect = union(iehl.text_rects(page, sel))
         self.ov("callout", post_rect, "Select any post's text → Check", None, "bottom", "neutral", 40)
-        self.caption("Select the text of a post, then press Check.")
+        self.caption("Select the text of a post, then press Check.", say="select")
         time.sleep(1.2)
         self.drag_text(sel)
         time.sleep(0.5)
@@ -503,7 +592,7 @@ class Director:
             self.ov("callout", b, "Check", None, "right", "neutral", 30, 3)
         time.sleep(1.0)
         self.ov("clearCallouts")
-        self.caption("Comparing the post with the article it links, and the study that article cites.")
+        self.caption("Comparing the post with the article it links, and the study that article cites.", say="compare")
         def on_status(rect):
             # point at the extension's own status, and take the cursor off it
             self.ov("callout", rect, "Checking…", "The extension's own status", "bottom", "neutral", 30, 3)
@@ -518,15 +607,13 @@ class Director:
                  checking_state_shown=bool(r["status_seen"]), checking_state_gone=not r["status_after"])
         if not (ok_paint and has_d2):
             print(f"  p7 take {attempt}: painted={ok_paint}, d2={has_d2} -> retake")
-            self.scenes.pop()
-            self.captions = [c for c in self.captions if c["scene"] != "s3_check"]
+            self.drop_scenes(("s3_check",))
             return False
 
         def retake(why, scenes, extra=()):
             print(f"  p7 take {attempt}: {why} -> retake")
             self.abandon()
-            self.scenes = [s for s in self.scenes if s["id"] not in scenes]
-            self.captions = [x for x in self.captions if x["scene"] not in tuple(scenes) + tuple(extra)]
+            self.drop_scenes(tuple(scenes) + tuple(extra))
             return False
 
         # scene 4: highlights. Since the B-02 fix the extension drops the selection itself (test E23).
@@ -540,7 +627,7 @@ class Director:
             rr = union(it["rects"])
             self.ov("callout", rr, LABELS.get(it["color"], it["color"]), f"{COLOR_WORD.get(it['color'], '')} highlight",
                     "top" if i % 2 == 0 else "bottom", it["color"], 34)
-        self.caption("The words that differ from the source are highlighted in the post.", hold=4.2)
+        self.caption("The words that differ from the source are highlighted in the post.", hold=4.2, say="highlight")
         self.ov("clearCallouts")
         self.ov("spotlight", None)
         self.end(painted=[(i["name"], i["text"]) for i in rng], selection_gone_without_click=sel_gone)
@@ -589,28 +676,31 @@ class Director:
             self.ov("captionRegion", 16, card_rect["left"] - 28)
         zoom_rect = union([card_rect, union(target["rects"])])
         self.ov("spotlight", zoom_rect, 12)
-        self.caption(f"Pointing at the phrase opens its card: “{c['label']}”.", hold=3.2)
-        self.ov("callout", parts["post"], "What the post says", None, "left", "neutral", 40)
-        self.caption("On the left, the words from the post.", hold=2.8)
+        self.caption(f"Pointing at the phrase opens its card: “{c['label']}”.", hold=3.0, say="card_open")
         doc_word = {"d1": "the article", "d2": "the study"}.get(fnd.get("source_doc"), "the source")
         verified = fnd.get("source_quote_verified") is True
+        self.ov("callout", parts["post"], "What the post says", None, "left", "neutral", 40)
         self.ov("callout", parts["source"], "What the source says",
                 f"Quoted from {doc_word}" + (", found word for word" if verified else ""), "right", c_color, 40)
-        self.caption("On the right, the source's own words, checked to appear in it word for word." if verified
-                     else "On the right, the words the check quotes from the source.", hold=3.6)
+        if verified:
+            self.caption("Left: the post's words. Right: the source's own words, found in it word for word.",
+                         hold=5.0, say="card_quotes")
+        else:
+            self.caption("Left: the post's words. Right: the words the check quotes from the source.", hold=4.5)
         self.ov("clearCallouts")
         claim = next((cl for cl in ann.get("claims", []) if fnd in cl.get("findings", [])), {})
         if (c.get("verdict") and self.visible_part(parts.get("verdict"), box)
                 and c["verdict"] == iehl.expected_verdict(ann, claim)):
             self.ov("callout", parts["verdict"], "The verdict on the whole claim", "With the pages it was judged against",
                     "left", c_color, 40)
-            self.caption("One line gives the verdict on the claim, and names the pages it was judged against.", hold=3.8)
+            self.caption("One line gives the verdict on the claim, and names the pages it was judged against.",
+                         hold=3.8, say="verdict")
             self.ov("clearCallouts")
         if self.visible_part(parts.get("chain"), box) and c["chain"] == iehl.expected_chain(ann):
             self.ov("callout", parts["chain"], "The chain it followed: post → article → study",
                     "Each step names the page that was read", "left", "neutral", 40)
             self.caption("The strip shows the path the check followed: from the post to the article, then to the study.",
-                         hold=4.2)
+                         hold=4.2, say="chain")
             self.ov("clearCallouts")
         self.end(card=c, card_rect=card_rect, zoom_rect=zoom_rect, card_box=box,
                  card_finding=fnd, source_doc_word=doc_word)
@@ -624,12 +714,14 @@ class Director:
                     "left", c_color, 40)
             if hop == "d1→post":
                 self.caption("Under the strip, the card names the step where a condition was lost: "
-                             "between the article and the post.", hold=5.2)
-                self.caption("The quoted words are in the article. The post does not have them.", hold=4.6)
+                             "between the article and the post.", hold=4.4, say="lost1")
+                self.caption("The quoted words are in the article. The post does not have them.", hold=4.4,
+                             say="lost2_post")
             else:
                 self.caption("Under the strip, the card names the step where a condition was lost: "
-                             "between the study and the article.", hold=5.2)
-                self.caption("The quoted words are in the study. The article does not have them word for word.", hold=4.6)
+                             "between the study and the article.", hold=4.4, say="lost1")
+                self.caption("The quoted words are in the study. The article does not have them word for word.",
+                             hold=4.4, say="lost2_article")
             self.ov("clearCallouts")
             self.end(lost_at_hop=hop, sentence=c["lost_hop"], source_quote=fnd.get("source_quote"),
                      quote_in_post=False if hop == "d1→post" else None)
@@ -641,7 +733,8 @@ class Director:
                 and self.visible_part(also.get("rect"), box)):
             self.begin("s6b_also", "Also flagged here", ["E18"])
             self.ov("callout", also["rect"], "Also flagged here", "The other flags on the same words", "left", "neutral", 40)
-            self.caption("When more than one flag falls on the same words, the card lists the others.", hold=3.8)
+            self.caption("When more than one flag falls on the same words, the card lists the others.", hold=3.4,
+                         say="also")
             self.ov("clearCallouts")
             self.end(also=also)
         if also and also.get("items") and self.visible_part(also.get("rect"), box):
@@ -652,7 +745,7 @@ class Director:
         page.evaluate("() => navigator.clipboard.writeText('')")
         cr = c["copy_rect"]
         self.ov("callout", cr, "Copy evidence note", None, "left", "neutral", 40, 3)
-        self.caption("Copy evidence note puts both quotes and the source address on the clipboard.")
+        self.caption("Copy evidence note puts both quotes and the source address on the clipboard.", say="copy")
         time.sleep(0.8)
         self.move((cr["left"] + cr["right"]) / 2, (cr["top"] + cr["bottom"]) / 2, dur=1.0)
         time.sleep(0.4)
@@ -663,7 +756,7 @@ class Director:
         copied = bool(after and after.get("copy_button") == "Copied" and clip and len(clip.splitlines()) == 3)
         if copied:
             self.ov("panel", "Clipboard after the click (read back by the recorder)", clip)
-            time.sleep(4.2)
+            time.sleep(3.4)
             self.ov("panel", "", "")
         self.ov("spotlight", None)
         self.end(clipboard=clip, copied=copied)
@@ -695,7 +788,7 @@ class Director:
         self.begin("s8a_open", "Open evidence: the click", ["E16"])
         self.ov("spotlight", cur["rect"], 12)
         self.ov("callout", o["rect"], "Open evidence", None, "left", "neutral", 40, 3)
-        self.caption("Open evidence opens the source in a new tab.")
+        self.caption("Open evidence opens the source in a new tab.", say="open")
         time.sleep(1.0)
         self.move((o["rect"]["left"] + o["rect"]["right"]) / 2, (o["rect"]["top"] + o["rect"]["bottom"]) / 2, dur=1.0)
         time.sleep(0.6)
@@ -752,7 +845,8 @@ class Director:
                 q = info["rect"]
                 self.move(min(q["left"] + 120, 1100), q["bottom"] + 26, dur=1.0)
                 self.ov("callout", q, "The quoted words", "Highlighted by the browser", "bottom", color, 44)
-                self.caption("The new tab shows the source, with the quoted words highlighted.", hold=4.4)
+                self.caption("The new tab shows the source, with the quoted words highlighted.", hold=3.6,
+                             say="open_highlighted")
             else:
                 self.move(520, 330, dur=1.0)
                 self.caption("The new tab shows the source page.", hold=3.6)
@@ -852,8 +946,9 @@ class Director:
             print(f"  p12: its link {href!r} did not answer 404; scene left out")
             return
         self.begin("s9_p12", "A source that cannot be read", ["E26"])
+        self.ov("captionTop", True)
         self.ov("step", 0)
-        self.caption("This post links to a page that does not exist.")
+        self.caption("This post links to a page that does not exist.", say="slate0")
         time.sleep(0.8)
         self.drag_text(sel, dur=1.4)
         time.sleep(0.4)
@@ -865,6 +960,7 @@ class Director:
                 or line.get("text") != RESULT_UNAVAILABLE):
             print(f"  p12: check_id={r['check_id']}, sources={len(ann.get('sources', []))}, painted={len(pt['items'])}, "
                   f"line={line.get('text')!r}; dropping scene")
+            self.ov("captionTop", False)
             self.abandon()
             return
         lr = line["rect"]
@@ -872,12 +968,13 @@ class Director:
         self.ov("spotlight", union(iehl.text_rects(page, sel) + [lr]), 14)
         self.ov("callout", lr, "Source unavailable — not judged", "The extension's own result line", "right",
                 "not_found", 40)
-        self.caption("The source could not be read. The extension judges nothing, and says so.", hold=5.0)
+        self.caption("The source could not be read. The extension judges nothing, and says so.", hold=4.6, say="slate1")
         self.ov("clearCallouts")
         self.ov("spotlight", None)
         self.end(check_id=r["check_id"], result_line=line["text"], link=href, link_status=404,
                  sources_in_annotation=len(ann.get("sources", [])))
         self.still("s9_p12_source_unavailable")
+        self.ov("captionTop", False)
 
     def p13_scene(self):
         """Scene 10, optional: a post whose number its own source contradicts. Shown only with a Coral finding."""
@@ -887,8 +984,9 @@ class Director:
         self.click(hold=0.3)
         self.scroll_to('article[data-post-id="p13"]', 0.55)
         self.begin("s10_p13", "A number the source contradicts", ["E27"])
+        self.ov("captionTop", True)
         self.ov("step", 0)
-        self.caption("One more post, citing a study about walking.")
+        self.caption("One more post, citing a study about walking.", say="p13_intro")
         time.sleep(0.8)
         self.drag_text(sel, dur=1.4)
         time.sleep(0.4)
@@ -900,12 +998,13 @@ class Director:
         coral = [it for it in rng if it["color"] == "contradicts"]
         if not coral:
             print(f"  p13: no Coral finding in this take ({[(i['color'], i['text']) for i in rng]}); dropping scene")
+            self.ov("captionTop", False)
             self.abandon()
             return
         target = coral[0]
         self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
         self.ov("callout", union(target["rects"]), LABELS["contradicts"], "Coral highlight", "top", "contradicts", 34)
-        self.caption("Here a phrase is marked “Contradicts source”.", hold=3.4)
+        self.caption("Here a phrase is marked “Contradicts source”.", hold=3.4, say="coral1")
         self.ov("clearCallouts")
         self.ov("spotlight", None)
         self.ov("step", 2)
@@ -918,6 +1017,7 @@ class Director:
         if (not c or c.get("label") != LABELS["contradicts"] or not c.get("post_quote") or not c.get("source_quote")
                 or not box or not box["inside_window"] or fnd.get("source_quote_verified") is not True):
             print(f"  p13: the Coral card did not open as needed ({c and c.get('label')}); dropping scene")
+            self.ov("captionTop", False)
             self.abandon()
             return
         card_rect = c["rect"]
@@ -927,12 +1027,125 @@ class Director:
         elif card_rect["left"] - 28 - 16 >= 420:
             self.ov("captionRegion", 16, card_rect["left"] - 28)
         self.ov("spotlight", union([card_rect, union(target["rects"])]), 12)
-        self.caption("Its card puts the post's words next to the source's own words.", hold=4.6)
+        numbers = bool(re.search(r"\b70 percent\b", c["post_quote"]) and re.search(r"\b7 percent\b", c["source_quote"]))
+        if numbers:
+            self.caption("The post says 70 percent. Its source says 7 percent.", hold=4.0, say="coral2_numbers")
+        else:
+            self.caption("Its card puts the post's words next to the source's own words.", hold=4.0,
+                         say="coral2_generic")
         self.ov("spotlight", None)
-        self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c, card_finding=fnd)
+        self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c, card_finding=fnd,
+                 numbers_captioned=numbers)
         self.still("s10_p13_contradicts_card")
+        self.ov("captionTop", False)
         self.ov("captionRegion")
         self.move(1180, 650, dur=0.6)
+
+    def granite_scene(self):
+        """Scenes 12 and 12b: the same check on IBM Granite, served by Ollama on this machine.
+
+        The backend on port 8000 is restarted with the Ollama provider for these scenes, and put back on
+        its usual provider afterwards. The wait for the local model is cut between the two scenes, and
+        the caption says so. Nothing is said about what Granite finds: the scene shows what it returned."""
+        page = self.page
+        sel = 'article[data-post-id="p2"] .post-text'
+        try:
+            tags = json.loads(urllib.request.urlopen(OLLAMA_URL + "/api/tags", timeout=3).read())
+            have = any(m.get("name") == GRANITE_MODEL for m in tags.get("models", []))
+        except Exception:  # noqa: BLE001
+            have = False
+        if REHEARSAL or not have:
+            print(f"  granite: skipped (rehearsal={REHEARSAL}, model on the local Ollama server={have})")
+            return
+        if not stop_backend() or not start_backend("granite", self.log):
+            print("  granite: the backend could not be restarted for Granite; scene skipped")
+            if not listening_pid(8000):
+                start_backend("groq", self.log)
+            return
+        try:
+            time.sleep(1.0)
+            self.move(1180, 300, dur=0.4)
+            self.click(hold=0.3)
+            self.ov("captionRegion")
+            self.scroll_to('article[data-post-id="p2"]', 0.22)
+            self.begin("s12_granite", "The same check on IBM Granite, on this machine", ["granite"])
+            self.ov("badge", self.badge_text + " · model: IBM Granite 3.3, local")
+            self.ov("step", 0)
+            self.caption("The same check can run on IBM Granite 3.3, on this laptop's own GPU.", say="granite1")
+            time.sleep(0.8)
+            self.drag_text(sel, dur=1.4)
+            time.sleep(0.4)
+            before = self.log_len()
+            b = iehl.check_button(page)
+            if b is None:
+                self.abandon()
+                return
+            self.move((b["left"] + b["right"]) / 2, (b["top"] + b["bottom"]) / 2, dur=0.6)
+            time.sleep(0.3)
+            self.ov("step", 1)
+            t_click = time.time()
+            self.click(hold=0.1)
+            texts = []
+            while time.time() - t_click < 4.5:
+                st = iehl.status_state(page)
+                if st["visible"] and st.get("text") not in texts:
+                    texts.append(st.get("text"))
+                    if len(texts) == 1:
+                        self.ov("callout", st["rect"], "Checking…", "The extension's own status", "bottom", "neutral", 30, 3)
+                if iehl.painted(page)["items"]:
+                    break
+                time.sleep(0.1)
+            self.ov("clearCallouts")
+            self.end(status_texts=texts)
+            # the rest of the wait is not in the video
+            pt, line = iehl.painted(page), iehl.result_line(page)
+            while not pt["items"] and not line.get("visible") and time.time() - t_click < 240:
+                time.sleep(0.25)
+                pt, line = iehl.painted(page), iehl.result_line(page)
+            seconds = round(time.time() - t_click, 1)
+            reqs, _ = iehl.new_backend_requests(self.log, before)
+            check_id = next((g["path"].split("/")[-1] for g in reversed(reqs)
+                             if g["method"] == "GET" and g["path"].startswith("/checks/")), None)
+            ann = iehl.fetch_annotation(check_id) if check_id and pt["items"] else {}
+            if ann:
+                (self.takes / f"take_granite_p2_{check_id}.json").write_text(json.dumps(ann, indent=2, ensure_ascii=False))
+            rng = self.ranges(pt) if pt["items"] else []
+            if not rng:
+                print(f"  granite: nothing painted after {seconds} s (result line: {line.get('text')!r}); scenes dropped")
+                self.drop_scenes(("s12_granite",))
+                return
+            time.sleep(0.6)
+            self.begin("s12b_granite", "Granite's result", ["granite"])
+            if not iehl.selection_state(page)["collapsed"]:
+                self.deselect()
+            self.ov("step", 2)
+            self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+            for i, it in enumerate(rng[:2]):
+                self.ov("callout", union(it["rects"]), LABELS.get(it["color"], it["color"]),
+                        f"{COLOR_WORD.get(it['color'], '')} highlight", "top" if i % 2 == 0 else "bottom", it["color"], 34)
+            self.caption("Granite's result for this post. The wait for the local model was cut from this video.",
+                         hold=4.4, say="granite2")
+            self.ov("clearCallouts")
+            self.ov("spotlight", None)
+            tr = rng[0]["rects"][0]
+            self.move(tr["left"] + (tr["right"] - tr["left"]) * 0.5, (tr["top"] + tr["bottom"]) / 2, dur=1.0)
+            c = iehl.wait_card(page, 3.0)
+            box = iehl.card_box(page)
+            if c and box and box["inside_window"]:
+                self.ov("spotlight", union([c["rect"], union(rng[0]["rects"])]), 12)
+                time.sleep(3.0)
+                self.ov("spotlight", None)
+            self.end(check_id=check_id, model=GRANITE_MODEL, seconds_waited=seconds,
+                     painted=[(i["name"], i["text"]) for i in rng], card=c)
+            self.still("s12b_granite_result")
+            self.models.append(f"IBM {GRANITE_MODEL} via Ollama, local")
+            self.move(1180, 650, dur=0.5)
+        finally:
+            self.ov("badge", self.badge_text)
+            self.ov("captionRegion")
+            stop_backend()
+            if not start_backend("groq", self.log):
+                print("  WARNING: the usual backend could not be started again on port 8000")
 
     def p1_scene(self):
         page = self.page
@@ -942,7 +1155,7 @@ class Director:
         self.scroll_to('article[data-post-id="p1"]', 0.3)
         self.begin("s9b_p1", "A faithful post: nothing highlighted", ["E08", "E26"])
         self.ov("step", 0)
-        self.caption("A post worded like its source.")
+        self.caption("A post worded like its source.", say="p1_intro")
         time.sleep(0.6)
         self.drag_text(sel, dur=1.4)
         time.sleep(0.4)
@@ -951,6 +1164,47 @@ class Director:
         nfind = sum(len(c.get("findings", [])) for c in ann.get("claims", []))
         line = r["result_line"]
         pt = iehl.painted(page)
+        rng = self.ranges(pt)
+        if (r["check_id"] is not None and ann.get("status") == "complete" and rng
+                and all(it["color"] == "matches" for it in rng)):
+            # The post says what its source says: a Mint highlight and a card with both wordings.
+            target = rng[0]
+            if not iehl.selection_state(page)["collapsed"]:
+                self.deselect()
+            self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+            self.ov("callout", union(target["rects"]), LABELS["matches"], "Mint highlight", "bottom", "matches", 34)
+            self.caption("Here the post says what its source says: “Matches source”.", hold=3.4, say="mint1")
+            self.ov("clearCallouts")
+            self.ov("spotlight", None)
+            self.ov("step", 2)
+            tr = target["rects"][0]
+            self.move(tr["left"] + (tr["right"] - tr["left"]) * 0.4, (tr["top"] + tr["bottom"]) / 2, dur=1.0)
+            c = iehl.wait_card(page, 3.0)
+            box = iehl.card_box(page)
+            fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", [])
+                        if c and f.get("post_quote") == c.get("post_quote") and f.get("source_quote") == c.get("source_quote")), {})
+            claim = next((cl for cl in ann.get("claims", []) if fnd in cl.get("findings", [])), {})
+            if (not c or c.get("label") != LABELS["matches"] or not c.get("source_quote") or not box
+                    or not box["inside_window"] or fnd.get("source_quote_verified") is not True
+                    or claim.get("verdict") != "supported" or c.get("verdict") != iehl.expected_verdict(ann, claim)):
+                print(f"  p1: the Mint card did not open as needed ({c and c.get('label')}, {c and c.get('verdict')}); dropping scene")
+                self.abandon()
+                return
+            card_rect = c["rect"]
+            vw = CSS_VIEW[0]
+            if vw - 16 - (card_rect["right"] + 28) >= 420:
+                self.ov("captionRegion", card_rect["right"] + 28, vw - 16)
+            elif card_rect["left"] - 28 - 16 >= 420:
+                self.ov("captionRegion", 16, card_rect["left"] - 28)
+            self.ov("spotlight", union([card_rect, union(target["rects"])]), 12)
+            self.caption("The source says the same. That does not prove the claim.", hold=4.2, say="mint2")
+            self.ov("spotlight", None)
+            self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], card=c, card_finding=fnd,
+                     verdict=claim.get("verdict"))
+            self.still("s9b_p1_matches_card")
+            self.ov("captionRegion")
+            self.move(1180, 650, dur=0.6)
+            return
         if r["check_id"] is None or ann.get("status") != "complete" or pt["items"] or nfind:
             print(f"  p1: check_id={r['check_id']}, findings={nfind}, painted={len(pt['items'])}; dropping scene")
             self.abandon()
@@ -963,7 +1217,8 @@ class Director:
             self.move(min(lr["left"] + 60, CSS_VIEW[0] - 60), lr["bottom"] + 34, dur=0.6)
             self.ov("spotlight", union(iehl.text_rects(page, sel) + [lr]), 14)
             self.ov("callout", lr, "No differences found", "The extension's own result line", "right", "matches", 40)
-            self.caption("The check found nothing to flag. One line says so, and nothing is highlighted.", hold=4.6)
+            self.caption("The check found nothing to flag. One line says so, and nothing is highlighted.", hold=4.6,
+                         say="nodiff")
             self.ov("clearCallouts")
         else:
             self.deselect()
@@ -977,7 +1232,7 @@ class Director:
 
 # ------------------------------------------------------------------ post-production
 
-def render_cards(pw, out: Path, sha: str, model: str):
+def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=False):
     logo = (iehl.REPO / "assets" / "logo.svg").read_text()
     common = """<style>
       html,body{margin:0;width:1920px;height:1080px;background:#1F2A44;color:#fff;
@@ -997,11 +1252,14 @@ def render_cards(pw, out: Path, sha: str, model: str):
       <div class=sub>See exactly where a post differs from the source it cites.</div>
       <div class=bar></div><div class=dev>Development build · local test page{' · ' + REHEARSAL_NOTE if REHEARSAL else ''}</div></div>"""
     rehearsal = f"<br><b>{REHEARSAL_NOTE}</b>" if REHEARSAL else ""
+    more_models = "".join(f"<br>Granite scene: <code>{m}</code>" for m in extra_models)
+    credits = ("<br><span style='font-size:22px;color:#9FB0C8'>Voice: Piper text-to-speech, LJ Speech voice "
+               "(public domain) · Music: generated for this video</span>") if narrated else ""
     end = f"""<!doctype html><meta charset=utf-8>{common}<div class=wrap><div class=logo>{logo}</div>
       <h1 style="font-size:60px">Inline Evidence Highlights</h1>
-      <div class=end>Recorded from <code>dev</code> at <code>{sha}</code> on {DATE}<br>
-      Model: <code>{model}</code> via Groq<br>
-      All posts and sources are fictional (MOCK) · Not medical advice{rehearsal}</div></div>"""
+      <div class=end>Recorded from <code>{BRANCH}</code> at <code>{sha}</code> on {DATE}<br>
+      Model: <code>{model}</code> via Groq{more_models}<br>
+      All posts and sources are fictional (MOCK) · Not medical advice{credits}{rehearsal}</div></div>"""
     b = pw.chromium.launch()
     pg = b.new_page(viewport={"width": 1920, "height": 1080})
     paths = {}
@@ -1192,7 +1450,7 @@ def preflight(args, needed):
 
 
 def main():
-    global FF, DATE, REHEARSAL
+    global FF, DATE, REHEARSAL, BRANCH
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=Path.home() / "iehl-demo" / "out")
     ap.add_argument("--model", default="openai/gpt-oss-120b",
@@ -1206,6 +1464,7 @@ def main():
     ap.add_argument("--no-lost-hop", action="store_true",
                     help="never show the lost-hop scene, and do not retake p7 for it")
     ap.add_argument("--name", default="demo_final", help="file name of the video, before _<date>.mp4")
+    ap.add_argument("--no-narration", action="store_true", help="no spoken lines and no music")
     ap.add_argument("--retake-pause", type=float, default=25.0, help="seconds to wait before a p7 retake")
     ap.add_argument("--drop", default="", help="with --rebuild: comma list of scene ids to leave out, e.g. s6b_also")
     ap.add_argument("--no-open-evidence", action="store_true", help="leave out the Open evidence scenes (7a, 7b)")
@@ -1228,6 +1487,9 @@ def main():
         a.out = iehl.rehearsal_out(a.out)
         print(f"REHEARSAL: port 8000 is the replay stand-in. Every frame will say so. Writing to {a.out}")
     DATE = iehl.job_date(a.out)
+    nfile = (a.out.parent if REHEARSAL else a.out) / "narration" / "durations.json"
+    if nfile.exists() and not a.no_narration:
+        NARR.update(json.loads(nfile.read_text()))
     # The product commit under test: where this branch left origin/dev (the demo tooling commits sit on top).
     base = subprocess.run(["git", "-C", str(iehl.REPO), "merge-base", "HEAD", "origin/dev"],
                           capture_output=True, text=True).stdout.strip() or "HEAD"
@@ -1235,12 +1497,19 @@ def main():
                          capture_output=True, text=True).stdout.strip()
     branch_base = subprocess.run(["git", "-C", str(iehl.REPO), "log", "-1", "--format=%h", "origin/dev"],
                                  capture_output=True, text=True).stdout.strip()
+    cur = subprocess.run(["git", "-C", str(iehl.REPO), "rev-parse", "--abbrev-ref", "HEAD"],
+                         capture_output=True, text=True).stdout.strip()
+    if cur.startswith("night/"):
+        # a night branch carries product changes of its own: name it, and its own head commit
+        BRANCH = cur
+        sha = subprocess.run(["git", "-C", str(iehl.REPO), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True).stdout.strip()
     with sync_playwright() as pw:
         if a.proof:
             preflight(a, 2)
             proof_run(pw, a)
             return
-        n_scenes = sum(1 for k in ("p12", "p1", "p13") if k not in a.skip.split(",")) + \
+        n_scenes = sum(1 for k in ("p12", "p1", "p13", "granite") if k not in a.skip.split(",")) + \
             (2 if "p2" not in a.skip.split(",") else 0)
         used0 = preflight(a, 1 + a.max_retakes + n_scenes)
         stamp = time.strftime("%H%M%S")
@@ -1271,15 +1540,17 @@ def main():
             if not ok:
                 print("p7 never produced a usable take; scenes 3-8 dropped")
             skip = d.skip
-            # The "honesty" scenes: a source that cannot be read, then a post with nothing to flag.
-            if "p12" not in skip:
-                d.p12_scene()
-            if "p1" not in skip:
-                d.p1_scene()
+            # The other colours: Coral (p13), Mint (p1), then the Slate line (p12); Granite last.
             if "p13" not in skip:
                 d.p13_scene()
+            if "p1" not in skip:
+                d.p1_scene()
+            if "p12" not in skip:
+                d.p12_scene()
             if "p2" not in skip:
                 d.p2_scene()
+            if "granite" not in skip:
+                d.granite_scene()
             time.sleep(0.5)
         finally:
             for c in d.casts.values():
@@ -1302,16 +1573,18 @@ def main():
                                  f"early); frames kept in {work}")
 
         postproduce(a, pw, frames, d.scenes, d.captions, sha, branch_base, stamp,
-                    d.ledger.count() - used0, d.ledger.count(), work)
+                    d.ledger.count() - used0, d.ledger.count(), work, d.narr_events, d.models)
 
 
-def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks_run, checks_total, work):
+def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks_run, checks_total, work,
+                narr_events=(), models=()):
     vdir = a.out / "video"
     sdir = vdir / "scenes"
     sdir.mkdir(parents=True, exist_ok=True)
     for old in sdir.glob("*.mp4"):
         old.unlink()
-    cards = render_cards(pw, a.out, sha, a.model)
+    narrated = bool(NARR) and bool(narr_events)
+    cards = render_cards(pw, a.out, sha, a.model, extra_models=list(models), narrated=narrated)
     clips, durs, timeline = [], [], []
     title_mp4 = sdir / "s1_title.mp4"
     durs.append(still_clip(cards["title"], 3.6, title_mp4))
@@ -1330,7 +1603,8 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
         timeline.append({**{k: sc.get(k) for k in ("id", "title", "tests", "checks")}, "dur": dur,
                          "t0_wall": sc["t0"]})
     end_mp4 = sdir / "s11_end.mp4"
-    durs.append(still_clip(cards["end"], 5.5, end_mp4))
+    end_line = "end_mock" if narrated else None
+    durs.append(still_clip(cards["end"], max(5.5, NARR[end_line]["dur"] + 1.6) if end_line else 5.5, end_mp4))
     clips.append(end_mp4)
     timeline.append({"id": "s11_end", "title": "End card", "tests": [], "dur": durs[-1]})
 
@@ -1358,12 +1632,31 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
         srt.append(f"{n}\n{srt_time(t0)} --> {srt_time(t1)}\n{c['text']}\n")
         c["final_t0"], c["final_t1"] = round(t0, 2), round(t1, 2)
     (vdir / "captions.srt").write_text("\n".join(srt))
+    # narration: wall-clock time inside a scene -> the final timeline; then the audio is mixed in
+    audio = None
+    timeline_lines = []
+    if narrated:
+        for e in narr_events:
+            sc = next((x for x in timeline if x["id"] == e["scene"]), None)
+            if sc is None:
+                continue
+            timeline_lines.append({"id": e["id"], "t": starts[sc["id"]] + max(e["t"] - sc["t0_wall"], 0)})
+        timeline_lines.append({"id": end_line, "t": starts["s11_end"] + 0.7})
+        import audio as audio_mod
+        silent = vdir / f"{final.stem}_silent.mp4"
+        shutil.move(final, silent)
+        audio = audio_mod.mix(silent, timeline_lines, (a.out.parent if REHEARSAL else a.out) / "narration", final)
+        (vdir / "narration_timeline.json").write_text(json.dumps(audio, indent=1))
+        if audio["overlapping_lines"]:
+            print(f"NOTE: narration lines overlap: {audio['overlapping_lines']}")
     s5 = starts.get("s5_card")
     poster_t = (s5 + 6.0) if s5 is not None else 1.0
     ff("-ss", f"{poster_t:.2f}", "-i", final, "-frames:v", "1", vdir / "poster.png")
     meta = {"sha": sha, "origin_dev": branch_base, "model": a.model, "duration": total, "date": DATE,
             "rehearsal": REHEARSAL, "video": str(final),
             "checks_this_run": checks_run, "checks_total": checks_total, "work": str(work),
+            "narr_events_wall": list(narr_events), "narration": timeline_lines, "audio": audio and {k: audio[k] for k in ("seconds", "voice_peak", "mix_peak")},
+            "models": [a.model + " via Groq"] + list(models),
             "casts": {"feed": "frames", "src": "frames_src"},
             "timeline": timeline, "scenes": scenes, "captions": captions,
             "capture": "tools/demo/capture.py: CDP Page.captureScreenshot JPEG q92, 1280x720 CSS px "
@@ -1371,8 +1664,8 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
     (vdir / f"take_meta_{stamp}.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str))
     shutil.copy(vdir / f"take_meta_{stamp}.json", vdir / "take_meta_latest.json")
     print(f"wrote {final} ({total:.1f}s), {len(clips)} clips, {n} captions")
-    if not 90 <= total <= 120:
-        print(f"NOTE: the final cut must be 90-120 s; this cut is {total:.1f}s. Use --skip also or --skip p13, or re-record.")
+    if total > 180:
+        print(f"NOTE: the contest allows 3 minutes; this cut is {total:.1f}s. Use --skip also, or --rebuild with --drop.")
 
 
 def rebuild(a, meta):
@@ -1393,8 +1686,13 @@ def rebuild(a, meta):
         sc["t0"] = sc["t0_recorded"] + float(off)
         sc["trim_note"] = f"starts {float(off):.1f}s after the recorded scene start"
     with sync_playwright() as pw:
+        nfile = a.out / "narration" / "durations.json"
+        if nfile.exists() and not a.no_narration:
+            NARR.update(json.loads(nfile.read_text()))
+        events = [e for e in meta.get("narr_events_wall", []) if e["scene"] not in drop]
         postproduce(a, pw, frames, scenes, meta["captions"], meta["sha"], meta.get("origin_dev"),
-                    time.strftime("%H%M%S"), meta.get("checks_this_run"), meta.get("checks_total"), work)
+                    time.strftime("%H%M%S"), meta.get("checks_this_run"), meta.get("checks_total"), work,
+                    events, [m for m in meta.get("models", [])[1:]])
 
 if __name__ == "__main__":
     main()
