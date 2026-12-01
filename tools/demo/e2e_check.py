@@ -949,11 +949,34 @@ class Run:
                     selection=sel, check_id=r["check_id"], rows=rows, painted=painted_texts, cards=cards,
                     result_line=r["after"]["result_line"], screenshot=shot, elapsed=r["elapsed"])
 
+    def E29(self):
+        """p14: its source is dated 2023, and the post calls the study brand-new. A "Time mismatch" (Lavender)
+        finding is expected only because the dates confirm it; the note must state the source's date."""
+        def sel14():
+            iehl.scroll_into_view(self.mouse, self.page, 'article[data-post-id="p14"]', target_frac=0.35)
+            iehl.drag_select(self.mouse, self.page, post_sel("p14"))
+        sel, r, painted_texts, rows, hovers, shot = self.run_post("E29", "p14", select=sel14)
+        ann = r["annotation"] or {}
+        fs = self.findings(ann)
+        lav = [f for f in fs if f["color"] == "time_mismatch"]
+        dates = {s_["doc_id"]: s_.get("published_at") for s_ in ann.get("sources", [])}
+        cards = [h["card"] for h in hovers if h.get("card") and h["card"]["label"] == LABELS["time_mismatch"][0]]
+        painted_lav = [i for i in (r["painted"] or {}).get("items", []) if i["name"] == "ieh-time_mismatch"]
+        ok = (bool(lav) and all(dates.get(f["source_doc"]) and dates[f["source_doc"]] in (f.get("explanation") or "")
+                                and f["source_quote_verified"] for f in lav)
+              and bool(painted_lav) and bool(cards) and all(x["quote_eq_span"] and x["painted"] for x in rows))
+        self.record("E29", "PASS" if ok else "FAIL",
+                    f"p14: {len(fs)} findings {[(f['type'], f['color'], f.get('post_quote')) for f in fs]}; source dates "
+                    f"{dates}; Lavender findings {len(lav)}, painted {len(painted_lav)}, card with the label "
+                    f"'Time mismatch' opened: {bool(cards)}; note: {lav[0].get('explanation') if lav else None!r}",
+                    selection=sel, check_id=r["check_id"], rows=rows, painted=painted_texts, screenshot=shot,
+                    cards=[{k: c[k] for k in ("label", "icon", "post_quote", "source_quote", "note", "verdict")} for c in cards])
+
     def E28(self):
         """No console error on the feed and on every fixture page (the favicon 404 of B-05 included)."""
         pages = [iehl.FEED, iehl.FEED + "rerender.html"] + [
             f"{iehl.SOURCES_ORIGIN}/{n}" for n in ("coffee-news.html", "coffee-abstract.html", "sleep-report.html",
-                                                    "walking-study.html")]
+                                                    "walking-study.html", "nap-study.html")]
         rows = []
         for url in pages:
             n = len(self.s.console)
@@ -1177,7 +1200,7 @@ class Run:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=Path.home() / "iehl-demo" / "out")
-    ap.add_argument("--only", default="E01,E02,E03,E08,E09,E10,E11,E26,E27,E28,E21",
+    ap.add_argument("--only", default="E01,E02,E03,E08,E09,E10,E11,E26,E27,E28,E29,E21",
                     help="E03 also gives E04-E07 and E15-E19; E20 and E22-E25 are computed after every run; "
                          "E12 needs the backend stopped, so run it on its own")
     ap.add_argument("--headed", action="store_true")

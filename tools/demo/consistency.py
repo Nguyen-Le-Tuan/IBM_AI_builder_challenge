@@ -25,6 +25,7 @@ EXPECT = {
     "p7": {"about": "'prevents', and the mice are left out", "want": "causality_strengthened and an omission finding"},
     "p13": {"about": "70 percent against the source's 7", "want": "quantity_contradicted (Coral)"},
     "p12": {"about": "its source page does not exist", "want": "no source, nothing judged"},
+    "p14": {"about": "'brand-new study', source dated 2023", "want": "stale_presented_as_new (Lavender)"},
 }
 
 
@@ -42,6 +43,8 @@ def judge(pid, ann):
         return any(f["type"] == "quantity_contradicted" and f["color"] == "contradicts" for f in fs)
     if pid == "p12":
         return not ann.get("sources") and not fs
+    if pid == "p14":
+        return any(f["type"] == "stale_presented_as_new" and f["color"] == "time_mismatch" for f in fs)
     return None
 
 

@@ -403,10 +403,10 @@ class Director:
         self.act.mouse.up()
         time.sleep(hold)
 
-    def drag_text(self, sel, idx=0, dur=1.6):
+    def drag_text(self, sel, idx=0, dur=1.6, approach=0.9):
         rects = iehl.text_rects(self.page, sel, idx)
         a, b = rects[0], rects[-1]
-        self.move(a["left"] + 1, (a["top"] + a["bottom"]) / 2, dur=0.9)
+        self.move(a["left"] + 1, (a["top"] + a["bottom"]) / 2, dur=approach)
         time.sleep(0.25)
         self.page.mouse.down()
         self.move(b["right"] - 1, (b["top"] + b["bottom"]) / 2, dur=dur)
@@ -960,9 +960,9 @@ class Director:
         self.ov("captionTop", True)
         self.ov("step", 0)
         self.caption("This post links to a page that does not exist.", say="slate0")
-        time.sleep(0.8)
-        self.drag_text(sel, dur=1.4)
-        time.sleep(0.4)
+        time.sleep(0.3)
+        self.drag_text(sel, dur=1.0, approach=0.6)
+        time.sleep(0.3)
         r = self.live_check("p12", timeout=30)
         ann = r["annotation"] or {}
         line = r["result_line"]
@@ -998,9 +998,9 @@ class Director:
         self.ov("captionTop", True)
         self.ov("step", 0)
         self.caption("One more post, citing a study about walking.", say="p13_intro")
-        time.sleep(0.8)
-        self.drag_text(sel, dur=1.4)
-        time.sleep(0.4)
+        time.sleep(0.3)
+        self.drag_text(sel, dur=1.0, approach=0.6)
+        time.sleep(0.3)
         r = self.live_check("p13", timeout=45)
         ann = r["annotation"] or {}
         if not iehl.selection_state(page)["collapsed"] and iehl.painted(page)["items"]:
@@ -1051,6 +1051,66 @@ class Director:
         self.ov("captionTop", False)
         self.ov("captionRegion")
         self.move(1180, 650, dur=0.6)
+
+    def p14_scene(self):
+        """Scene 10b: a post that presents an old source as new. Shown only with a Lavender finding that the
+        source's own date confirms."""
+        page = self.page
+        sel = 'article[data-post-id="p14"] .post-text'
+        if not self.passed("E29"):
+            print("  p14: test E29 did not pass in this job; scene left out")
+            return
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)
+        self.scroll_to('article[data-post-id="p14"]', 0.55)
+        self.begin("s10b_p14", "An old source presented as new", ["E29"])
+        self.ov("captionTop", True)
+        self.ov("step", 0)
+        self.caption("A post that calls its study brand-new.", say="lav0")
+        time.sleep(0.3)
+        self.drag_text(sel, dur=1.0, approach=0.6)
+        time.sleep(0.3)
+        r = self.live_check("p14", timeout=45)
+        ann = r["annotation"] or {}
+        if not iehl.selection_state(page)["collapsed"] and iehl.painted(page)["items"]:
+            self.deselect()
+        rng = self.ranges(iehl.painted(page))
+        lav = [it for it in rng if it["color"] == "time_mismatch"]
+        fnd = next((f for cl in ann.get("claims", []) for f in cl.get("findings", []) if f.get("color") == "time_mismatch"), None)
+        dates = {s_["doc_id"]: s_.get("published_at", "") for s_ in ann.get("sources", [])}
+        src_date = dates.get(fnd["source_doc"], "") if fnd else ""
+        m = re.match(r"(\d{4})-(\d{2})-(\d{2})", src_date)
+        old = False
+        if m:
+            import datetime
+            old = (datetime.date.today() - datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))).days > 365
+        if not lav or not fnd or not old or src_date not in (fnd.get("explanation") or ""):
+            print(f"  p14: no confirmed Lavender finding in this take ({[(i['color'], i['text']) for i in rng]}, "
+                  f"source date {src_date!r}); dropping scene")
+            self.ov("captionTop", False)
+            self.abandon()
+            return
+        target = lav[0]
+        self.ov("step", 2)
+        self.ov("spotlight", union(iehl.text_rects(page, sel)), 14)
+        self.ov("callout", union(target["rects"]), LABELS["time_mismatch"], "Lavender highlight", "top", "time_mismatch", 34)
+        if m.group(1) == "2023":
+            self.caption("The source is dated 2023. Presenting it as new is flagged: “Time mismatch”.", hold=4.0,
+                         say="lav1_2023")
+        else:
+            self.caption("The source is more than a year old. Presenting it as new is flagged: “Time mismatch”.",
+                         hold=4.0, say="lav1_generic")
+        self.ov("clearCallouts")
+        self.ov("spotlight", None)
+        self.end(check_id=r["check_id"], painted=[(i["name"], i["text"]) for i in rng], source_date=src_date,
+                 note=fnd.get("explanation"))
+        # a still of its card, outside the scene
+        tr = target["rects"][0]
+        self.move(tr["left"] + (tr["right"] - tr["left"]) * 0.5, (tr["top"] + tr["bottom"]) / 2, dur=0.6)
+        if iehl.wait_card(page, 2.5):
+            self.still("s10b_p14_time_mismatch_card")
+        self.ov("captionTop", False)
+        self.move(1180, 650, dur=0.5)
 
     def granite_scene(self):
         """Scenes 12 and 12b: the same check on IBM Granite, served by Ollama on this machine.
@@ -1144,7 +1204,7 @@ class Director:
             box = iehl.card_box(page)
             if c and box and box["inside_window"]:
                 self.ov("spotlight", union([c["rect"], union(rng[0]["rects"])]), 12)
-                time.sleep(3.0)
+                time.sleep(2.0)
                 self.ov("spotlight", None)
             self.end(check_id=check_id, model=GRANITE_MODEL, seconds_waited=seconds,
                      painted=[(i["name"], i["text"]) for i in rng], card=c)
@@ -1313,9 +1373,9 @@ class Director:
         self.begin("s9b_p1", "A faithful post: nothing highlighted", ["E08", "E26"])
         self.ov("step", 0)
         self.caption("A post worded like its source.", say="p1_intro")
-        time.sleep(0.6)
-        self.drag_text(sel, dur=1.4)
-        time.sleep(0.4)
+        time.sleep(0.3)
+        self.drag_text(sel, dur=1.0, approach=0.6)
+        time.sleep(0.3)
         r = self.live_check("p1", timeout=30)
         ann = r["annotation"] or {}
         nfind = sum(len(c.get("findings", [])) for c in ann.get("claims", []))
@@ -1670,7 +1730,7 @@ def main():
             preflight(a, 2)
             proof_run(pw, a)
             return
-        n_scenes = sum(1 for k in ("p12", "p1", "p13", "real") if k not in a.skip.split(",")) + \
+        n_scenes = sum(1 for k in ("p12", "p1", "p13", "p14", "real") if k not in a.skip.split(",")) + \
             (2 if "p2" not in a.skip.split(",") else 0)
         used0 = preflight(a, 1 + a.max_retakes + n_scenes)
         stamp = time.strftime("%H%M%S")
@@ -1708,6 +1768,8 @@ def main():
             # The other colours: Coral (p13), Mint (p1), then the Slate line (p12); Granite last.
             if "p13" not in skip:
                 d.p13_scene()
+            if "p14" not in skip:
+                d.p14_scene()
             if "p1" not in skip:
                 d.p1_scene()
             if "p12" not in skip:
