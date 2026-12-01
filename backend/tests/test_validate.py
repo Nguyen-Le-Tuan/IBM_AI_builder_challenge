@@ -368,3 +368,32 @@ def test_no_forbidden_strings_in_validate():
     assert "import logging" not in source
     assert "import httpx" not in source
     assert "import socket" not in source
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): "matches source" findings
+# ---------------------------------------------------------------------------
+
+
+def test_match_with_verbatim_quote_is_verified():
+    """MOCK: a 'matches' finding whose quote is in the source is kept and verified."""
+    f = make(type="matches_source", color="matches", post_quote="coffee and dementia",
+             source_quote="daily coffee was associated with a lower incidence of dementia")
+    out = validate([f], SOURCES)
+    assert len(out) == 1 and out[0].source_quote_verified is True and out[0].color == "matches"
+
+
+def test_match_without_verbatim_quote_is_dropped():
+    """MOCK: an unproven match is never shown, not even as 'not found'."""
+    f = make(type="matches_source", color="matches", source_quote="MOCK words that are not in the source")
+    assert validate([f], SOURCES) == []
+
+
+def test_match_with_a_number_missing_from_the_quote_is_dropped():
+    """MOCK: the post says 50%, the quoted source sentence says 15%: no match."""
+    f = make(type="matches_source", color="matches", post_quote="a 50% effect",
+             source_quote="The effect was 15% in the treated group.")
+    assert validate([f], SOURCES) == []
+    ok = make(type="matches_source", color="matches", post_quote="a 15% effect",
+              source_quote="The effect was 15% in the treated group.")
+    assert len(validate([ok], SOURCES)) == 1

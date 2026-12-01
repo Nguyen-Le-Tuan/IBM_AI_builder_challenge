@@ -44,6 +44,14 @@ def validate(findings: list[Finding], source_texts: Mapping[str, str]) -> list[F
         if not found and f.anchor_reason == "omission":
             continue
 
+        # 4b. "Matches source" needs a verbatim source quote, and no number of the post may be
+        #     missing from that quote. Otherwise drop it: an unproven match is never shown.
+        if f.color == "matches":
+            if not found:
+                continue
+            if not numbers_in(f.post_quote or "") <= numbers_in(f.source_quote):
+                continue
+
         # 5. Not found: downgrade.
         if not found:
             result.append(

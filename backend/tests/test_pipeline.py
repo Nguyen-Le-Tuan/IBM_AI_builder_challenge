@@ -145,7 +145,7 @@ def test_one_changed_finding_annotation():
     assert f.explanation == "MOCK: association, not causation."
 
     # Trace
-    assert ann.trace.prompt_version == "compare-v1"
+    assert ann.trace.prompt_version == "compare-v2"
 
 
 # ---------------------------------------------------------------------------

@@ -143,6 +143,7 @@ def test_contract_example_rebuilt():
         findings_by_claim={c.claim_id: c.findings for c in EXAMPLE.claims},
         sources=EXAMPLE.sources,
         provenance=EXAMPLE.provenance,
+        prompt_version=EXAMPLE.trace.prompt_version,  # the frozen contract example names compare-v1
     )
 
     assert result == EXAMPLE
@@ -366,7 +367,7 @@ def test_no_claims():
 # ---------------------------------------------------------------------------
 
 def test_post_and_trace_defaults():
-    """PostRef(platform='web') with no prompt_version → platform=web, trace=compare-v1."""
+    """PostRef(platform='web') with no prompt_version → platform=web, trace=compare-v2."""
     ann = assemble(
         check_id="chk_mock",
         post=PostRef(platform="web"),
@@ -380,7 +381,7 @@ def test_post_and_trace_defaults():
     assert ann.post.created_at is None
     dumped_post = ann.model_dump(by_alias=True, exclude_none=True)["post"]
     assert dumped_post == {"platform": "web"}
-    assert ann.trace.prompt_version == "compare-v1"
+    assert ann.trace.prompt_version == "compare-v2"
 
 
 def test_trace_custom_prompt_version():
@@ -459,10 +460,33 @@ def test_inputs_not_mutated():
 # ---------------------------------------------------------------------------
 
 def test_assemble_module_forbidden_strings():
-    """assemble.py must not contain print(, import logging, supported, score or %."""
+    """assemble.py must not contain print(, import logging, score or %.
+
+    Until 2026-12-01 it also had to be free of the word "supported". The night branch adds that verdict
+    for a claim whose only findings are verified "matches" findings (see test_supported_verdict below)."""
     text = _ASSEMBLE_PATH.read_text(encoding="utf-8")
     assert "print(" not in text
     assert "import logging" not in text
-    assert "supported" not in text
     assert "score" not in text
     assert "%" not in text
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): the "supported" verdict
+# ---------------------------------------------------------------------------
+
+
+def _mock_finding(color: str, verified: bool = True) -> Finding:
+    return Finding(type="matches_source" if color == "matches" else "causality_strengthened", color=color,
+                   post_span=Span(start=0, end=4), source_doc="d1", source_quote="MOCK quote",
+                   source_quote_verified=verified, post_quote="MOCK")
+
+
+def test_supported_verdict():
+    """MOCK: only verified 'matches' findings give 'supported'; anything else does not."""
+    from app.assemble import claim_verdict
+    assert claim_verdict([_mock_finding("matches")]) == "supported"
+    assert claim_verdict([_mock_finding("matches", verified=False)]) == "not_established"
+    assert claim_verdict([_mock_finding("matches"), _mock_finding("changed")]) == "not_established"
+    assert claim_verdict([_mock_finding("matches"), _mock_finding("contradicts")]) == "contradicted"
+    assert claim_verdict([]) == "not_established"

@@ -341,11 +341,11 @@ def test_sources_and_edges():
 
 
 def test_sources_and_edges_prompt_version():
-    """OMIT_D2: trace.prompt_version is 'compare-v1'."""
+    """OMIT_D2: trace.prompt_version is 'compare-v2'."""
     provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
     ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
 
-    assert ann.trace.prompt_version == "compare-v1"
+    assert ann.trace.prompt_version == "compare-v2"
 
 
 # ---------------------------------------------------------------------------
