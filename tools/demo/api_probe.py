@@ -39,8 +39,18 @@ def check(backend, text, url, timeout=300):
             acc = json.loads(r.read())
     except urllib.error.HTTPError as e:
         return {"error": e.code, "seconds": round(time.time() - t0, 1)}
-    with urllib.request.urlopen(f"{backend}/checks/{acc['check_id']}", timeout=30) as r:
-        ann = json.loads(r.read())
+    # With checks in the background the backend answers "running" until the result is ready.
+    while True:
+        try:
+            with urllib.request.urlopen(f"{backend}/checks/{acc['check_id']}", timeout=30) as r:
+                ann = json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return {"error": e.code, "seconds": round(time.time() - t0, 1)}
+        if ann.get("status") != "running":
+            break
+        if time.time() - t0 > timeout:
+            return {"error": "timeout", "seconds": round(time.time() - t0, 1)}
+        time.sleep(0.4)
     ann["_seconds"] = round(time.time() - t0, 1)
     return ann
 

@@ -75,6 +75,16 @@ RESULT_UNAVAILABLE = "\u2205 Source unavailable \u2014 not judged"
 RESULT_NO_DIFF = "\u2713 No differences found against "
 NARR: dict = {}   # narration line id -> {"text", "dur"}; filled in main() from <out>/narration/durations.json
 GRANITE_MODEL = "granite3.3:8b"
+# The "real public page" scene: two pages of US government agencies (public domain). One sentence of the
+# first is checked against the second, which the reader names through "Other source…".
+REAL_PAGE = {
+    "url": "https://www.fda.gov/consumers/consumer-updates/spilling-beans-how-much-caffeine-too-much",
+    "site": "fda.gov",
+    "starts": "For most adults",
+    "ends": "negative effects.",
+    "source": "https://medlineplus.gov/caffeine.html",
+    "source_site": "medlineplus.gov",
+}
 OLLAMA_URL = "http://127.0.0.1:11434"
 
 
@@ -263,6 +273,7 @@ class Director:
         self.narr_events: list[dict] = []   # {id, t (wall clock), scene}
         self.narr_until = 0.0               # wall-clock time at which the line being spoken ends
         self.models: list[str] = []         # model names actually used by the scenes that are kept
+        self.real_scene = False             # the "real public page" scene is in the take
 
     # ---- which tests passed in this job (a scene is shown only when its test passed)
     def passed(self, *tids):
@@ -1147,6 +1158,152 @@ class Director:
             if not start_backend("groq", self.log):
                 print("  WARNING: the usual backend could not be started again on port 8000")
 
+    def real_page_scene(self):
+        """Scene 13: the extension on a real public page. Nothing here is MOCK, and the badge says so.
+
+        The page must answer an ordinary visit (status 200); a block or a bot check ends the scene, and
+        nothing is done to get around one. The scene shows whatever the check returns."""
+        if REHEARSAL:
+            print("  real page: skipped in a rehearsal")
+            return
+        import real_page_probe
+        page = self.page
+        feed_cast = self.casts["feed"]
+        pausable = hasattr(feed_cast, "pause")
+        self.move(1180, 300, dur=0.4)
+        self.click(hold=0.3)
+        if pausable:
+            feed_cast.pause()
+        tab, cap = None, None
+        keep_xy = (self.mouse.x, self.mouse.y)
+        try:
+            tab = self.s.ctx.new_page()
+            r = tab.goto(REAL_PAGE["url"], wait_until="domcontentloaded", timeout=40000)
+            tab.wait_for_timeout(2500)
+            if not r or r.status != 200:
+                print(f"  real page: {REAL_PAGE['site']} answered {r and r.status}; scene skipped")
+                return
+            found = tab.evaluate(real_page_probe.JS_FIND, [REAL_PAGE["starts"], REAL_PAGE["ends"]])
+            if not found:
+                print("  real page: the sentence is not on the page any more; scene skipped")
+                return
+            iehl.scroll_into_view(iehl.Mouse(tab), tab, found["tag"], idx=found["idx"], target_frac=0.3)
+            self.act = tab
+            self.ov("badge", f"Real public page · {REAL_PAGE['site']} · live check")
+            self.ov("chips", CHIPS)
+            self.ov("captionTop", False)
+            tab.mouse.move(*keep_xy)
+            time.sleep(0.6)
+            if isinstance(feed_cast, ProcCapture):
+                cap = ProcCapture(CDP_PORT, self.work / "frames_real", prefix="https://www.fda.gov/")
+                cap.start()
+                self.casts["real"] = cap
+            self.begin("s13_real", "A real public page", ["real page"])
+            self.cur_scene["cast"] = "real" if cap else "feed"
+            self.ov("step", 0)
+            self.caption(f"The same extension on a real public page: {REAL_PAGE['site']}.", say="real1")
+            time.sleep(0.6)
+            rects = iehl.text_rects(tab, found["tag"], found["idx"], found["start"], found["end"])
+            a, b = rects[0], rects[-1]
+            self.move(a["left"] + 1, (a["top"] + a["bottom"]) / 2, dur=0.8)
+            time.sleep(0.2)
+            tab.mouse.down()
+            self.move(b["right"] - 1, (b["top"] + b["bottom"]) / 2, dur=1.5)
+            time.sleep(0.2)
+            tab.mouse.up()
+            time.sleep(0.5)
+            btn = iehl.check_button(tab)
+            if not btn or not btn.get("choose"):
+                print("  real page: no 'Other source…' button; scene dropped")
+                self.abandon()
+                return
+            c = btn["choose"]
+            self.ov("callout", c, "Other source…", "The reader names the source", "right", "neutral", 30, 3)
+            self.move((c["left"] + c["right"]) / 2, (c["top"] + c["bottom"]) / 2, dur=0.8)
+            time.sleep(0.5)
+            self.click(hold=0.6)
+            self.ov("clearCallouts")
+            fld = tab.evaluate("""() => { const h = document.querySelector('[data-ieh-source-prompt]');
+                if (!h || h.hasAttribute('hidden')) return null;
+                const r = h.shadowRoot.querySelector('[data-part=input]').getBoundingClientRect();
+                const p = h.getBoundingClientRect();
+                return {x:(r.left+r.right)/2, y:(r.top+r.bottom)/2, panel:{left:p.left, top:p.top, right:p.right, bottom:p.bottom}}; }""")
+            if not fld:
+                print("  real page: the link prompt did not open; scene dropped")
+                self.abandon()
+                return
+            self.move(fld["x"], fld["y"], dur=0.7)
+            self.click(hold=0.2)
+            tab.keyboard.press("Control+A")
+            tab.keyboard.type(REAL_PAGE["source"], delay=22)
+            self.ov("callout", fld["panel"], "The source to compare with", REAL_PAGE["source_site"], "left", "neutral", 30)
+            time.sleep(1.0)
+            self.ov("step", 1)
+            t_click = time.time()
+            tab.keyboard.press("Enter")
+            self.ov("clearCallouts")
+            pt, line = iehl.painted(tab), iehl.result_line(tab)
+            while not pt["items"] and not line.get("visible") and time.time() - t_click < 60:
+                time.sleep(0.15)
+                pt, line = iehl.painted(tab), iehl.result_line(tab)
+            seconds = round(time.time() - t_click, 1)
+            time.sleep(0.5)
+            self.ledger.add("record:real_page", None, 202)
+            if self.cur_scene is not None:
+                self.cur_scene["checks"] += 1
+            rng = self.ranges(pt) if pt["items"] else []
+            text = line.get("text") or ""
+            self.ov("step", 2)
+            if rng:
+                if not iehl.selection_state(tab)["collapsed"]:
+                    self.deselect()
+                for i, it in enumerate(rng[:2]):
+                    self.ov("callout", union(it["rects"]), LABELS.get(it["color"], it["color"]),
+                            f"{COLOR_WORD.get(it['color'], '')} highlight", "top" if i % 2 == 0 else "bottom", it["color"], 34)
+                self.caption(f"Checked against {REAL_PAGE['source_site']}. The differences are highlighted on the real page.",
+                             hold=4.2, say="real2")
+                self.ov("clearCallouts")
+                tr = rng[0]["rects"][0]
+                self.move(tr["left"] + (tr["right"] - tr["left"]) * 0.5, (tr["top"] + tr["bottom"]) / 2, dur=0.9)
+                card = iehl.wait_card(tab, 3.0)
+                box = iehl.card_box(tab)
+                if card and box and box["inside_window"]:
+                    self.ov("spotlight", union([card["rect"], union(rng[0]["rects"])]), 12)
+                    time.sleep(3.2)
+                    self.ov("spotlight", None)
+                outcome = {"painted": [(i["name"], i["text"]) for i in rng], "card": card}
+            elif line.get("visible") and text.startswith(RESULT_NO_DIFF):
+                self.ov("callout", line["rect"], "No differences found", "The extension's own result line", "right", "matches", 40)
+                self.caption(f"Checked against {REAL_PAGE['source_site']}: the check found no difference.", hold=4.2,
+                             say="real2")
+                self.ov("clearCallouts")
+                outcome = {"result_line": text}
+            else:
+                print(f"  real page: the check gave {text!r} after {seconds} s; scene dropped")
+                self.abandon()
+                return
+            self.end(url=REAL_PAGE["url"], source=REAL_PAGE["source"], seconds=seconds, **outcome)
+            self.still("s13_real_page", page=tab, cast=cap or feed_cast)
+            self.real_scene = True
+        except Exception as e:  # noqa: BLE001
+            print(f"  real page: {type(e).__name__}: {e}; scene dropped")
+            if self.cur_scene is not None:
+                self.abandon()
+        finally:
+            if cap:
+                cap.stop()
+            self.act = page
+            self.mouse.x, self.mouse.y = keep_xy
+            if tab is not None:
+                try:
+                    tab.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            page.bring_to_front()
+            time.sleep(0.5)
+            if pausable:
+                feed_cast.resume()
+
     def p1_scene(self):
         page = self.page
         sel = 'article[data-post-id="p1"] .post-text'
@@ -1232,7 +1389,7 @@ class Director:
 
 # ------------------------------------------------------------------ post-production
 
-def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=False):
+def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=False, real_scene=False):
     logo = (iehl.REPO / "assets" / "logo.svg").read_text()
     common = """<style>
       html,body{margin:0;width:1920px;height:1080px;background:#1F2A44;color:#fff;
@@ -1253,13 +1410,17 @@ def render_cards(pw, out: Path, sha: str, model: str, extra_models=(), narrated=
       <div class=bar></div><div class=dev>Development build · local test page{' · ' + REHEARSAL_NOTE if REHEARSAL else ''}</div></div>"""
     rehearsal = f"<br><b>{REHEARSAL_NOTE}</b>" if REHEARSAL else ""
     more_models = "".join(f"<br>Granite scene: <code>{m}</code>" for m in extra_models)
+    mock_line = "All posts and sources are fictional (MOCK)"
+    if real_scene:
+        mock_line = (f"All posts and sources are fictional (MOCK), except the {REAL_PAGE['site']} scene "
+                     f"(public pages of {REAL_PAGE['site']} and {REAL_PAGE['source_site']})")
     credits = ("<br><span style='font-size:22px;color:#9FB0C8'>Voice: Piper text-to-speech, LJ Speech voice "
                "(public domain) · Music: generated for this video</span>") if narrated else ""
     end = f"""<!doctype html><meta charset=utf-8>{common}<div class=wrap><div class=logo>{logo}</div>
       <h1 style="font-size:60px">Inline Evidence Highlights</h1>
       <div class=end>Recorded from <code>{BRANCH}</code> at <code>{sha}</code> on {DATE}<br>
       Model: <code>{model}</code> via Groq{more_models}<br>
-      All posts and sources are fictional (MOCK) · Not medical advice{credits}{rehearsal}</div></div>"""
+      {mock_line} · Not medical advice{credits}{rehearsal}</div></div>"""
     b = pw.chromium.launch()
     pg = b.new_page(viewport={"width": 1920, "height": 1080})
     paths = {}
@@ -1509,7 +1670,7 @@ def main():
             preflight(a, 2)
             proof_run(pw, a)
             return
-        n_scenes = sum(1 for k in ("p12", "p1", "p13", "granite") if k not in a.skip.split(",")) + \
+        n_scenes = sum(1 for k in ("p12", "p1", "p13", "real") if k not in a.skip.split(",")) + \
             (2 if "p2" not in a.skip.split(",") else 0)
         used0 = preflight(a, 1 + a.max_retakes + n_scenes)
         stamp = time.strftime("%H%M%S")
@@ -1517,6 +1678,10 @@ def main():
         s = iehl.Session(pw, a.out, viewport=CSS_VIEW, device_scale_factor=DSF,
                          extra_args=[f"--remote-debugging-port={CDP_PORT}", "--remote-debugging-address=127.0.0.1"])
         if not a.no_overlay:
+            # The overlay runs on the two fixture origins, and on the one real page of the "real public
+            # page" scene, which this flag names (it must be set before overlay.js runs).
+            host = REAL_PAGE["url"].split("/")[2]
+            s.ctx.add_init_script(f"if (location.hostname === {host!r}) window.__iehlDemoRealPage = true;")
             # context-wide, so the source tab that "Open evidence" opens gets the badge too;
             # overlay.js itself runs only on the two fixture origins
             s.ctx.add_init_script(path=str(HERE / "overlay.js"))
@@ -1549,6 +1714,8 @@ def main():
                 d.p12_scene()
             if "p2" not in skip:
                 d.p2_scene()
+            if "real" not in skip:
+                d.real_page_scene()
             if "granite" not in skip:
                 d.granite_scene()
             time.sleep(0.5)
@@ -1573,18 +1740,19 @@ def main():
                                  f"early); frames kept in {work}")
 
         postproduce(a, pw, frames, d.scenes, d.captions, sha, branch_base, stamp,
-                    d.ledger.count() - used0, d.ledger.count(), work, d.narr_events, d.models)
+                    d.ledger.count() - used0, d.ledger.count(), work, d.narr_events, d.models, d.real_scene)
 
 
 def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks_run, checks_total, work,
-                narr_events=(), models=()):
+                narr_events=(), models=(), real_scene=False):
     vdir = a.out / "video"
     sdir = vdir / "scenes"
     sdir.mkdir(parents=True, exist_ok=True)
     for old in sdir.glob("*.mp4"):
         old.unlink()
     narrated = bool(NARR) and bool(narr_events)
-    cards = render_cards(pw, a.out, sha, a.model, extra_models=list(models), narrated=narrated)
+    real_scene = real_scene and any(sc["id"] == "s13_real" for sc in scenes)
+    cards = render_cards(pw, a.out, sha, a.model, extra_models=list(models), narrated=narrated, real_scene=real_scene)
     clips, durs, timeline = [], [], []
     title_mp4 = sdir / "s1_title.mp4"
     durs.append(still_clip(cards["title"], 3.6, title_mp4))
@@ -1603,7 +1771,7 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
         timeline.append({**{k: sc.get(k) for k in ("id", "title", "tests", "checks")}, "dur": dur,
                          "t0_wall": sc["t0"]})
     end_mp4 = sdir / "s11_end.mp4"
-    end_line = "end_mock" if narrated else None
+    end_line = ("end_mixed" if real_scene else "end_mock") if narrated else None
     durs.append(still_clip(cards["end"], max(5.5, NARR[end_line]["dur"] + 1.6) if end_line else 5.5, end_mp4))
     clips.append(end_mp4)
     timeline.append({"id": "s11_end", "title": "End card", "tests": [], "dur": durs[-1]})
@@ -1656,7 +1824,7 @@ def postproduce(a, pw, frames, scenes, captions, sha, branch_base, stamp, checks
             "rehearsal": REHEARSAL, "video": str(final),
             "checks_this_run": checks_run, "checks_total": checks_total, "work": str(work),
             "narr_events_wall": list(narr_events), "narration": timeline_lines, "audio": audio and {k: audio[k] for k in ("seconds", "voice_peak", "mix_peak")},
-            "models": [a.model + " via Groq"] + list(models),
+            "models": [a.model + " via Groq"] + list(models), "real_scene": real_scene,
             "casts": {"feed": "frames", "src": "frames_src"},
             "timeline": timeline, "scenes": scenes, "captions": captions,
             "capture": "tools/demo/capture.py: CDP Page.captureScreenshot JPEG q92, 1280x720 CSS px "
@@ -1692,7 +1860,7 @@ def rebuild(a, meta):
         events = [e for e in meta.get("narr_events_wall", []) if e["scene"] not in drop]
         postproduce(a, pw, frames, scenes, meta["captions"], meta["sha"], meta.get("origin_dev"),
                     time.strftime("%H%M%S"), meta.get("checks_this_run"), meta.get("checks_total"), work,
-                    events, [m for m in meta.get("models", [])[1:]])
+                    events, [m for m in meta.get("models", [])[1:]], bool(meta.get("real_scene")))
 
 if __name__ == "__main__":
     main()
