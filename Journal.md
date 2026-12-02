@@ -84,7 +84,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
-| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze is in force** since T72 merged at 23:45 ET on Nov 30; only `fix` work is allowed. |
+| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze is reopened** (D-035, 2026-12-02); the new freeze date is `OPEN`. The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
 | Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
@@ -128,6 +128,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-032 | 2026-11-30 | **The feature freeze is reopened until 23:59 ET on 2026-11-30.** Le Tuan reopened it in his Claude session on 2026-11-30. The aim is to build more of the planned scope before the final re-test and video. It replaces the freeze date of D-025 (the end of 2026-11-28 ET); IBM's deadline is unchanged (Dec 2, 5 PM ET).<br>**(a) Until 23:59 ET on 2026-11-30** (2026-12-01T04:59Z), the B2 planner may approve issues without `fix`, but only for rows a member names on #2 for this decision. After that time only `fix` issues and pull requests are allowed again (D-025, `AGENTS.md` §5).<br>**(b) Scope.** A named row must sit inside the scope that §2 already records as `DECIDED`, or come with its own new §2 row. For example, a Granite adapter needs a row that reverses D-029 (b).<br>**(c) Not decided by this row:** which rows, and who writes the code when a lane's Bob has no Bobcoins left. IBM Bob stays the coding worker. Product code written by a Claude session would need its own §2 row and an honest record (`CLAUDE.md`). Each member first reports their remaining Bobcoins. | Le Tuan | `DECIDED` |
 | D-033 | 2026-11-30 | **How D-032's work runs tonight.** Lanes move to Brian's and Lok Sang's laptops, Le Tuan's Claude session plans, and Granite returns as an optional provider. Le Tuan decided this in his Claude session on 2026-11-30, after Lok Sang reported 35 Bobcoins left and Brian 39.08 of 50 (Bob Shell `/status`). Le Tuan and Truyen Anh cannot keep their laptops running tonight, and Truyen Anh's Claude Max ends at 10 PM ET.<br>**(a) Lanes, until 23:59 ET.**<br>• Brian's laptop runs lanes A1 and C1, and Lok Sang's runs B1 and D1, each on its owner's Bobcoins.<br>• Both apply a local, uncommitted edit to `tools/agents/config.sh`: A1's login becomes `brian-chin22`, B1's becomes `thehonoured1`, and `REVIEWER_LOGINS` adds `thehonoured1`. They undo it after the freeze.<br>• Le Tuan and Truyen Anh run no loop tonight.<br>**(b) Review.** Lok Sang's laptop runs `reviewer_loop.sh` with Lok Sang's own Claude Code or Codex. It merges PASS pull requests into `dev`, as before.<br>**(c) Planning, delegated.** The B2 planner is offline, so Le Tuan's Claude session writes tonight's issues from the rows in (d).<br>• A fresh subagent checks each issue against the planner's checklist.<br>• Le Tuan's session labels each checked issue `approved`, by Le Tuan's delegation (as D-010 did for source selection). Each approval comment says so.<br>**(d) Rows, by priority:**<br>• B-06 (#130), unblocked by removing its `needs-human` label;<br>• a status line after each check (B1);<br>• a fixture post whose source page is missing, for the "Source unavailable" scene (C1);<br>• a Granite provider through a local Ollama server (A1);<br>• Granite Guardian as an optional second groundedness check, off by default (A1).<br>If time allows: PDF source text with `pypdf` instead of Docling (A1), a backend Dockerfile (A1), and Chrome Web Store packaging (B1).<br>**(e) Granite.** This reverses D-029 (b) for an optional provider only. Groq and `openai/gpt-oss-120b` stay the default (D-029 (a), D-030). D-016 (d) still holds.<br>**(f) A safety tag.** `demo-safe-2026-11-30` marks `dev` at bfbf93e, with B-01 fixed. If tonight's work breaks something, the video can be recorded from this known-good commit. | Le Tuan | `DECIDED` |
 | D-034 | 2026-11-30 | **The feature freeze is extended for T72 (#152) only, until it merges into `dev`.** Le Tuan decided at 23:38 ET in his Claude session: "cứ dời cho đến khi nào xong, không bỏ" ("keep moving it until it is done; do not drop it"). No other row is reopened. Granite Guardian (T73, T74) is not covered. T72 merged at 23:45 ET (PR #157), before 23:59 ET, so the extension was not needed. Since then only `fix` work is allowed (D-025, D-032). | Le Tuan | `DECIDED` |
+| D-035 | 2026-12-02 | **The deadline is December 10, 2026, 5:00 PM ET, and the feature freeze is reopened.**<br>**(a) The deadline** is `VERIFIED` (2026-12-01, Le Tuan's Claude session):<br>• the current Official Rules, §4 ("ends on December 10, 2026") and §5 ("All entries must be received by 5:00 PM Eastern Time (ET) on December 10");<br>• the Event Page ("December 10, 2026 at 5:00 PM EST").<br>The December 2 date in §3 came from an older rules PDF that the page still links in its body. §3 is updated.<br>**(b) The freeze is reopened.** Le Tuan decided it in his Claude session on 2026-12-02 ("Yes, reopen"), for a recorded session in which all four lanes run IBM Bob on issues written by Le Tuan's session, with Truyen Anh's reviewer loop.<br>• The planner, or Le Tuan's session in its place (as D-033 (c)), may approve issues without `fix` for rows a member names on #2 for D-035.<br>• The new freeze date is `OPEN`. Claude recommends the end of Dec 8 ET, which leaves two days for the video and the project page.<br>**(c) Not decided by this row:** whether any of the Claude-written night branch `night/claude-2026-12-01` (PR #160) is merged, or rebuilt by Bob from it. See §15, 2026-12-02. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -137,7 +138,7 @@ Source: [Official Rules PDF](https://res.cloudinary.com/ideation/image/upload/q_
 
 ### Dates and registration (`VERIFIED`)
 
-- **Contest Period:** 2026-11-02 to 2026-12-02. Entries are due by **5:00 PM ET on December 2** (rules §4–5).
+- **Contest Period:** 2026-11-02 to **2026-12-10**. Entries are due by **5:00 PM ET on December 10** (current rules §4–5, `VERIFIED` 2026-12-01; see D-035). An older rules PDF, read on 2026-10-30, said December 2. That PDF is still linked from the Event Page's body; the footer's "Official Rules" link and the page's own text say December 10.
 - **Registration:** "Individuals must complete registration on the Event Platform during the Contest Period. You must register individually." So each member registers from Nov 2 onward.
 - **Team rules:** teams have 1–5 participants, and nobody can be on more than one team. One submission per individual. The submission must be in English.
 
@@ -1867,3 +1868,55 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - §1: the build-progress row is rewritten for 2026-12-01.
 - §2: D-034 is added.
 - §3–§14 are unchanged.
+
+### 2026-12-02 — Le Tuan (+ Claude) — The deadline is Dec 10 (D-035); the Claude-written night branch (PR #160)
+
+- **The deadline (D-035).** While looking up the contest links on 2026-12-01, Le Tuan's session found that the Event Page and the current rules both say **December 10, 5:00 PM ET**. The session read the rules PDF's page 2. Le Tuan reopened the freeze. The new freeze date is `OPEN`.
+- **A night branch, written by Claude.** At about 01:30 ET on Dec 1, Truyen Anh gave his Claude session full access on a new branch to improve the app overnight. The session's report says that Truyen Anh reported Le Tuan's agreement, and chose "Claude writes the product code" after being told the IBM Bob rule. Le Tuan says he asked for it.
+  - **Where it is.** Branch `night/claude-2026-12-01`, 22 commits, pushed on Dec 1, and PR #160 into `dev`. The PR asks for no merge before a human review.
+  - **How it is labelled.** Every product commit says "Claude-written product code". `BOB_LOG.md` lists the changes.
+  - **Its size.**
+    - Product code: 21 files, +657 −90.
+    - Tests: 11 files, +777 −30.
+    - Bob wrote about 5,900 product lines on `main`.
+    - Demo tooling and docs: about 2,850 more lines.
+  - **What it adds.**
+    - **Colours:** Coral only for a confirmed different number; Mint (`supported`); Lavender from the source's date.
+    - **Progress:** "Checking…" names its stage, in background checks (`CHECKS_IN_BACKGROUND=1`, off by default), and a failed check says "Check failed — try again".
+    - **The source link:** an "Other source…" button.
+    - **The lost-hop rule:** a fix for a quote that is only partly in the article. The lost-hop sentence also shows under "Also flagged here".
+    - **Groq:** a 429 is retried.
+    - **IBM Granite 3.3 8B** run locally through Ollama, the first live Granite run.
+    - **A narrated video** with generated (sine-wave) music.
+  - **Tests and review.**
+    - Tests: backend 742, extension 652 and fixture 251, all passing; CI passed on PR #160.
+    - A second Claude agent reviewed the code once. Its six reproduced defects were fixed with tests, and eight open points are listed in `docs/demo/night_report_2026-12-01.md`. One of them: "time mismatch" compares with the date of the check, not of the post.
+  - **Decisions it reverses or extends** (listed in `BOB_LOG.md`):
+    - the backend may say `supported`;
+    - unverified quotes are repaired where the words exist;
+    - D-028's single "Checking…" state now names stages;
+    - Coral needs a confirmed number.
+  - **The fixture consistency check** (`tools/demo/consistency.py`, five checks per post; not the held-out evaluation).
+    - **Groq:** 25 of 25 planted differences found, 0 Coral on a post other than p13, and 0 unverified quotes.
+    - **Granite:** 19 of 24, and it flags the faithful post p1 every time, with 9 unverified quotes.
+    - These runs came before the review fixes.
+  - **Groq's free tier** was used up at about 03:35 ET: 200,000 tokens a day for this key and model.
+- **Against our own rules** (Le Tuan's session read them from the night report):
+  - **Social platforms.** The night session's automated browser opened Reddit and nih.gov. Reddit answered with a bot check, and the session stopped there, without working around it. Opening Reddit at all goes against `CLAUDE.md` ("Never browse, scrape, or call the APIs of social platforms"; D-006).
+    - The branch also holds `docs/demo/reddit_take_by_hand_2026-12-01.md`, a guide for a person to record a real Reddit post.
+    - **Not done, and not to be done without a §2 row that reverses D-006.** Showing a real person's post would also go against §3 (IP).
+  - **Non-fixture text sent to Groq.** The night video's "real public page" scene sent one sentence of fda.gov, compared with medlineplus.gov, through Groq. D-016 (d) allows only `MOCK`, dev and fixture posts to the provider until its data terms are read.
+  - **Product code by Claude.** `CLAUDE.md` allows it only when the team decides so in the Journal and records it. It is recorded in `BOB_LOG.md`, but no §2 row decided it. Merging it would make about 10% of the product's code Claude's. The project page would then have to say so.
+- **Open.**
+  - **What to do with PR #160.** Options:
+    - merge it, saying on the project page which parts Claude wrote;
+    - or give its changes to IBM Bob as briefs, with its tests as acceptance criteria, in the recorded four-lane session of D-035, and keep its demo tooling and docs. This is Claude's recommendation (`RECOMMENDED`).
+  - **The new freeze date.**
+  - **Bobcoin balances.** Brian's `/status` shows a *monthly* budget, so the trial may reset each month (`HYPOTHESIS`).
+  - **Do not hand-merge PR #160.** The reviewer loop will answer NEEDS-HUMAN, because it is not a lane branch.
+
+**Plan updates.**
+- §1: the build-progress row.
+- §2: D-035.
+- §3: the contest period and the deadline.
+- `prompts/agent_workflow/planner_b2.md`: the freeze line names D-035.
