@@ -2,6 +2,9 @@ import type { Annotation } from "../shared/annotation.js";
 import { sourceNames } from "../card/verdict-line.js";
 import { placeCheckButton } from "./button-position.js";
 
+/** Shown when a check did not finish: the backend or the model provider failed, or it took too long. */
+export const FAILED_MESSAGE = "Check failed \u2014 try again";
+
 export function resultMessage(annotation: Annotation): string | null {
   if (annotation.sources.length === 0) {
     return "Source unavailable \u2014 not judged";
@@ -70,6 +73,11 @@ export function createResultLine(doc: Document): ResultLine {
         border-color: #8A9099;
         color: #1F2328;
       }
+      span.failed {
+        background: #FDF1EE;
+        border-color: #E0A79B;
+        color: #5A1F14;
+      }
     `;
     shadow.appendChild(style);
 
@@ -97,6 +105,9 @@ export function createResultLine(doc: Document): ResultLine {
       } else if (message.startsWith("No differences found")) {
         icon = "\u2713"; // ✓
         look = "mint";
+      } else if (message.startsWith("Check failed")) {
+        icon = "!";
+        look = "failed";
       } else {
         icon = "\u00B7"; // ·
         look = "plain";

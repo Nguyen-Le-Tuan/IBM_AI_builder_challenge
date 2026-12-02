@@ -62,11 +62,12 @@ banner "IBM Bob worker loop, lane $CODE ($(lane_human "$CODE")), paths: $(lane_p
   "Log: $STATE_DIR/log.txt   Run files: $STATE_DIR/runs/"
 log "worker $CODE started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BASE_BRANCH, poll=${POLL_SECONDS}s, budget=${NIGHT_BUDGET} Bobcoins, max runs=$MAX_RUNS_PER_NIGHT)"
 
-W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""
+W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""; W_RESUMED=0
+SERVICE_ERROR_NOTED=""   # issues that got the comment about a failure of Bob's service in this start
 
 pick_work() {
   local line n title labels open=0
-  W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""
+  W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""; W_RESUMED=0
   # 1. a PR of this lane that the reviewer sent back
   while IFS="$(printf '\t')" read -r n W_BRANCH labels; do
     [ -n "$n" ] || continue
@@ -90,7 +91,7 @@ EOF
     [ -n "$n" ] || continue
     W_BRANCH="$(branch_for "$CODE" "$title" "$n")"
     if [ -z "$(gh pr list --state open --head "$W_BRANCH" --json number --jq '.[0].number' 2>/dev/null)" ]; then
-      W_KIND="new"; W_ISSUE="$n"; W_TITLE="$title"
+      W_KIND="new"; W_ISSUE="$n"; W_TITLE="$title"; W_RESUMED=1
       log "$CODE: issue #$n is claimed (in-progress) but has no open PR; resuming it"
       return 0
     fi
@@ -171,6 +172,14 @@ except Exception:
 PY
 }
 
+# True when Bob's stderr says that Bob's own service failed. Seen on 2026-11-25 from 17:49Z to at least 21:58Z:
+# every `bob run` stopped after about a minute with exit 1 and "Error: Server Error. Bob's backend service is
+# experiencing issues. Please try again.", and us-east.bob.ibm.com answered Cloudflare's 525. Only bob.err is
+# read: bob.log repeats the prompt, and a brief can contain any of these words.
+bob_service_error() { # BOB_ERR_FILE
+  grep -E -i -q 'server error|backend service|service unavailable|bad gateway|gateway time-?out|ssl handshake|error code 5[0-9][0-9]' "$1" 2>/dev/null
+}
+
 do_work() {
   local wt attempts runid run_dir runlog rc cost total status started note tcmd trc pre pending
   if [ "$DRY_RUN" = 1 ]; then
@@ -178,7 +187,9 @@ do_work() {
     log "DRY-RUN command: bob run --format stream-json --mode $BOB_MODE --max-cost $BOB_MAX_COST --max-turns $BOB_MAX_TURNS --trust $BOB_EXTRA_FLAGS <prompt>"
     return 0
   fi
-  attempts="$(counter_inc "attempts-issue-$W_ISSUE")"
+  attempts="$(counter_inc "attempts-issue-$W_ISSUE")" || {
+    warn "$CODE #$W_ISSUE: cannot count this issue's attempts in $STATE_DIR/counters/attempts-issue-$W_ISSUE, so Bob does not run. If the file is empty, a full disk cut its last write: put the right number in it (or delete it to count from 0), then start the loop again"
+    COUNTER_WRITE_FAILED=1; return 0; }
   if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
     park_issue "$W_ISSUE" "$MAX_ATTEMPTS Bob runs did not get this issue through review."
     [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
@@ -203,7 +214,9 @@ do_work() {
   build_prompt "$runlog" "$run_dir/feedback.txt" > "$run_dir/prompt.md"
   say "prompt: $run_dir/prompt.md ($(wc -c < "$run_dir/prompt.md" | tr -d ' ') bytes)"
   [ -s "$run_dir/feedback.txt" ] && say "includes findings to fix: $(wc -l < "$run_dir/feedback.txt" | tr -d ' ') lines from the review or the last run's gates"
-  if [ "$W_KIND" = new ] && [ "$attempts" = 1 ]; then
+  # A resumed issue already carries in-progress and a CLAIM comment, even when its attempt count is back at 1
+  # (a run of Bob's failed service gives its attempt back; a human may reset the count).
+  if [ "$W_KIND" = new ] && [ "$W_RESUMED" = 0 ] && [ "$attempts" = 1 ]; then
     gh issue edit "$W_ISSUE" --add-label in-progress >/dev/null
     gh issue comment "$W_ISSUE" --body "CLAIM $CODE: IBM Bob worker loop, branch \`$W_BRANCH\`, armed by $ARMED_BY." >/dev/null
     say "claimed issue #$W_ISSUE on GitHub (label in-progress, CLAIM comment)"
@@ -216,10 +229,14 @@ do_work() {
       --max-cost "$BOB_MAX_COST" --max-turns "$BOB_MAX_TURNS" --trust $BOB_EXTRA_FLAGS \
       "$(cat "$run_dir/prompt.md")"
   rc="$WATCH_RC"
-  counter_inc "runs-$NIGHT" >/dev/null
+  counter_inc "runs-$NIGHT" >/dev/null || COUNTER_WRITE_FAILED=1
   cost="$(bob_cost "$run_dir/bob.out")"
-  total="$(num_add "$(counter_get "cost-$NIGHT")" "${cost:-$BOB_MAX_COST}")"   # unknown cost counts as the cap
-  counter_set "cost-$NIGHT" "$total"
+  if spent="$(counter_get "cost-$NIGHT")"; then
+    total="$(num_add "$spent" "${cost:-$BOB_MAX_COST}")"   # unknown cost counts as the cap
+    counter_set "cost-$NIGHT" "$total" || COUNTER_WRITE_FAILED=1
+  else
+    total="unknown"; COUNTER_WRITE_FAILED=1
+  fi
   [ "$rc" = 124 ] && warn "$CODE #$W_ISSUE: Bob hit the ${BOB_TIMEOUT}s time limit"
   log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, tonight $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
 
@@ -227,6 +244,22 @@ do_work() {
     warn "$CODE: Bob reported a quota or sign-in problem; pausing ${BACKOFF_SECONDS}s"
     gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob stopped with a quota or sign-in error (exit $rc). The loop pauses, then retries. Run: $runid" >/dev/null
     nap "$BACKOFF_SECONDS" "retry after Bob's quota or sign-in error"; return 0
+  fi
+
+  # Bob's service failed before Bob changed a file. On 2026-11-25 four such runs used up all four attempts of
+  # #78 in six minutes, and the issue went to needs-human although the brief was fine. Such a run gives its
+  # attempt back and pauses. It still counts toward the loop's run and Bobcoin caps (an unknown cost counts
+  # as the cap), so a long outage ends the loop through those caps and leaves the issue claimed, not parked:
+  # the next start resumes it. The issue gets one comment per issue and start, not one per retry.
+  if [ "$rc" != 0 ] && bob_service_error "$run_dir/bob.err" && [ -z "$(changed_files "$wt" | grep -v '^bob_log/')" ]; then
+    counter_set "attempts-issue-$W_ISSUE" "$(( attempts - 1 ))" || true   # a failed write keeps the higher count
+    warn "$CODE #$W_ISSUE: Bob's service failed (see $run_dir/bob.err); this run does not count as an attempt. Pausing ${BACKOFF_SECONDS}s"
+    case " $SERVICE_ERROR_NOTED " in
+      *" $W_ISSUE "*) ;;
+      *) gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob's service failed (exit $rc; the message is in \`bob.err\` of run $runid on the lane's machine). Bob changed no file, so the run does not count as an attempt. The loop retries every ${BACKOFF_SECONDS}s until its run and Bobcoin caps are used, then stops with the issue still claimed." >/dev/null
+         SERVICE_ERROR_NOTED="$SERVICE_ERROR_NOTED $W_ISSUE" ;;
+    esac
+    nap "$BACKOFF_SECONDS" "retry after a failure of Bob's service"; return 0
   fi
 
   # Bob writes the run log; the loop adds the facts it measured itself.
@@ -297,12 +330,29 @@ do_work() {
     log "$CODE #$W_ISSUE: Bob changed nothing"
     [ "$attempts" -ge "$MAX_ATTEMPTS" ] && park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
   fi
+  if [ "$rc" = 6 ]; then
+    # The work passed the tests but could not be committed. Park it instead of running Bob again on the next pass.
+    park_issue "$W_ISSUE" "Bob's work passed the lane's tests, but \`git commit\` failed on this laptop, so nothing was pushed. The work is staged in the lane's worktree (\`$(basename "$wt")\`, next to the repo folder). Fix the cause on this laptop (the loop's log and terminal say why; often git's user.name and user.email are not set), then run \`tools/agents/submit.sh $CODE $W_ISSUE\` from that folder and remove \`needs-human\`. Restarting the loop instead runs Bob again."
+    [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
+  fi
   return 0
 }
 
 PASS_NO=0
 budget_line() { printf 'runs %s/%s, %s/%s Bobcoins' "$(counter_get "runs-$NIGHT")" "$MAX_RUNS_PER_NIGHT" "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; }
+counters_broken() { # true when a night counter failed to write or does not hold a number
+  local r c
+  [ "$COUNTER_WRITE_FAILED" = 1 ] && return 0
+  r="$(counter_get "runs-$NIGHT")" && c="$(counter_get "cost-$NIGHT")" || return 0
+  case "$r" in ''|*[!0-9]*) return 0 ;; esac
+  case "$c" in ''|*[!0-9.]*) return 0 ;; esac
+  return 1
+}
 while :; do
+  if counters_broken; then   # the caps fail closed
+    warn "$CODE: a budget counter in $STATE_DIR/counters could not be written or read (is the disk full?), so this lane stops rather than count its caps again from 0. Free some disk space; if runs-$NIGHT or cost-$NIGHT is empty, put the right number in it. Then start the loop again"
+    break
+  fi
   if stop_requested; then log "$CODE: STOP file found ($STATE_DIR/STOP), leaving"; break; fi
   if [ "$(counter_get "runs-$NIGHT")" -ge "$MAX_RUNS_PER_NIGHT" ] || num_ge "$(counter_get "cost-$NIGHT")" "$NIGHT_BUDGET"; then
     warn "$CODE: nightly cap reached ($(budget_line)); stopping this lane"

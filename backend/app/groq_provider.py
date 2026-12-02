@@ -10,7 +10,8 @@ except blocks so __cause__ and __context__ are None.
 from __future__ import annotations
 
 import json
-from typing import Mapping, Optional
+import time
+from typing import Callable, Mapping, Optional
 
 import httpx
 
@@ -18,6 +19,10 @@ from app.provider import Provider, ProviderError, ProviderRequest
 
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_TIMEOUT_SECONDS = 30.0
+RATE_LIMIT_STATUS = 429
+RATE_LIMIT_WAITS = (3.0, 8.0, 15.0, 20.0)   # seconds before the 2nd to 5th try: a per-minute limit clears in that time
+RATE_LIMIT_MAX_WAIT = 20.0
+RATE_LIMIT_GIVE_UP = 60.0   # a longer "retry-after" is a daily allowance: waiting here cannot help
 SCHEMA_INSTRUCTION = "Answer with one JSON object that matches this JSON Schema:"
 
 
@@ -30,6 +35,7 @@ class GroqProvider:
         model: str,
         transport: Optional[httpx.BaseTransport] = None,
         timeout: float = GROQ_TIMEOUT_SECONDS,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not api_key or not model:
             raise ProviderError("provider is not configured")
@@ -37,6 +43,7 @@ class GroqProvider:
         self.model = model
         self._transport = transport
         self._timeout = timeout
+        self._sleep = sleep
 
     def __repr__(self) -> str:
         return f"GroqProvider(model={self.model!r})"
@@ -73,15 +80,30 @@ class GroqProvider:
         _unreadable = False
         _result: Optional[str] = None
 
-        try:
-            with httpx.Client(transport=self._transport, timeout=self._timeout) as client:
-                response = client.post(
-                    GROQ_CHAT_URL,
-                    json=body,
-                    headers={"Authorization": f"Bearer {self._api_key}"},
-                )
-        except httpx.HTTPError:
-            _http_error = True
+        # A rate-limited request (429) is tried again a few times, after the wait the provider
+        # asks for ("retry-after", capped) or a short fixed wait. Nothing else is retried.
+        for attempt in range(len(RATE_LIMIT_WAITS) + 1):
+            try:
+                with httpx.Client(transport=self._transport, timeout=self._timeout) as client:
+                    response = client.post(
+                        GROQ_CHAT_URL,
+                        json=body,
+                        headers={"Authorization": f"Bearer {self._api_key}"},
+                    )
+            except httpx.HTTPError:
+                _http_error = True
+                break
+            if response.status_code != RATE_LIMIT_STATUS or attempt == len(RATE_LIMIT_WAITS):
+                break
+            wait = RATE_LIMIT_WAITS[attempt]
+            asked = response.headers.get("retry-after", "")
+            try:
+                asked_seconds = float(asked)
+            except ValueError:
+                asked_seconds = 0.0
+            if asked_seconds > RATE_LIMIT_GIVE_UP:
+                break
+            self._sleep(min(max(wait, asked_seconds), RATE_LIMIT_MAX_WAIT))
 
         if _http_error:
             raise ProviderError("provider request failed")

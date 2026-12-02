@@ -13,6 +13,7 @@ import pytest
 
 from app.fetch import FakeFetcher, FetchResponse, FetchedPage, Link
 from app.pipeline import (
+    matches_covering_the_claim,
     HOP2_DOC_ID,
     HYPERLINK_BASIS,
     LOST_AT_ARTICLE,
@@ -280,7 +281,9 @@ def test_non_omission_finding_no_lost_at_hop():
 # ---------------------------------------------------------------------------
 
 def test_d2_finding_with_d1_quote_not_found():
-    """d2 finding with a source_quote that is in d1 but not d2 → not_found, not verified, no hop."""
+    """Night branch 2026-12-01: a d2 finding whose quote is only in d1 is attributed to d1 and verified.
+
+    Before, it was downgraded to not_found. The words are verbatim in d1, so the card can show them."""
     compare_answer = json.dumps({
         "findings": [{
             "type": "causality_strengthened",
@@ -296,13 +299,16 @@ def test_d2_finding_with_d1_quote_not_found():
     claim = ann.claims[0]
     assert len(claim.findings) == 1
     finding = claim.findings[0]
-    assert finding.color == "not_found"
-    assert finding.source_quote_verified is False
+    assert finding.source_doc == "d1"
+    assert finding.color == "changed"
+    assert finding.source_quote_verified is True
     assert finding.lost_at_hop is None
 
 
 def test_omit_d2_quote_only_in_d1_dropped():
-    """OMIT_D2 with source_quote only in d1 (not d2): unverified omission is dropped."""
+    """Night branch 2026-12-01: an omission finding whose quote is only in d1 is attributed to d1 and kept.
+
+    Before, it was dropped as unverified. A d1 omission is lost at the post step."""
     compare_answer = json.dumps({
         "findings": [{
             "type": "population_omitted",
@@ -317,8 +323,11 @@ def test_omit_d2_quote_only_in_d1_dropped():
     ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
 
     claim = ann.claims[0]
-    # Unverified omission is dropped
-    assert len(claim.findings) == 0
+    assert len(claim.findings) == 1
+    finding = claim.findings[0]
+    assert finding.source_doc == "d1"
+    assert finding.source_quote_verified is True
+    assert finding.lost_at_hop == "d1\u2192post"
 
 
 # ---------------------------------------------------------------------------
@@ -341,11 +350,11 @@ def test_sources_and_edges():
 
 
 def test_sources_and_edges_prompt_version():
-    """OMIT_D2: trace.prompt_version is 'compare-v1'."""
+    """OMIT_D2: trace.prompt_version is 'compare-v4'."""
     provider = FakeProvider({"extract_claims": CLAIMS1, "compare": OMIT_D2})
     ann = run_check("chk_c2", POST, HOP1_URL, provider, _base_fetcher())
 
-    assert ann.trace.prompt_version == "compare-v1"
+    assert ann.trace.prompt_version == "compare-v4"
 
 
 # ---------------------------------------------------------------------------
@@ -431,3 +440,67 @@ def test_lost_at_hop_unknown_source_doc():
 # ---------------------------------------------------------------------------
 # test_no_finding_relative_to_both_sources is in test_pipeline_hop2.py and runs
 # with the full test suite; nothing else in that file was changed.
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): a quote that is only partly in the article
+# ---------------------------------------------------------------------------
+
+
+def _omission(quote: str) -> Finding:
+    return Finding(type="population_omitted", color="changed", post_span=Span(start=0, end=4), source_doc="d2",
+                   source_quote=quote, source_quote_verified=True, post_quote="MOCK", anchor_reason="omission")
+
+
+def test_lost_at_hop_is_not_given_when_only_one_sentence_of_the_quote_is_in_the_article():
+    """MOCK: the quote has two sentences of the study; the article has the first only."""
+    article = "MOCK article. A study reports that daily coffee was associated with a lower incidence in aged mice."
+    quote = "Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) is None
+
+
+def test_lost_at_hop_is_the_article_step_when_no_sentence_of_the_quote_is_in_the_article():
+    article = "MOCK article about something else entirely."
+    quote = "Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) == "d2\u2192d1"
+    assert lost_at_hop(_omission("This was an observational study."), article) == "d2\u2192d1"
+
+
+def test_lost_at_hop_is_the_post_step_when_the_whole_quote_is_in_the_article():
+    article = "MOCK. Daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    quote = "daily coffee was associated with a lower incidence in aged mice. This was an observational study."
+    assert lost_at_hop(_omission(quote), article) == "d1\u2192post"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): fixes after an independent review of the branch
+# ---------------------------------------------------------------------------
+
+
+def test_lost_at_hop_is_not_given_when_the_article_has_part_of_a_sentence():
+    """MOCK: the article carries nine words of the first sentence, without its full stop."""
+    article = "MOCK article. The effect was observed in 24 adult male mice, the authors say."
+    quote = "The effect was observed in 24 adult male mice. It lasted 12 weeks."
+    assert lost_at_hop(_omission(quote), article) is None
+    assert lost_at_hop(_omission("The effect was observed in 24 adult male mice during the trial."), article) is None
+
+
+def test_lost_at_hop_short_quote_is_still_all_or_nothing():
+    """MOCK: a quote of fewer than five words is either in the article or not."""
+    assert lost_at_hop(_omission("in aged mice"), "MOCK article about mice of any age.") == "d2\u2192d1"
+    assert lost_at_hop(_omission("in aged mice"), "MOCK article: seen in aged mice only.") == "d1\u2192post"
+
+
+def _match(source_quote: str) -> Finding:
+    return Finding(type="matches_source", color="matches", post_span=Span(start=0, end=4), source_doc="d1",
+                   source_quote=source_quote, source_quote_verified=True, post_quote="MOCK")
+
+
+def test_a_match_must_cover_every_number_of_the_claim():
+    """MOCK: the claim says 70 percent; the matched words and the source quote leave the number out."""
+    claim = "Napping cuts heart risk by 70 percent"
+    assert matches_covering_the_claim([_match("Napping was associated with a lower heart risk.")], claim) == []
+    kept = matches_covering_the_claim([_match("Napping cut heart risk by 70 percent in the trial.")], claim)
+    assert len(kept) == 1
+    other = _omission("in aged mice")
+    assert matches_covering_the_claim([other], claim) == [other]

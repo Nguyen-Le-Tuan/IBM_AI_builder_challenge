@@ -20,6 +20,18 @@ export function isCheckSelectionMessage(value: unknown): value is CheckSelection
   return true;
 }
 
+/** Sent by the service worker to the page while a check runs: the name of the stage that has started. */
+export interface CheckStageMessage {
+  type: "CHECK_STAGE";
+  stage: string;
+}
+
+export function isCheckStageMessage(value: unknown): value is CheckStageMessage {
+  if (value === null || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return v["type"] === "CHECK_STAGE" && typeof v["stage"] === "string";
+}
+
 export interface CheckFromMenuMessage {
   type: "CHECK_FROM_MENU";
 }

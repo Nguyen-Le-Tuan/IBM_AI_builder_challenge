@@ -2,15 +2,15 @@ import { initHover } from "./hover.js";
 import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
-import { CheckSelectionMessage, isCheckFromMenuMessage } from "../shared/messages.js";
+import { CheckSelectionMessage, isCheckFromMenuMessage, isCheckStageMessage } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
-import { createResultLine, resultMessage } from "./result-line.js";
+import { createResultLine, resultMessage, FAILED_MESSAGE } from "./result-line.js";
 import { clearHighlights, paintAnnotation } from "./highlights.js";
 import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.js";
 import { textFromRange } from "./selection.js";
 import { findSourceUrl } from "./source-link.js";
-import { createSourcePrompt } from "./source-prompt.js";
+import { createSourcePrompt, CHOOSE_TEXT } from "./source-prompt.js";
 import type { SourcePrompt } from "./source-prompt.js";
 
 export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
@@ -19,6 +19,8 @@ export interface ContentController {
   kept(): { range: Range; text: string } | null;
   painted(): PaintedFinding[];
   check(): void;
+  /** The running check has reached this stage (reported by the backend through the service worker). */
+  stage(name: string): void;
 }
 
 export interface HighlightScope {
@@ -57,7 +59,18 @@ export function browserHighlightDeps(doc: Document, scope: HighlightScope): High
   };
 }
 
-export function handleMenuMessage(message: unknown, controller: Pick<ContentController, "check">): boolean {
+export function handleMenuMessage(
+  message: unknown,
+  controller: Pick<ContentController, "check"> & Partial<Pick<ContentController, "stage">>,
+): boolean {
+  if (isCheckStageMessage(message)) {
+    try {
+      controller.stage?.(message.stage);
+    } catch {
+      // ignore
+    }
+    return true;
+  }
   if (isCheckFromMenuMessage(message)) {
     try {
       controller.check();
@@ -75,7 +88,10 @@ export function initContentScript(
   highlightDeps: HighlightDeps | null = null,
   askForSource: boolean = false
 ): ContentController {
-  const checkButton = createCheckButton(doc, handleCheck);
+  // The second button ("Other source…") exists only where the reader can be asked for a link.
+  const checkButton = askForSource
+    ? createCheckButton(doc, () => handleCheck(false), () => handleCheck(true))
+    : createCheckButton(doc, () => handleCheck(false));
   const checkStatus = createCheckStatus(doc);
   const resultLine = createResultLine(doc);
   let keptRange: Range | null = null;
@@ -107,6 +123,46 @@ export function initContentScript(
     if (pressId === pressCounter) checkStatus.hide();
   }
 
+  // The range and the text of the result line that is shown, so that it can follow the page on scroll.
+  let resultRoot: Range | null = null;
+  let resultText: string | null = null;
+
+  function placeResult(): void {
+    if (resultRoot === null || resultText === null) return;
+    let rect = { left: 0, bottom: 0 };
+    try {
+      const r = resultRoot.getBoundingClientRect();
+      rect = { left: r.left, bottom: r.bottom };
+    } catch {
+      // keep the zero rectangle
+    }
+    resultLine.show(rect, resultText);
+  }
+
+  function showResult(root: Range, message: string): void {
+    try {
+      resultRoot = root;
+      resultText = message;
+      placeResult();
+    } catch {
+      // ignore a failure of the result line
+    }
+  }
+
+  function hideResult(): void {
+    resultRoot = null;
+    resultText = null;
+    try { resultLine.hide(); } catch { /* ignore */ }
+  }
+
+  function handleScroll(): void {
+    try {
+      if (resultLine.isShown()) placeResult();
+    } catch {
+      // ignore
+    }
+  }
+
   function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
     const message: CheckSelectionMessage = {
       type: "CHECK_SELECTION",
@@ -121,10 +177,14 @@ export function initContentScript(
           (response: unknown) => {
             endStatus(pressId);
             try {
-              if (highlightDeps === null) return;
               if (pressId !== pressCounter) return;
               const annotation = annotationFromResponse(response);
-              if (annotation === null) return;
+              if (annotation === null) {
+                // The check did not finish: say so, instead of leaving the reader with nothing.
+                showResult(root, FAILED_MESSAGE);
+                return;
+              }
+              if (highlightDeps === null) return;
               if (root.toString() !== text) return;
               paintedList = paintAnnotation(root, annotation, highlightDeps);
               try {
@@ -148,14 +208,7 @@ export function initContentScript(
               try {
                 const msg = resultMessage(annotation);
                 if (msg !== null && paintedList.length === 0) {
-                  let rect = { left: 0, bottom: 0 };
-                  try {
-                    const r = root.getBoundingClientRect();
-                    rect = { left: r.left, bottom: r.bottom };
-                  } catch {
-                    // keep the zero rectangle
-                  }
-                  resultLine.show(rect, msg);
+                  showResult(root, msg);
                 }
               } catch {
                 // ignore a failure of the result line
@@ -171,6 +224,7 @@ export function initContentScript(
           },
           () => {
             endStatus(pressId);
+            if (pressId === pressCounter) showResult(root, FAILED_MESSAGE);
           }
         );
       } else {
@@ -181,7 +235,7 @@ export function initContentScript(
     }
   }
 
-  function handleCheck() {
+  function handleCheck(choose: boolean = false) {
     // 1. If there is no kept text, return.
     if (keptText === null) return;
 
@@ -213,10 +267,10 @@ export function initContentScript(
     // 6. Hide the Check button and the state of an earlier check.
     checkButton.hide();
     checkStatus.hide();
-    try { resultLine.hide(); } catch { /* ignore */ }
+    hideResult();
 
-    // 7. If a link was found, or there is no prompt, send at once.
-    if (sourceUrl !== null || prompt === null) {
+    // 7. If a link was found and the reader did not ask to choose, or there is no prompt, send at once.
+    if ((sourceUrl !== null && !choose) || prompt === null) {
       sendCheck(root, text, sourceUrl, thisPressId);
     } else {
       // Open the prompt; capture root, text and pressId for the callbacks.
@@ -228,7 +282,7 @@ export function initContentScript(
           onCancel: () => {
             // nothing
           },
-        });
+        }, choose ? { text: CHOOSE_TEXT, value: sourceUrl ?? "" } : undefined);
       } catch {
         // If prompt.open throws, nothing is sent and no exception leaves handleCheck.
       }
@@ -239,7 +293,7 @@ export function initContentScript(
     // Ignore events originating from the check button host itself
     if (event.target === checkButton.element) return;
 
-    try { resultLine.hide(); } catch { /* ignore */ }
+    hideResult();
 
     const sel = doc.getSelection();
     if (!sel || sel.rangeCount === 0) {
@@ -272,6 +326,7 @@ export function initContentScript(
   doc.addEventListener("mouseup", handleSelectionEvent);
   doc.addEventListener("keyup", handleSelectionEvent);
   doc.addEventListener("selectionchange", handleSelectionChange);
+  doc.addEventListener("scroll", handleScroll, true);
 
   return {
     kept() {
@@ -286,6 +341,13 @@ export function initContentScript(
         handleCheck();
       } catch {
         // ignore a failure of handleCheck()
+      }
+    },
+    stage(name: string) {
+      try {
+        checkStatus.setStage(name);
+      } catch {
+        // ignore
       }
     },
   };

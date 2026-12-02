@@ -40,7 +40,7 @@ Rules:
 - **Work that needs an open decision:** write the issue, label it `needs-human` instead of `approved`, and name the decision it waits for.
 - **Work that can sit behind an interface:** do it now. A pipeline stage that calls a model is built against a small provider interface with a deterministic fake for its tests, so it needs no provider and no key.
 - **No issue may require** a secret, a paid service, the network in tests, a social platform, held-out or pilot data, or a change to a protected path (`AGENTS.md` section 2.4).
-- After the feature freeze (2026-11-24) approve only issues labeled `fix`.
+- The feature freeze is at 23:59 ET on 2026-11-30 (D-032, which reopened the freeze of D-025 at the end of 2026-11-28 ET). Until then, approve issues without `fix` only for rows a member names on #2 for D-032. After it, approve only issues labeled `fix`.
 
 ## 4. Backlog shape
 

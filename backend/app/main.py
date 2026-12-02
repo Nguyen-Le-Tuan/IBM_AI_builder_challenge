@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
@@ -30,6 +31,8 @@ RESULT_EXPIRED_ERROR = "check result expired"
 CHECK_FAILED_ERROR = "check failed"
 CHECK_FAILED_LOG = "check failed"
 LOOPBACK_SETTING = "FETCH_ALLOW_LOOPBACK"
+BACKGROUND_SETTING = "CHECKS_IN_BACKGROUND"
+STAGE_QUEUED = "queued"
 
 logger = logging.getLogger("app.checks")
 
@@ -48,10 +51,16 @@ def _load_mock_annotation() -> Annotation:
 def pipeline_checker(provider: Provider, fetcher: Fetcher) -> Checker:
     """Return a Checker that calls run_check with the given provider and fetcher."""
 
-    def _checker(check_id: str, post_text: str, source_url: Optional[str]) -> Annotation:
-        return run_check(check_id, post_text, source_url, provider, fetcher)
+    def _checker(check_id: str, post_text: str, source_url: Optional[str],
+                 on_stage: Optional[Callable[[str], None]] = None) -> Annotation:
+        return run_check(check_id, post_text, source_url, provider, fetcher, on_stage)
 
     return _checker
+
+
+def background_checks(env: Mapping[str, str]) -> bool:
+    """Return True only when CHECKS_IN_BACKGROUND is exactly the string "1"."""
+    return env.get(BACKGROUND_SETTING) == "1"
 
 
 def loopback_allowed(env: Mapping[str, str]) -> bool:
@@ -63,8 +72,14 @@ def create_app(
     store: Optional[JobStore] = None,
     results: Optional[ResultStore] = None,
     checker: Optional[Checker] = None,
+    background: bool = False,
 ) -> FastAPI:
     """Build and return a new FastAPI app instance.
+
+    With ``background=True`` (and a checker) a check runs in a thread: ``POST /checks``
+    answers at once with status ``running``, and ``GET /checks/{id}`` answers
+    ``{"status": "running", "stage": ...}`` until the check is complete or has failed.
+    The stage is a fixed name; it never holds post text.
 
     Parameters
     ----------
@@ -87,6 +102,40 @@ def create_app(
         results = ResultStore()
 
     _app = FastAPI(title="Inline Evidence Highlights API")
+    stages: dict[str, str] = {}
+    stages_lock = threading.Lock()
+
+    def _set_stage(check_id: str, stage: str) -> None:
+        with stages_lock:
+            stages[check_id] = stage
+
+    def _run_in_background(check_id: str, post_text: str, source_url: Optional[str]) -> None:
+        """Run one check in a thread. The post text lives only in this call."""
+        try:
+            annotation = checker(check_id, post_text, source_url, lambda name: _set_stage(check_id, name))  # type: ignore[call-arg]
+        except ProviderError as exc:
+            store.set_status(check_id, STATUS_FAILED)
+            status = exc.status_code if isinstance(exc.status_code, int) and not isinstance(exc.status_code, bool) else None
+            if status is not None:
+                logger.warning("%s: %s status=%d", CHECK_FAILED_LOG, type(exc).__name__, status)
+            else:
+                logger.warning("%s: %s", CHECK_FAILED_LOG, type(exc).__name__)
+        except Exception as exc:
+            store.set_status(check_id, STATUS_FAILED)
+            logger.warning("%s: %s", CHECK_FAILED_LOG, type(exc).__name__)
+        else:
+            try:
+                results.put(check_id, annotation)
+                store.set_status(check_id, STATUS_COMPLETE)
+            except Exception as exc:
+                logger.warning("%s: %s", CHECK_FAILED_LOG, type(exc).__name__)
+                try:
+                    store.set_status(check_id, STATUS_FAILED)
+                except Exception:
+                    pass
+        finally:
+            with stages_lock:
+                stages.pop(check_id, None)
 
     @_app.post("/checks", status_code=202, response_model=CheckAccepted)
     def create_check(body: CheckRequest) -> JSONResponse:
@@ -117,6 +166,16 @@ def create_app(
 
         # Pipeline path
         record = store.create(body.post_text, body.source_url, STATUS_RUNNING)
+
+        if background:
+            _set_stage(record.check_id, STAGE_QUEUED)
+            threading.Thread(
+                target=_run_in_background,
+                args=(record.check_id, body.post_text, body.source_url),
+                daemon=True,
+            ).start()
+            accepted = CheckAccepted(check_id=record.check_id, status=STATUS_RUNNING)
+            return JSONResponse(status_code=202, content=accepted.model_dump())
 
         _failed_provider = False
         _failed_other = False
@@ -169,6 +228,14 @@ def create_app(
         if checker is not None and record.status == STATUS_FAILED:
             return JSONResponse(status_code=502, content={"detail": CHECK_FAILED_ERROR})
 
+        if checker is not None and record.status == STATUS_RUNNING:
+            with stages_lock:
+                stage = stages.get(check_id, STAGE_QUEUED)
+            return JSONResponse(
+                status_code=200,
+                content={"check_id": check_id, "status": STATUS_RUNNING, "stage": stage},
+            )
+
         annotation = results.get(check_id)
         if annotation is None:
             return JSONResponse(status_code=410, content={"detail": RESULT_EXPIRED_ERROR})
@@ -205,7 +272,7 @@ def create_app_from_env(env: Optional[Mapping[str, str]] = None) -> FastAPI:
         env = os.environ
     provider = provider_from_env(env)
     fetcher = HttpFetcher(allow_loopback=loopback_allowed(env))
-    return create_app(checker=pipeline_checker(provider, fetcher))
+    return create_app(checker=pipeline_checker(provider, fetcher), background=background_checks(env))
 
 
 app = create_app()
