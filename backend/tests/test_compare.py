@@ -248,13 +248,14 @@ def test_type_colors_exact_keys():
         "fact_contradicted",
         "stale_presented_as_new",
         "superseded_presented_as_current",
+        "matches_source",
     }
     assert set(TYPE_COLORS.keys()) == expected_keys
 
 
 def test_type_colors_values_only_valid():
-    """TYPE_COLORS values are only 'changed', 'contradicts' and 'time_mismatch'."""
-    allowed = {"changed", "contradicts", "time_mismatch"}
+    """TYPE_COLORS values are only 'changed', 'contradicts', 'time_mismatch' and 'matches'."""
+    allowed = {"changed", "contradicts", "time_mismatch", "matches"}
     assert set(TYPE_COLORS.values()).issubset(allowed)
 
 
@@ -477,12 +478,23 @@ def test_duplicates_same_item_twice():
 
 
 def test_duplicates_different_source_quote():
-    """MOCK: two items differing only in source_quote give two findings."""
+    """MOCK: two items of one type on the same words give one finding, the first (compare-v2)."""
     it1 = item(source_quote="was associated with a lower incidence of")
     it2 = item(source_quote="a different source quote")
     fake = fake_for([it1, it2])
     result = compare(CLAIM, PASSAGES, fake)
-    assert len(result) == 2
+    assert len(result) == 1
+    assert result[0].source_quote == "was associated with a lower incidence of"
+
+
+def test_matches_source_stands_alone():
+    """MOCK: 'matches_source' is kept only when it is the only kind of finding; then exactly one."""
+    m = item(type="matches_source", source_quote="was associated with a lower incidence of")
+    alone = compare(CLAIM, PASSAGES, fake_for([m, m]))
+    assert [(f.type, f.color) for f in alone] == [("matches_source", "matches")]
+    assert alone[0].anchor_reason is None
+    mixed = compare(CLAIM, PASSAGES, fake_for([m, item()]))
+    assert [f.type for f in mixed] == ["causality_strengthened"]
 
 
 # ---------------------------------------------------------------------------
@@ -616,9 +628,9 @@ def test_no_claim_text_in_error():
 def test_constants():
     """Check MAX_FINDINGS, COMPARE_PROMPT_VERSION, OMISSION_TYPES, COMPARE_SYSTEM."""
     assert MAX_FINDINGS == 6
-    assert COMPARE_PROMPT_VERSION == "compare-v1"
+    assert COMPARE_PROMPT_VERSION == "compare-v4"
     assert OMISSION_TYPES == {"population_omitted", "condition_omitted"}
-    assert len(COMPARE_SYSTEM) == 2414
+    assert len(COMPARE_SYSTEM) == 3386
     assert COMPARE_SYSTEM.startswith("You help a reader see where")
     assert COMPARE_SYSTEM.endswith('"explanation": "..."}]}')
     assert not COMPARE_SYSTEM.endswith("\n")
@@ -637,3 +649,33 @@ def test_compare_py_no_forbidden_strings():
     source = compare_path.read_text(encoding="utf-8")
     assert "print(" not in source, "Forbidden string 'print(' found in compare.py"
     assert "import logging" not in source, "Forbidden string 'import logging' found in compare.py"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): the sources' dates in the user message
+# ---------------------------------------------------------------------------
+
+
+def test_user_message_carries_dates_only_when_both_are_known():
+    """MOCK: without dates the message is as before; with them it has two more keys."""
+    from app.compare import compare_user_message
+    plain = json.loads(compare_user_message(CLAIM, PASSAGES))
+    assert set(plain) == {"claim", "passages"}
+    assert set(json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, None))) == {"claim", "passages"}
+    dated = json.loads(compare_user_message(CLAIM, PASSAGES, {"d1": "2023-03-14"}, "2026-12-01"))
+    assert dated["source_dates"] == {"d1": "2023-03-14"} and dated["today"] == "2026-12-01"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): fix after an independent review of the branch
+# ---------------------------------------------------------------------------
+
+
+def test_matches_source_is_dropped_when_a_reported_difference_was_discarded():
+    """MOCK: the model reports a difference whose post_quote is not in the claim, and a match.
+    The difference cannot be kept, but the match must not stand: the model did report a difference."""
+    m = item(type="matches_source", source_quote="was associated with a lower incidence of")
+    misquoted = item(type="quantity_contradicted", post_quote="not in the claim")
+    assert compare(CLAIM, PASSAGES, fake_for([misquoted, m])) == []
+    unknown = item(type="some_unknown_type")
+    assert compare(CLAIM, PASSAGES, fake_for([m, unknown])) == []

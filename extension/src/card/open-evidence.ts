@@ -7,9 +7,27 @@ export function canOpenEvidence(sourceUrl: string | undefined): boolean {
   return sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://");
 }
 
+export const FRAGMENT_RANGE_MIN_WORDS = 9;
+export const FRAGMENT_EDGE_WORDS = 4;
+
+function encodeFragmentPart(part: string): string {
+  return encodeURIComponent(part).replace(/-/g, "%2D");
+}
+
+/**
+ * The text fragment for a quote. A browser matches a plain fragment inside one block of the page only,
+ * so a quote that crosses two paragraphs would not be highlighted. A long quote is therefore given as a
+ * range, `text=first words,last words`, which may cross blocks.
+ */
 export function textFragment(quote: string): string {
-  const encoded = encodeURIComponent(quote.trim()).replace(/-/g, "%2D");
-  return ":~:text=" + encoded;
+  const trimmed = quote.trim();
+  const words = trimmed.split(/\s+/);
+  if (words.length >= FRAGMENT_RANGE_MIN_WORDS) {
+    const first = words.slice(0, FRAGMENT_EDGE_WORDS).join(" ");
+    const last = words.slice(-FRAGMENT_EDGE_WORDS).join(" ");
+    return ":~:text=" + encodeFragmentPart(first) + "," + encodeFragmentPart(last);
+  }
+  return ":~:text=" + encodeFragmentPart(trimmed);
 }
 
 export function evidenceLink(finding: Finding, sourceUrl: string): string {

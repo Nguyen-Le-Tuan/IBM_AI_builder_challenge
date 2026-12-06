@@ -10,7 +10,9 @@
 // The cursor follows real mouse events through passive, capture-phase listeners
 // that never call preventDefault or stopPropagation.
 (() => {
-  if (location.origin !== "http://127.0.0.1:8100" && location.origin !== "http://127.0.0.1:8200") return;
+  // The recorder may allow one more page for a "real public page" scene; that scene has its own badge.
+  if (location.origin !== "http://127.0.0.1:8100" && location.origin !== "http://127.0.0.1:8200"
+      && window.__iehlDemoRealPage !== true) return;
   if (window.__demo) return;
 
   const ACCENT = {
@@ -149,6 +151,12 @@
       const c = $("caption");
       if (typeof x0 !== "number" || typeof x1 !== "number") { c.style.left = ""; c.style.maxWidth = ""; c.style.width = ""; return; }
       c.style.left = (x0 + x1) / 2 + "px"; c.style.maxWidth = (x1 - x0) + "px"; c.style.width = "max-content";
+    },
+    // Put the caption near the top of the window (below the chips) for scenes at the bottom of the page,
+    // where a bottom caption would cover the post being checked; call with false to put it back.
+    captionTop(on) {
+      const c = $("caption");
+      if (on) { c.style.bottom = "auto"; c.style.top = "70px"; } else { c.style.bottom = ""; c.style.top = ""; }
     },
     // rect: {left, top, right, bottom} in viewport px; side: where the bubble goes.
     callout(rect, title, sub, side = "right", color = "neutral", gap = 46, pad = 4) {

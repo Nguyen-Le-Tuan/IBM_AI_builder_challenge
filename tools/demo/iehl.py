@@ -25,7 +25,10 @@ FEED = "http://127.0.0.1:8100/"
 FEED_ORIGIN = "http://127.0.0.1:8100"
 BACKEND = "http://127.0.0.1:8000"
 SOURCES_ORIGIN = "http://127.0.0.1:8200"
-BUDGET = 50  # model checks for one whole job (prompt v2); one ledger per --out folder
+BUDGET = int(os.environ.get("IEHL_BUDGET", "40"))  # model checks for one job (v3: 40; v2: 50); one ledger per --out folder
+# Background colours of the extension's highlights (extension/src/content/highlights.ts), for pixel checks.
+HIGHLIGHT_RGB = {"matches": (0xD5, 0xF2, 0xE1), "changed": (0xFC, 0xEB, 0xC0), "contradicts": (0xFA, 0xD7, 0xCF),
+                 "time_mismatch": (0xE6, 0xE0, 0xF8), "not_found": (0xE5, 0xE9, 0xEE)}
 PRIORITY = {"contradicts": 5, "changed": 4, "time_mismatch": 3, "not_found": 2, "matches": 1}
 LABELS = {
     "matches": ("Matches source", "\u2713"),
@@ -162,7 +165,8 @@ JS_CARD = r"""
                   items: Array.from(also.querySelectorAll('[data-ieh-also-item]')).map(li => ({
                     icon: (li.querySelector('.card-also-icon') || {}).textContent || null,
                     label: (li.querySelector('.card-also-label') || {}).textContent || null,
-                    note: (li.querySelector('.card-also-note') || {}).textContent || null}))} : null,
+                    note: (li.querySelector('.card-also-note') || {}).textContent || null,
+                    lost_hop: (li.querySelector('[data-ieh-also-lost-hop]') || {}).textContent || null}))} : null,
     parts: {post: R(q('.card-post')), source: R(q('.card-source')), verdict: R(q('[data-ieh-verdict]')),
             chain: R(q('[data-ieh-chain]')), lost_hop: R(q('[data-ieh-lost-hop]')), header: R(q('.card-header'))},
     copy_button: btn ? btn.textContent : null,
@@ -176,8 +180,13 @@ JS_CHECK_BUTTON = r"""
 () => {
   const h = document.querySelector('[data-ieh-check]');
   if (!h || h.hasAttribute('hidden') || h.style.display === 'none') return null;
-  const r = h.getBoundingClientRect();
-  return {left:r.left, top:r.top, right:r.right, bottom:r.bottom,
+  // The rectangle is the "Check" button's own. Since the night branch the host also holds a second
+  // button, "Other source…" (`choose`); `host` is the rectangle of both together.
+  const R = (e) => { const r = e.getBoundingClientRect(); return {left:r.left, top:r.top, right:r.right, bottom:r.bottom}; };
+  const buttons = h.shadowRoot ? h.shadowRoot.querySelectorAll('button') : [];
+  const r = buttons.length ? R(buttons[0]) : R(h);
+  const choose = h.shadowRoot ? h.shadowRoot.querySelector('button[data-part=choose]') : null;
+  return {...r, host: R(h), choose: choose ? R(choose) : null,
           vw: document.documentElement.clientWidth, vh: document.documentElement.clientHeight};
 }
 """
@@ -193,6 +202,55 @@ JS_STATUS = r"""
   const span = sr ? sr.querySelector('[role=status]') : null;
   return {present: true, visible, text: span ? span.textContent : null,
           rect: {left:r.left, top:r.top, right:r.right, bottom:r.bottom}};
+}
+"""
+
+JS_RESULT = r"""
+() => {
+  // The extension's result line after a check that paints nothing (T69). Read only.
+  const h = document.querySelector('[data-ieh-result]');
+  if (!h) return {present: false, visible: false};
+  const visible = !h.hasAttribute('hidden') && getComputedStyle(h).display !== 'none';
+  const r = h.getBoundingClientRect();
+  const sr = h.shadowRoot;
+  const span = sr ? sr.querySelector('[role=status]') : null;
+  const cs = span ? getComputedStyle(span) : null;
+  return {present: true, visible, text: span ? span.textContent : null, look: span ? span.className : null,
+          background: cs ? cs.backgroundColor : null,
+          rect: {left:r.left, top:r.top, right:r.right, bottom:r.bottom}, vw: innerWidth, vh: innerHeight};
+}
+"""
+
+JS_SELECTION_STATE = r"""
+() => {
+  const s = document.getSelection();
+  if (!s) return {rangeCount: 0, collapsed: true, chars: 0};
+  return {rangeCount: s.rangeCount, collapsed: s.rangeCount === 0 || s.isCollapsed, chars: String(s).length};
+}
+"""
+
+JS_CARD_BOX = r"""
+() => {
+  // Where the extension's card is, whether it was capped (B-07 fix), and how far its body can scroll. Read only.
+  const hosts = document.querySelectorAll('[data-ieh-card]');
+  if (hosts.length === 0) return null;
+  const host = hosts[hosts.length - 1];
+  const sr = host.shadowRoot;
+  const R = (e) => { if (!e) return null; const r = e.getBoundingClientRect();
+                     return {left:r.left, top:r.top, right:r.right, bottom:r.bottom}; };
+  const body = sr ? sr.querySelector('.card-body') : null;
+  const b = R(host);
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  return {count: hosts.length, rect: b, vw, vh,
+          inside_window: b.left >= 0 && b.top >= 0 && b.right <= vw + 0.5 && b.bottom <= vh + 0.5,
+          capped: host.hasAttribute('data-ieh-capped'), max_height: host.style.maxHeight || null,
+          side: host.getAttribute('data-ieh-side'),
+          header: R(sr && sr.querySelector('.card-header')), body: R(body),
+          actions: R(sr && sr.querySelector('.card-actions')),
+          body_overflow_y: body ? getComputedStyle(body).overflowY : null,
+          body_scroll_top: body ? body.scrollTop : null,
+          body_scroll_room: body ? body.scrollHeight - body.clientHeight : null,
+          page_scroll_y: window.scrollY};
 }
 """
 
@@ -266,6 +324,37 @@ def status_state(page):
 
 def selection_rect(page):
     return page.evaluate(JS_SELECTION_RECT)
+
+
+def result_line(page):
+    return page.evaluate(JS_RESULT)
+
+
+def selection_state(page):
+    return page.evaluate(JS_SELECTION_STATE)
+
+
+def card_box(page):
+    return page.evaluate(JS_CARD_BOX)
+
+
+def highlight_share(png: Path, rect, color: str, scale=1.0, tol=10):
+    """Share of the pixels of one rectangle of a screenshot that have the highlight's background colour.
+
+    Text pixels are dark, so a painted, visible highlight gives well over a third; a highlight hidden
+    under the page selection, or no highlight at all, gives about zero.
+    """
+    from PIL import Image
+    want = HIGHLIGHT_RGB.get(color)
+    if want is None:
+        return None
+    box = tuple(int(round(v * scale)) for v in (rect["left"], rect["top"], rect["right"], rect["bottom"]))
+    im = Image.open(png).convert("RGB").crop(box)
+    px = list(im.getdata())
+    if not px:
+        return None
+    hit = sum(1 for (r, g, b) in px if abs(r - want[0]) <= tol and abs(g - want[1]) <= tol and abs(b - want[2]) <= tol)
+    return round(hit / len(px), 3)
 
 
 def selection_text(page):
@@ -384,12 +473,18 @@ def wait_painted_watch_status(page, timeout=90.0, interval=0.03, done=None):
     """
     t0 = time.time()
     st = {"seen": False, "texts": [], "first_rect": None, "first_seen_s": None, "samples": 0,
-          "visible_at_paint": None, "visible_at_end": None}
+          "visible_at_paint": None, "visible_at_end": None, "result_first_seen_s": None,
+          "status_visible_with_result": None}
     last, elapsed = None, None
+    grace_until = None
     while time.time() - t0 < timeout:
-        both = page.evaluate("() => [(%s)(), (%s)()]" % (JS_STATUS, JS_PAINTED))
-        s, last = both
+        both = page.evaluate("() => [(%s)(), (%s)(), (%s)()]" % (JS_STATUS, JS_PAINTED, JS_RESULT))
+        s, last, res = both
         st["samples"] += 1
+        if res.get("visible") and st["result_first_seen_s"] is None:
+            # the result line of a check that painted nothing: the check is over
+            st["result_first_seen_s"] = round(time.time() - t0, 3)
+            st["status_visible_with_result"] = s["visible"]
         if s["visible"]:
             if not st["seen"]:
                 st.update(seen=True, first_rect=s["rect"], first_seen_s=round(time.time() - t0, 3))
@@ -399,7 +494,13 @@ def wait_painted_watch_status(page, timeout=90.0, interval=0.03, done=None):
             elapsed = time.time() - t0
             st["visible_at_paint"] = s["visible"]
             break
-        if done is not None and done(time.time() - t0):
+        if st["result_first_seen_s"] is not None:
+            break
+        if grace_until is None and done is not None and done(time.time() - t0):
+            # The backend has answered. The paint, or the result line, follows a moment later:
+            # keep sampling for a short while before deciding that nothing is shown.
+            grace_until = time.time() + 2.0
+        if grace_until is not None and time.time() > grace_until:
             break
         time.sleep(interval)
     st["visible_at_end"] = status_state(page)["visible"]
@@ -475,9 +576,9 @@ def page_text(url: str) -> str:
     import html as _html
     with urllib.request.urlopen(url, timeout=10) as r:
         raw = r.read().decode("utf-8", "replace")
-    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\\1>", " ", raw)
+    raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
     txt = _html.unescape(re.sub(r"<[^>]+>", " ", raw))
-    return re.sub(r"\\s+", " ", txt).strip()
+    return re.sub(r"\s+", " ", txt).strip()
 
 
 def lost_hop_is_right(ann: dict, finding: dict) -> bool | None:
@@ -490,7 +591,7 @@ def lost_hop_is_right(ann: dict, finding: dict) -> bool | None:
     if not hop:
         return None
     urls = {s["doc_id"]: s["url"] for s in ann.get("sources", [])}
-    q = re.sub(r"\\s+", " ", finding.get("source_quote", "")).strip().lower()
+    q = re.sub(r"\s+", " ", finding.get("source_quote", "")).strip().lower()
     if not q:
         return False
     t1 = page_text(urls["d1"]).lower() if "d1" in urls else ""
@@ -607,8 +708,14 @@ def expected_open_href(finding, source_url):
     from urllib.parse import quote
     q = (finding.get("source_quote") or "").strip()
     if finding.get("source_quote_verified") is True and q:
-        enc = quote(q, safe="!~*'()").replace("-", "%2D")  # encodeURIComponent, then "-" escaped
-        return source_url + ("" if "#" in source_url else "#") + ":~:text=" + enc
+        def enc(part):  # encodeURIComponent, then "-" escaped
+            return quote(part, safe="!~*'()").replace("-", "%2D")
+        words = q.split()
+        if len(words) >= 9:   # night branch 2026-12-01: a long quote is a range, first 4 words to last 4
+            frag = enc(" ".join(words[:4])) + "," + enc(" ".join(words[-4:]))
+        else:
+            frag = enc(q)
+        return source_url + ("" if "#" in source_url else "#") + ":~:text=" + frag
     return source_url
 
 

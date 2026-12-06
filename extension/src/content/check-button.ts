@@ -6,7 +6,13 @@ export interface CheckButton {
   hide(): void;
 }
 
-export function createCheckButton(doc: Document, onCheck: () => void): CheckButton {
+export const CHOOSE_SOURCE_TEXT = "Other source\u2026";
+
+/**
+ * The floating Check button. With `onChoose`, a second, smaller button lets the reader name the source
+ * themselves: the link found near the selection is not always the source the post relies on.
+ */
+export function createCheckButton(doc: Document, onCheck: () => void, onChoose?: () => void): CheckButton {
   const host = doc.createElement("div");
   host.setAttribute("data-ieh-check", "");
   host.setAttribute("hidden", "");
@@ -28,6 +34,11 @@ export function createCheckButton(doc: Document, onCheck: () => void): CheckButt
       cursor: pointer;
       padding: 3px 8px;
     }
+    button[data-part="choose"] {
+      margin-left: 4px;
+      color: #57606A;
+      border-color: #C4C9D0;
+    }
   `;
   shadow.appendChild(style);
 
@@ -45,6 +56,22 @@ export function createCheckButton(doc: Document, onCheck: () => void): CheckButt
   });
 
   shadow.appendChild(button);
+
+  if (typeof onChoose === "function") {
+    const choose = doc.createElement("button");
+    choose.type = "button";
+    choose.setAttribute("data-part", "choose");
+    choose.textContent = CHOOSE_SOURCE_TEXT;
+    choose.setAttribute("aria-label", "Check this selection against a source link that you give");
+    choose.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+    });
+    choose.addEventListener("click", () => {
+      onChoose();
+    });
+    shadow.appendChild(choose);
+  }
+
   doc.body.appendChild(host);
 
   return {

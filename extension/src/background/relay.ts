@@ -4,6 +4,8 @@ import type { CheckSelectionMessage, CheckResult } from "../shared/messages.js";
 export const BACKEND_BASE_URL = "http://127.0.0.1:8000";
 export const DEFAULT_POLL_INTERVAL_MS = 500;
 export const DEFAULT_MAX_POLLS = 20;
+/** The service worker's own limit: four minutes of polling, for a slow (for example local) model. */
+export const CHECK_MAX_POLLS = 480;
 
 export interface RelayDeps {
   fetch: typeof fetch;
@@ -11,6 +13,8 @@ export interface RelayDeps {
   sleep: (ms: number) => Promise<void>;
   pollIntervalMs: number;
   maxPolls: number;
+  /** Called with the backend's stage name each time it changes while the check runs. */
+  onStage?: (stage: string) => void;
 }
 
 export async function runCheck(
@@ -51,6 +55,7 @@ export async function runCheck(
   const check_id = (postBody as Record<string, unknown>)["check_id"] as string;
 
   // GET /checks/{id} — poll up to maxPolls times
+  let lastStage: string | null = null;
   for (let poll = 0; poll < deps.maxPolls; poll++) {
     let getResponse: Response;
     try {
@@ -87,6 +92,17 @@ export async function runCheck(
         return { ok: true, annotation: getBody };
       }
       return { ok: false, error: "invalid_response" };
+    }
+
+    // Not finished yet — pass a new stage name on
+    const stage = (getBody as Record<string, unknown>)["stage"];
+    if (typeof stage === "string" && stage !== lastStage) {
+      lastStage = stage;
+      try {
+        deps.onStage?.(stage);
+      } catch {
+        // a failure to report the stage never fails the check
+      }
     }
 
     // Not finished yet — sleep before next poll, but not after the last one

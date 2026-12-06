@@ -268,10 +268,11 @@ test("not shown when painted: example annotation that paints → no [data-ieh-re
 });
 
 // ---------------------------------------------------------------------------
-// Criterion: Not shown on failure
+// Criterion (night branch 2026-12-01, written by Claude): a failed check says so.
+// Until then the criterion was "not shown on failure": the reader saw "Checking…" go away and nothing else.
 // ---------------------------------------------------------------------------
 
-test("not shown on failure: ok:false → no [data-ieh-result]", async () => {
+test("failure: ok:false → the line says the check failed", async () => {
   const { window, doc } = makeWindow();
   doc.body.innerHTML = PAGE_HTML;
 
@@ -293,10 +294,15 @@ test("not shown on failure: ok:false → no [data-ieh-result]", async () => {
   await new Promise((r) => setTimeout(r, 0));
 
   const resultHost = doc.querySelector("[data-ieh-result]") as HTMLElement | null;
-  assert.ok(resultHost === null, "[data-ieh-result] must not exist on ok:false");
+  assert.ok(resultHost !== null, "[data-ieh-result] must exist on ok:false");
+  assert.equal(resultHost!.hasAttribute("hidden"), false);
+  const span = resultHost!.shadowRoot!.querySelector("[role=status]")!;
+  assert.equal(span.textContent, "! Check failed \u2014 try again");
+  assert.equal(span.className, "failed");
+  assert.equal(controller.painted().length, 0);
 });
 
-test("not shown on failure: rejected promise → no [data-ieh-result]", async () => {
+test("failure: rejected promise → the line says the check failed", async () => {
   const { window, doc } = makeWindow();
   doc.body.innerHTML = PAGE_HTML;
 
@@ -318,7 +324,9 @@ test("not shown on failure: rejected promise → no [data-ieh-result]", async ()
   await new Promise((r) => setTimeout(r, 0));
 
   const resultHost = doc.querySelector("[data-ieh-result]") as HTMLElement | null;
-  assert.ok(resultHost === null, "[data-ieh-result] must not exist on rejection");
+  assert.ok(resultHost !== null, "[data-ieh-result] must exist on rejection");
+  const span = resultHost!.shadowRoot!.querySelector("[role=status]")!;
+  assert.equal(span.textContent, "! Check failed \u2014 try again");
 });
 
 // ---------------------------------------------------------------------------

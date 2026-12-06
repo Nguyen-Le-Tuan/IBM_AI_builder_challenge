@@ -578,3 +578,75 @@ def test_groq_provider_py_no_forbidden_strings():
     ]
     for token in forbidden:
         assert token not in source, f"Forbidden string found in groq_provider.py: {token!r}"
+
+
+# ---------------------------------------------------------------------------
+# Night branch 2026-12-01 (written by Claude): a rate-limited request is tried again
+# ---------------------------------------------------------------------------
+
+
+def _rate_limit_provider(statuses: list[int], waits: list[float], headers: dict | None = None) -> tuple[GroqProvider, list]:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        status = statuses[min(len(seen) - 1, len(statuses) - 1)]
+        if status == 200:
+            return httpx.Response(200, json={"choices": [{"message": {"content": "MOCK answer"}}]})
+        return httpx.Response(status, headers=headers or {}, json={"error": "MOCK"})
+
+    provider = GroqProvider(api_key="MOCK-KEY-not-real", model="mock-model",
+                            transport=httpx.MockTransport(handler), sleep=waits.append)
+    return provider, seen
+
+
+def test_rate_limit_then_success():
+    """MOCK: 429, 429, 200 gives the answer after three requests and two waits."""
+    waits: list[float] = []
+    provider, seen = _rate_limit_provider([429, 429, 200], waits)
+    assert provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK")) == "MOCK answer"
+    assert len(seen) == 3
+    assert waits == [3.0, 8.0]
+
+
+def test_rate_limit_gives_up():
+    """MOCK: 429 every time gives a ProviderError with status 429 after five requests."""
+    waits: list[float] = []
+    provider, seen = _rate_limit_provider([429], waits)
+    with pytest.raises(ProviderError) as info:
+        provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert info.value.status_code == 429
+    assert len(seen) == 5
+    assert waits == [3.0, 8.0, 15.0, 20.0]
+
+
+def test_rate_limit_honours_retry_after_with_a_cap():
+    """MOCK: 'retry-after' longer than the fixed wait is used, capped at 20 s."""
+    waits: list[float] = []
+    provider, _ = _rate_limit_provider([429, 200], waits, headers={"retry-after": "7"})
+    provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert waits == [7.0]
+    waits2: list[float] = []
+    provider2, _ = _rate_limit_provider([429, 200], waits2, headers={"retry-after": "45"})
+    provider2.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert waits2 == [20.0]
+
+
+def test_rate_limit_with_a_long_retry_after_fails_at_once():
+    """MOCK: 'retry-after' above a minute is a daily allowance: no wait, no second request.
+    (Before the review of the night branch, such a request was retried four times, 20 s apart.)"""
+    waits: list[float] = []
+    provider, seen = _rate_limit_provider([429, 200], waits, headers={"retry-after": "300"})
+    with pytest.raises(ProviderError) as info:
+        provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert info.value.status_code == 429
+    assert len(seen) == 1 and waits == []
+
+
+def test_other_error_status_is_not_retried():
+    """MOCK: a 500 is not tried again."""
+    waits: list[float] = []
+    provider, seen = _rate_limit_provider([500, 200], waits)
+    with pytest.raises(ProviderError):
+        provider.complete(ProviderRequest(task="t", system="MOCK", user="MOCK"))
+    assert len(seen) == 1 and waits == []

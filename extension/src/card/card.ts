@@ -194,6 +194,12 @@ blockquote {
   margin-left: 6px;
   color: #555;
 }
+.card-also-lost-hop {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--card-text);
+}
 .card-actions {
   margin: 10px 0 0 0;
 }
@@ -431,6 +437,15 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
           noteSpan.className = "card-also-note";
           noteSpan.textContent = itemNoteText;
           li.appendChild(noteSpan);
+        }
+
+        const itemHopText = lostHopText(item);
+        if (itemHopText !== null) {
+          const hopSpan = doc.createElement("span");
+          hopSpan.className = "card-also-lost-hop";
+          hopSpan.setAttribute("data-ieh-also-lost-hop", "");
+          hopSpan.textContent = itemHopText;
+          li.appendChild(hopSpan);
         }
 
         alsoList.appendChild(li);

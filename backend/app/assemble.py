@@ -19,18 +19,22 @@ from app.schemas import Annotation, Claim, Finding, PostRef, ProvenanceEdge, Sou
 STATUS_COMPLETE = "complete"
 VERDICT_CONTRADICTED = "contradicted"
 VERDICT_NOT_ESTABLISHED = "not_established"
+VERDICT_SUPPORTED = "supported"
 
 
 def claim_verdict(findings: list[Finding]) -> str:
     """Return the verdict for a claim given its findings.
 
     Returns VERDICT_CONTRADICTED when at least one finding has the colour
-    'contradicts'; returns VERDICT_NOT_ESTABLISHED in every other case,
-    including an empty list.
+    'contradicts'; VERDICT_SUPPORTED when every finding is a verified
+    'matches' finding (and there is at least one); and
+    VERDICT_NOT_ESTABLISHED in every other case, including an empty list.
     """
     for f in findings:
         if f.color == "contradicts":
             return VERDICT_CONTRADICTED
+    if findings and all(f.color == "matches" and f.source_quote_verified for f in findings):
+        return VERDICT_SUPPORTED
     return VERDICT_NOT_ESTABLISHED
 
 
