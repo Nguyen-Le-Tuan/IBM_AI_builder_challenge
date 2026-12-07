@@ -80,7 +80,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Model training | `RECOMMENDED` | No training or fine-tuning in the MVP. |
 | LLM provider | `DECIDED` (D-016, D-029, D-030) | Development, logic tests and the submission use a free Groq model, **`openai/gpt-oss-120b`** (D-030), behind the provider interface. No Granite adapter is built before the freeze (D-029). |
 | API budget | `DECIDED` for now (D-016) | **0 USD.** Free tiers only until the team decides otherwise. |
-| Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. |
+| Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. For posts without a link, Claude recommends OpenAlex (`RECOMMENDED` 2026-12-06; see §15). Not agreed. |
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
@@ -681,6 +681,7 @@ These must be **demonstrated** (§11), not asserted.
 - **Way of working for four members (§15, 2026-11-13):** accept, modify or reject the proposed owners, the branch-and-review flow, the daily check-in and the fallback for workstream A.
 - **Agent workflow details (§15, 2026-11-15):** `HUMAN.md` H1–H10: lanes, the `dev` branch and night merges, the `CLAUDE.md` rule change, Bobcoin budgets, who runs at night, the reviewer and its backup.
 - **Public repo and the frozen pilot data (found 2026-11-15):** make the repo private, or remove `data/r1/` pilot files and their history? Until then D-006 (a) is not met.
+- **Posts without a link (§15, 2026-12-06):** should the product search for the study and let the reader pick it, in the Dec 10 build? That entry lists six questions for Le Tuan. Claude's proposals are in §6 of `docs/research/source_discovery_2026-12-06.md`.
 
 ---
 
@@ -1960,3 +1961,49 @@ The rest (mobile, images and video, posts without links) should be stated as pos
   - **X links.** X's links go through `t.co`; the backend follows up to 5 redirects.
   - **Groq's free tier** allows about 200,000 tokens a day for this key.
 - **Next.** A short pre-test in real Chrome on two X and two Reddit posts, before the in-person session. Then, in the session, the four Bob lanes fix what the pre-test finds, and the members test on X and Reddit and record it.
+
+### 2026-12-06 — Le Tuan (+ Claude in Truyen Anh's session) — Research: finding the study when a post has no link
+
+- **The question.** When a post cites a study but links nothing, Check stops at the paste prompt (D-018 (d)). Le Tuan asked for research only: can the product find the study, get text it may legally use, let the reader pick the right candidate, and then run the comparison it already has, at 0 USD (D-016)?
+- **Where it is.** `docs/research/source_discovery_2026-12-06.md`, added in the same pull request as this entry (branch `research/source-discovery`). No product code was written, no issue was opened, and nothing is decided.
+- **How.** Six research agents worked in parallel: search APIs, legal text, library access, query building with a small live probe, news discovery, and fit with the code.
+  - The session then re-checked the code references, the OpenAlex price list and the Semantic Scholar licence. It re-scored the probe offline from the saved responses, and every headline number reproduced.
+  - No social platform was opened, and no key, account or email was used.
+- **Findings** (tags as in the report):
+  - **The query decides.** This was a small probe, not an evaluation: 15 `MOCK` posts about real, publicly reported studies (`VERIFIED` for this sample only).
+    - The right study was in the top 5 for 0 of 15 posts when the post text was sent as is, and for 2 with plain keywords.
+    - With scholarly terms written by an LLM ("Tylenol" → acetaminophen), it was in the top 5 for 12 and at rank 1 for 7, merging five APIs. OpenAlex alone, in its own order, had it in the top 5 for 11.
+    - Claude wrote those terms blind, standing in for `openai/gpt-oss-120b`. The product's own model is unmeasured.
+  - **OpenAlex is the best single search API** (`VERIFIED` 2026-12-06).
+    - It indexed all 15 studies, had an abstract for 14, and answered in a median 265 ms.
+    - Its data is CC0, and a DOI lookup is free.
+    - Without a key it allows about 100 searches a day per IP; a free key allows about 1,000.
+  - **The text we may use:** the abstract, compared transiently, with at most two attributed sentences quoted; and open-access full text through PubMed Central's BioC API, which carries the licence. Never paywalled text. The fair-use reading is a `HYPOTHESIS`, not legal advice.
+  - **Library access: a doi.org link only.** A member's library login or EZproxy, paywalled text fetched in the reader's browser, and the LibKey API with a library's key are not allowed (`HYPOTHESIS` reading of `VERIFIED` licence clauses).
+  - **The news-article hop: skip it.** GDELT answered 4 of 6 test queries with HTTP 429. Google News RSS is barred by robots.txt and Google's terms.
+  - **Text aimed at AI agents.** OpenAlex's docs and its keyless responses tell agents to ask their user for an email address and request a key with it. No agent did. A key is a human credential task (D-004).
+- **Claude's design** (`RECOMMENDED`, not agreed):
+  - When Check finds no link, the backend turns the selection into a short scholarly query through the provider, with plain keywords if that fails. It then searches OpenAlex (a new `POST /sources/search`).
+  - The extension shows "Possible sources — pick one": up to 5 studies, none picked in advance. "None of these" opens today's paste prompt.
+  - A pick sends the usual check with `source_url` = `https://doi.org/<DOI>` and a new optional field, `source_origin: "search_pick"`.
+  - The backend reads the abstract through the OpenAlex DOI lookup, never the publisher's page. It skips hop 2 and records the edge `reader → d1` with `basis: "search_pick"`, never `post_link`.
+  - The card says "Source chosen by you from search results — the post did not link it." and "Compared with the study's abstract only, not the full paper."
+  - The query and the candidates are never stored or logged. The job row keeps the doi.org link as its source URL, as it keeps a link today.
+  - The contract changes are additions only, in one PR approved by a human (H0).
+  - About ten must-have issues of at most 300 lines, all testable offline: five for A1, four for B1 and one for D1. Lane A1 is the bottleneck. If they are not ready by the freeze, the product ships without the feature and the paste prompt stays.
+- **Open, for Le Tuan** (D-036 (f); the report's §6 gives Claude's proposal for each):
+  1. Build it for Dec 10 or not, and the freeze date (D-035 (b) left it `OPEN`).
+  2. May a source the reader picks be compared and shown, though the post never linked it? §0 shows the chain "only along links we can actually observe".
+  3. May 3–8 words derived from the post go to OpenAlex, a new third party (D-006 (e))?
+  4. The contract PR (H0).
+  5. Who registers the free OpenAlex key, with a team address?
+  6. Does the search start by itself when no link is found, or from a "Find possible sources" button?
+- **Not verified.**
+  - How often the right study appears for real X and Reddit posts. The D-037 tests could note it for each post without a link.
+  - Groq's data terms (D-030 (b)).
+  - Whether CC BY text counts as clear of third-party rights for the video (D-036 (g)).
+
+**Plan updates.**
+- §1: the Search API row notes Claude's recommendation. It stays `OPEN`.
+- §14: an open question on posts without a link.
+- §2: no row yet. Le Tuan decides once the members have reported their Bobcoin balances, and D-038 then joins this pull request.
