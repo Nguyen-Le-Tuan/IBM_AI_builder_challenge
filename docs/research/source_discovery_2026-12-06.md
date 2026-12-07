@@ -13,7 +13,7 @@ Research report, 2026-12-06. Prepared in Truyen Anh's Claude session (Claude Opu
 
 ## 0. Summary
 
-**The question.** Many real posts on X and Reddit say only "a new study shows …" and link nothing. Today the extension then stops at the paste-a-link prompt. Can the product find the study, get text it may legally use, let the reader pick the right candidate, and then run the comparison it already has? The budget is 0 USD and there are about two days of build time.
+**The question.** When a post says only "a new study shows …" and links nothing, the extension stops at the paste-a-link prompt. Can the product find the study, get text it may legally use, let the reader pick the right candidate, and then run the comparison it already has? The budget is 0 USD and there are about two days of build time.
 
 **Short answer: yes, as a narrow slice, provided the card says plainly that the reader chose the source and that only the abstract was compared.**
 
@@ -377,6 +377,7 @@ Search and check are separate calls. The backend keeps no state between them and
   4. Optional (A1-8): a PMCID and a CC BY, CC0 or public-domain licence → BioC JSON, sending only the ABSTRACT, RESULTS and DISCUSS sections → `kind: "paper_full_text"`.
   5. Otherwise: no text → no source → today's "Source unavailable — not judged".
   6. **Do not fall back to the publisher's landing page for a picked study.** Publisher site terms (e.g. Elsevier's) forbid AI processing, and landing pages often block server fetches (21% in R1). The doi.org link lets the reader go there themselves.
+- **At most two quoted sentences per check** (§2.2, §3.5). This is applied after validation. The `source_quote` values of a `paper_abstract` source cover at most two of its sentences, taken in the comparison's order, and an unverified quote counts as one sentence. A later finding keeps its colour and span, with `source_quote: ""`. The card already shows "No quote from the source" for an empty quote.
 - **`run_check` with `source_origin: "search_pick"`:**
   - use `resolve_study` instead of `fetch_page`;
   - skip hop 2;
@@ -436,7 +437,7 @@ Shown when an edge has `basis: "search_pick"` for the finding's source:
 - **Link:** "Open the study", pointing to `https://doi.org/<DOI>` in a new tab with `rel="noopener noreferrer"`.
   - Tooltip: "Opens the official version via doi.org. If it is paywalled, your own library access may let you read it. We never see your login or the full text."
   - Avoid "via your library" on a plain doi.org link, and avoid "free full text" unless an open copy was confirmed.
-- **Quotes:** at most two source sentences per check, attributed and linked (§2.2).
+- **Quotes:** at most two source sentences per check, attributed and linked (§2.2). The backend enforces this cap (§3.2, A1-6).
 
 ### 3.6 Privacy and logging (D-006)
 
@@ -510,7 +511,7 @@ One issue is one PR, at most 300 lines including tests, all testable offline. Si
 | A1-2 | Search query from the selected text (provider task, keyword fallback) | A1 | `backend/app/search_query.py`, `provider.py` (fake task), test | ~250 | none | `FakeProvider` JSON gives `{query, year_from, year_to}`. Malformed output, an error or a timeout falls back to keywords. At most 8 terms; no digits; empty input gives an empty query and no API call |
 | A1-3 | OpenAlex searcher: deadline, per-API status, top 5, env key | A1 | `backend/app/source_search.py`, `main.py` (wiring), test | ~280 | A1-1, A1-2 | The exact URL is built (type and year filters, `select`). The key goes in the header, never the URL. `FakeFetcher` with `MOCK` JSON maps title, venue, year, type, DOI, `source_url` and badge. 429 gives `rate_limited`; timeout gives `timeout`. At most 5 candidates. Records without a DOI are dropped |
 | A1-5 | Check a picked source: `source_origin`, reader edge, no hop 2, no `lost_at_hop` | A1 | `schemas.py`, `main.py`, `pipeline.py`, test | ~220 | H0 | An unknown `source_origin` gives 422. Without the field, the annotation is byte-identical to today's. With it: one source, the edge `reader→d1/search_pick`, one fetch only (no hop 2), no `lost_at_hop` |
-| A1-6 | Read a picked study's abstract through the OpenAlex DOI lookup | A1 | `backend/app/study_text.py`, `pipeline.py`, test | ~250 | A1-5 | `MOCK` `abstract_inverted_index` rebuilds to the exact text, and a quote from it verifies. `kind="paper_abstract"`, `url` = doi.org, `published_at` set. No abstract gives zero sources (Slate). It never fetches a publisher page |
+| A1-6 | Read a picked study's abstract through the OpenAlex DOI lookup, and quote at most two of its sentences | A1 | `backend/app/study_text.py`, `pipeline.py`, test | ~290 | A1-5 | `MOCK` `abstract_inverted_index` rebuilds to the exact text, and a quote from it verifies. `kind="paper_abstract"`, `url` = doi.org, `published_at` set. No abstract gives zero sources (Slate). It never fetches a publisher page. **At most two quoted sentences per check (§3.2):** a `MOCK` abstract with findings that quote three of its sentences keeps the quotes from the first two only. The third finding keeps its colour and span, with `source_quote: ""`. Quotes from a source that is not `paper_abstract` are unchanged |
 | B1-1 | `FIND_SOURCES` message, relay call, service-worker handler | B1 | `shared/messages.ts`, `background/relay.ts`, `background/service-worker.ts`, tests | ~270 | H0 | The guard accepts only `{type, post_text}`. The POST body is exactly `{post_text}`. Network error, non-2xx, bad JSON or client timeout give `{ok: false}`. `CHECK_SELECTION` is unchanged |
 | B1-2 | "Possible sources — pick one" panel | B1 | `content/source-picker.ts`, test | ~300 | H0 | Each state renders its exact copy. No radio starts checked. "Check" with nothing picked shows an error. A pick calls `onPick` once. "None of these" calls `onNone`; Escape cancels. The live region updates. Badges are text. Retrieved text is not parsed as HTML |
 | B1-3 | Search when no link is found; check the picked source | B1 | `content/content-script.ts`, `background/relay.ts`, tests | ~260 | B1-1, B1-2; **merge after A1-5** | With the flag off, existing tests pass unchanged. With it on and no link, `FIND_SOURCES` is sent once. A pick sends `source_url` with `source_origin`. Stale results are ignored. Nothing found or an error opens the paste prompt with the right text |
@@ -561,6 +562,7 @@ None of these blocks the research. Each one blocks or shapes the build.
 ## 7. Not verified, and open questions
 
 - **Real-post hit rate.** Unmeasured. The probe used `MOCK` posts about well-covered studies, which favours finding them. The D-037 tests should note, for each link-less post, whether the right study appeared and at what rank.
+- **How common link-less study posts are.** Not measured. The D-037 tests on X and Reddit could count them.
 - **The product's own LLM.** S3 was written by Claude Opus 5.5 standing in for `openai/gpt-oss-120b`. The real provider's query quality is unmeasured.
 - **Europe PMC:**
   - its documentation, terms and rate limits are known only from staff forum answers (its site served a bot check);
