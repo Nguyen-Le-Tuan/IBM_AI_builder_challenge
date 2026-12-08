@@ -1,0 +1,68 @@
+{
+  "check_id": "chk_02",
+  "status": "complete",
+  "post": {
+    "platform": "web"
+  },
+  "sources": [
+    {
+      "doc_id": "d1",
+      "url": "https://doi.org/10.5555/mock.0001",
+      "kind": "paper_abstract",
+      "published_at": "2026-10-29",
+      "retrieved_at": "2026-12-08T15:00:00Z"
+    }
+  ],
+  "provenance": [
+    {
+      "from": "reader",
+      "to": "d1",
+      "basis": "search_pick"
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "c1",
+      "post_quote": "Coffee prevents Alzheimer's",
+      "span": {
+        "start": 0,
+        "end": 27
+      },
+      "verdict": "not_established",
+      "relative_to": [
+        "d1"
+      ],
+      "findings": [
+        {
+          "type": "causality_strengthened",
+          "color": "changed",
+          "post_quote": "prevents",
+          "post_span": {
+            "start": 7,
+            "end": 15
+          },
+          "source_doc": "d1",
+          "source_quote": "was associated with a lower incidence of",
+          "source_quote_verified": true,
+          "explanation": "Observational association reported; the post states causation."
+        },
+        {
+          "type": "population_omitted",
+          "color": "changed",
+          "anchor_reason": "omission",
+          "post_span": {
+            "start": 16,
+            "end": 27
+          },
+          "source_doc": "d1",
+          "source_quote": "in aged mice",
+          "source_quote_verified": true,
+          "context_note": "Study population: mice."
+        }
+      ]
+    }
+  ],
+  "trace": {
+    "prompt_version": "compare-v1"
+  }
+}
