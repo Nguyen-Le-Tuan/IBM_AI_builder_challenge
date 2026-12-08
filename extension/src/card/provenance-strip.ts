@@ -1,4 +1,5 @@
 import type { Finding, SourceDoc, ProvenanceEdge } from "../shared/annotation.js";
+import { displayDate } from "./source-date.js";
 
 export const LOST_AT_POST = "d1\u2192post";       // U+2192 arrow
 export const LOST_AT_ARTICLE = "d2\u2192d1";
@@ -51,7 +52,7 @@ export function chainText(steps: ChainStep[]): string {
   for (const step of steps) {
     text += CHAIN_ARROW + step.host;
     if (step.published_at !== "") {
-      text += " (" + step.published_at + ")";
+      text += " (" + displayDate(step.published_at) + ")";
     }
   }
   return text;
@@ -86,7 +87,7 @@ export function chainLine(chain: CardChain): string {
   for (let i = 0; i < steps.length; i++) {
     text += CHAIN_ARROW + labels[i]!;
     if (steps[i]!.published_at !== "") {
-      text += " (" + steps[i]!.published_at + ")";
+      text += " (" + displayDate(steps[i]!.published_at) + ")";
     }
   }
   return text;
