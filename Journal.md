@@ -63,7 +63,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Core framing | `RECOMMENDED` (endorsed) | Claim-to-source **diff**, not truth classification (§5). |
 | Label system | `RECOMMENDED` (endorsed) | Two layers: span relation colour + claim-level verdict (§5). |
 | Track | `RECOMMENDED` | AI for Good. Not registered yet. |
-| Content class | `RECOMMENDED` | Posts with a link or explicit citation. Text only. |
+| Content class | `DECIDED` 2026-12-08 (Le Tuan, D-038) | Posts that cite a study, with or without a link. Text only. Until D-038 it was `RECOMMENDED`: posts with a link or explicit citation. |
 | Platform / interaction | `DECIDED` 2026-11-01 (D-006) | **Selection-first, platform-agnostic.** The user selects post text (a floating "Check" button or the context menu); the extension anchors to that selection. Demo stage: our own fixture feed (social-feed look, no Facebook branding), plus a "works anywhere" moment on a real page. No platform-specific adapter in the MVP. |
 | Evaluation data | `DECIDED` 2026-11-01 (D-006) | **Held-out:** ~40 **human-written** posts grounded in ~20 low-rights sources (US federal health pages, CC-BY papers, press releases), half faithful, half with known distortions; labeled blind and adjudicated. **Dev:** agent-drafted, human-reviewed posts. **External:** SPICED (MIT), internal use only; Wührl et al. only if the authors confirm the licence. |
 | Reddit pilot data | `DECIDED` 2026-11-01 (D-006) | **Frozen.** Kept in the private repo only to reproduce R1. Never extended, never used in dev/held-out sets, never cited or shown in the submission. |
@@ -80,7 +80,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Model training | `RECOMMENDED` | No training or fine-tuning in the MVP. |
 | LLM provider | `DECIDED` (D-016, D-029, D-030) | Development, logic tests and the submission use a free Groq model, **`openai/gpt-oss-120b`** (D-030), behind the provider interface. No Granite adapter is built before the freeze (D-029). |
 | API budget | `DECIDED` for now (D-016) | **0 USD.** Free tiers only until the team decides otherwise. |
-| Search API | `OPEN` | Less critical, since sources come from links. Only needed as a fallback. |
+| Search API | `DECIDED` 2026-12-08 (Le Tuan, D-038) | **OpenAlex**, for the source search when a post has no link, and for the DOI lookup of a study the reader picks. The free key is optional and is kept only in `backend/.env` (D-038 (f)). |
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
@@ -131,6 +131,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-035 | 2026-12-02 | **The deadline is December 10, 2026, 5:00 PM ET, and the feature freeze is reopened.**<br>**(a) The deadline** is `VERIFIED` (2026-12-01, Le Tuan's Claude session):<br>• the current Official Rules, §4 ("ends on December 10, 2026") and §5 ("All entries must be received by 5:00 PM Eastern Time (ET) on December 10");<br>• the Event Page ("December 10, 2026 at 5:00 PM EST").<br>The December 2 date in §3 came from an older rules PDF that the page still links in its body. §3 is updated.<br>**(b) The freeze is reopened.** Le Tuan decided it in his Claude session on 2026-12-02 ("Yes, reopen"), for a recorded session in which all four lanes run IBM Bob on issues written by Le Tuan's session, with Truyen Anh's reviewer loop.<br>• The planner, or Le Tuan's session in its place (as D-033 (c)), may approve issues without `fix` for rows a member names on #2 for D-035.<br>• The new freeze date is `OPEN`. Claude recommends the end of Dec 8 ET, which leaves two days for the video and the project page.<br>**(c) Not decided by this row:** whether any of the Claude-written night branch `night/claude-2026-12-01` (PR #160) is merged, or rebuilt by Bob from it. See §15, 2026-12-02. | Le Tuan | `DECIDED` |
 | D-036 | 2026-12-02 | **The Claude-written night branch is accepted, and the rules it broke are relaxed.** Le Tuan decided this in his Claude session, after reading the review of PR #160: "merge it, and I allow the rules that Truyen Anh's Claude broke; update and relax them so that what Claude did is legitimate". He also set a principle: rules must not limit the project's chance to win.<br>**(a) PR #160 is merged into `dev`** (03c671e, by Le Tuan's account at his request). Its product decisions are accepted:<br>• the backend may say `supported`, which brings Mint;<br>• an unverified quote is repaired where the words exist;<br>• "Checking…" names its stage, which supersedes D-028 (a);<br>• Coral needs a confirmed different number;<br>• Lavender follows the source's date;<br>• background checks are allowed, off by default.<br>**(b) Claude may write product code when a team member asks.** Every such change is recorded in `BOB_LOG.md` the same day and labelled in its commits. IBM Bob stays the main author, because the competition requires "developed primarily using IBM Bob". The project page says which parts Claude wrote.<br>**(c) A Claude session may open public web pages, social platforms included, when a team member asks**, to test or demo the product.<br>• Not allowed: bulk scraping, platform APIs, logging in with a member's personal account, and posting.<br>• A CAPTCHA or bot check is never solved or worked around.<br>• D-006 (a), the frozen Reddit pilot data, stays.<br>• IBM Bob workers keep the old rule (`AGENTS.md` §2.9).<br>**(d) Public pages that a member selects** may be checked through the configured provider for tests and demos. This supersedes D-016 (d).<br>**(e) A team member may merge into `dev` by hand.** Then they close the PR's issue at once, so that no worker resumes it.<br>**(f) Principle: the rules serve the project.** When a rule would block something that clearly helps the project win, an agent does not just refuse. It names the rule and asks Le Tuan to review it. Le Tuan decides, and the Journal records the change.<br>**(g) Still binding, because they are not the team's to relax:**<br>• the competition rules: "developed primarily using IBM Bob", English, the deadline, and §10 (only materials clear of third-party rights). Showing a real person's post in the submission therefore needs Le Tuan's review first;<br>• the terms of Groq and of the platforms;<br>• no secrets in the repo. | Le Tuan | `DECIDED` |
 | D-037 | 2026-12-05 | **Real posts: the product is tested on X and Reddit, and a real Reddit post may be shown in the submission video.** Le Tuan decided this in his Claude session.<br>• Asked whether a real person's Reddit post may be shown in the video, after the §10 point of D-036 (g), he answered "Có" (yes).<br>• He then said that testing on X and Reddit is mandatory, and that the fictional fixture alone is not enough.<br>**(a)** Before the video, the extension is tested on real posts on X and on Reddit, in real Google Chrome, by members signed in with their own accounts. An agent never signs in with a member's account (D-036 (c)).<br>**(b)** A real Reddit post may appear in the video and on the project page. Le Tuan accepted the rules §10 risk.<br>• Keep the poster's name and avatar out of the frame.<br>• Say on screen that the result is an automated comparison with one source, not a verdict on the post or its author.<br>• Showing an X post is treated the same way unless Le Tuan says otherwise.<br>**(c)** Real posts and their linked pages may go through the configured provider (D-036 (d)). The backend still stores no post text (D-006 (e)). | Le Tuan | `DECIDED` |
+| D-038 | 2026-12-08 | **Source search for posts without a link goes into the Dec 10 build as a narrow slice. The feature freeze is 12:00 ET on Wednesday, Dec 9.**<br><br>**How it was decided.** Le Tuan decided it in his Claude session on 2026-12-08, after all four members reported their Bobcoins from Bob Shell `/status`: Le Tuan 7.82, Lok Sang 31, Truyen Anh 7, Brian 15. That makes about 61 in all, above the ~36 the plan needs. His words were "Bắt đầu chia việc đi" ("start dividing the work") and, for the freeze, "Yes, noon Dec 9". This accepts the plan his session proposed on 2026-12-06. The design is `docs/research/source_discovery_2026-12-06.md` (PR #163): §3, and the must-haves of §5.<br><br>**(a) Scope.**<br>• Only the must-haves: the contract H0 (PR #165, merged into `dev` on 2026-12-08) and fifteen lane issues: #170 to #176 and #178 in A1, #179 to #184 in B1, and #177 in D1. The rows are named on #2.<br>• All of it sits behind a start-up flag that only the last B1 issue turns on.<br>• The four fixes from the real-page test (D-037), #166 to #169, run first.<br>• If the last A1, B1 and D1 issues are not on `dev` by the freeze, the build ships without the feature, and the paste prompt stays as today.<br>• This sets the freeze date that D-035 (b) left `OPEN`.<br><br>**(b) A source the reader picks may be compared and shown,** although the post never linked it. It is a distinct kind of evidence:<br>• an origin line instead of a chain;<br>• never `post_link`;<br>• never picked automatically.<br>The contract edge is `{"from": "reader", "basis": "search_pick"}`. This extends:<br>• Journal §0 ("only along links we can actually observe");<br>• D-018 (d). That rule said: no link → the paste prompt. Now: no link → search and pick, with the paste prompt as the fallback.<br><br>**(c) Query words go to OpenAlex,** a new third party: 3 to 8 words derived from the selected text, never the full post. We log and store none of them. The README's privacy line names OpenAlex. This relaxes D-006 for this purpose only.<br><br>**(d) The search API is OpenAlex,** for both search and the DOI lookup. §1 "Search API" was `OPEN`. The content class widens to "posts that cite a study, with or without a link".<br><br>**(e) The contract** was drafted by Le Tuan's Claude session (D-036 (b)) and approved and merged by Le Tuan.<br><br>**(f) The OpenAlex key** is optional. Le Tuan registers a free key himself and keeps it only in `backend/.env`.<br><br>**(g) The search starts automatically** when Check finds no link. There is no extra button.<br><br>**(h) Not in this slice:**<br>• the report's two-sentence quote cap, because it would leave findings with an empty quote, which the card cannot show;<br>• PubMed and PMC full text;<br>• the news-article hop;<br>• libkey.io links;<br>• library logins. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -681,6 +682,7 @@ These must be **demonstrated** (§11), not asserted.
 - **Way of working for four members (§15, 2026-11-13):** accept, modify or reject the proposed owners, the branch-and-review flow, the daily check-in and the fallback for workstream A.
 - **Agent workflow details (§15, 2026-11-15):** `HUMAN.md` H1–H10: lanes, the `dev` branch and night merges, the `CLAUDE.md` rule change, Bobcoin budgets, who runs at night, the reviewer and its backup.
 - **Public repo and the frozen pilot data (found 2026-11-15):** make the repo private, or remove `data/r1/` pilot files and their history? Until then D-006 (a) is not met.
+- **Posts without a link (§15, 2026-12-06):** closed by D-038 (2026-12-08). The six questions of that entry are answered there.
 
 ---
 
@@ -1960,3 +1962,74 @@ The rest (mobile, images and video, posts without links) should be stated as pos
   - **X links.** X's links go through `t.co`; the backend follows up to 5 redirects.
   - **Groq's free tier** allows about 200,000 tokens a day for this key.
 - **Next.** A short pre-test in real Chrome on two X and two Reddit posts, before the in-person session. Then, in the session, the four Bob lanes fix what the pre-test finds, and the members test on X and Reddit and record it.
+
+### 2026-12-06 — Le Tuan (+ Claude in Truyen Anh's session) — Research: finding the study when a post has no link
+
+- **The question.** When a post cites a study but links nothing, Check stops at the paste prompt (D-018 (d)). Le Tuan asked for research only: can the product find the study, get text it may legally use, let the reader pick the right candidate, and then run the comparison it already has, at 0 USD (D-016)?
+- **Where it is.** `docs/research/source_discovery_2026-12-06.md`, added in the same pull request as this entry (branch `research/source-discovery`). No product code was written, no issue was opened, and nothing is decided.
+- **How.** Six research agents worked in parallel: search APIs, legal text, library access, query building with a small live probe, news discovery, and fit with the code.
+  - The session then re-checked the code references, the OpenAlex price list and the Semantic Scholar licence. It re-scored the probe offline from the saved responses, and every headline number reproduced.
+  - No social platform was opened, and no key, account or email was used.
+- **Findings** (tags as in the report):
+  - **The query decides.** This was a small probe, not an evaluation: 15 `MOCK` posts about real, publicly reported studies (`VERIFIED` for this sample only).
+    - The right study was in the top 5 for 0 of 15 posts when the post text was sent as is, and for 2 with plain keywords.
+    - With scholarly terms written by an LLM ("Tylenol" → acetaminophen), it was in the top 5 for 12 and at rank 1 for 7, merging five APIs. OpenAlex alone, in its own order, had it in the top 5 for 11.
+    - Claude wrote those terms blind, standing in for `openai/gpt-oss-120b`. The product's own model is unmeasured.
+  - **OpenAlex is the best single search API** (`VERIFIED` 2026-12-06).
+    - It indexed all 15 studies, had an abstract for 14, and answered in a median 265 ms.
+    - Its data is CC0, and a DOI lookup is free.
+    - Without a key it allows about 100 searches a day per IP; a free key allows about 1,000.
+  - **The text we may use:** the abstract, compared transiently, with at most two attributed sentences quoted; and open-access full text through PubMed Central's BioC API, which carries the licence. Never paywalled text. The fair-use reading is a `HYPOTHESIS`, not legal advice.
+  - **Library access: a doi.org link only.** A member's library login or EZproxy, paywalled text fetched in the reader's browser, and the LibKey API with a library's key are not allowed (`HYPOTHESIS` reading of `VERIFIED` licence clauses).
+  - **The news-article hop: skip it.** GDELT answered 4 of 6 test queries with HTTP 429. Google News RSS is barred by robots.txt and Google's terms.
+  - **Text aimed at AI agents.** OpenAlex's docs and its keyless responses tell agents to ask their user for an email address and request a key with it. No agent did. A key is a human credential task (D-004).
+- **Claude's design** (`RECOMMENDED`, not agreed):
+  - When Check finds no link, the backend turns the selection into a short scholarly query through the provider, with plain keywords if that fails. It then searches OpenAlex (a new `POST /sources/search`).
+  - The extension shows "Possible sources — pick one": up to 5 studies, none picked in advance. "None of these" opens today's paste prompt.
+  - A pick sends the usual check with `source_url` = `https://doi.org/<DOI>` and a new optional field, `source_origin: "search_pick"`.
+  - The backend reads the abstract through the OpenAlex DOI lookup, never the publisher's page. It skips hop 2 and records the edge `reader → d1` with `basis: "search_pick"`, never `post_link`.
+  - The card says "Source chosen by you from search results — the post did not link it." and "Compared with the study's abstract only, not the full paper."
+  - The query and the candidates are never stored or logged. The job row keeps the doi.org link as its source URL, as it keeps a link today.
+  - The contract changes are additions only, in one PR approved by a human (H0).
+  - About ten must-have issues of at most 300 lines, all testable offline: five for A1, four for B1 and one for D1. Lane A1 is the bottleneck. If they are not ready by the freeze, the product ships without the feature and the paste prompt stays.
+- **Open, for Le Tuan** (D-036 (f); the report's §6 gives Claude's proposal for each):
+  1. Build it for Dec 10 or not, and the freeze date (D-035 (b) left it `OPEN`).
+  2. May a source the reader picks be compared and shown, though the post never linked it? §0 shows the chain "only along links we can actually observe".
+  3. May 3–8 words derived from the post go to OpenAlex, a new third party (D-006 (e))?
+  4. The contract PR (H0).
+  5. Who registers the free OpenAlex key, with a team address?
+  6. Does the search start by itself when no link is found, or from a "Find possible sources" button?
+- **Not verified.**
+  - How often the right study appears for real X and Reddit posts. The D-037 tests could note it for each post without a link.
+  - Groq's data terms (D-030 (b)).
+  - Whether CC BY text counts as clear of third-party rights for the video (D-036 (g)).
+
+**Plan updates.**
+- §1: the Search API row notes Claude's recommendation. It stays `OPEN`.
+- §14: an open question on posts without a link.
+- §2: no row yet. Le Tuan decides once the members have reported their Bobcoin balances, and D-038 then joins this pull request.
+
+### 2026-12-08 — Le Tuan (+ Claude) — Source search for posts without a link: D-038 and nineteen issues for the night
+
+- **The decision (D-038).** The members reported their Bobcoins from Bob Shell `/status`: Le Tuan 7.82, Lok Sang 31, Truyen Anh 7, Brian 15. Le Tuan then said "Bắt đầu chia việc đi" ("start dividing the work") and, for the freeze, "Yes, noon Dec 9". D-038 answers the six questions of the 2026-12-06 entry.
+- **The issues.** Le Tuan's Claude session wrote the briefs in place of the offline B2 planner (D-033 (c), D-035 (b)):
+  - four fixes from the real-page test (D-037): #166 to #169;
+  - fifteen feature issues: #170 to #178 in A1 and D1, and #179 to #184 in B1.
+  - The rows are named on #2, in two comments: [A1, C1 and D1](https://github.com/Nguyen-Le-Tuan/IBM_AI_builder_challenge/issues/2#issuecomment-7528280041) and [B1](https://github.com/Nguyen-Le-Tuan/IBM_AI_builder_challenge/issues/2#issuecomment-7528471102).
+- **How they were checked.** A fresh checker subagent applied the planner's nine-point check to every brief.
+  - Four briefs failed on size alone and were split in two: T82 (the OpenAlex transport, then the searcher), T84 (the study reader, then the pick wiring), T86 (the panel's searching state, then its results) and T89 (the wiring behind a flag, then turning it on, now T91). T85's and T89's tests were shortened.
+  - Smaller fixes: T77 also adds one sentence to the claim-extraction prompt, so that "X says" stays inside a quote; T83's test now proves that a pick skips hop 2; T84a matches a DOI exactly.
+  - Every brief passed before it was created.
+- **Approval.** Le Tuan's Claude session approved seven issues on Dec 8, by his delegation (D-033 (c), D-035 (b)) and within the planner's limits (at most 3 approved issues waiting per lane, at most 12 open in total): #166, #168, #169, #177, #179, #180 and #182. A1 took only one, because it already held two older approved issues, #148 (`needs-human`) and #150, which waits for #148. The other twelve wait until Le Tuan decides whether to approve them all at once for the night, above those limits (D-036 (f)).
+- **The freeze.** 12:00 ET on Wednesday Dec 9. #184 (T91) is the only issue that turns the feature on, and it waits for every other feature issue. If it is not on `dev` by then, the build ships without the feature, and the paste prompt stays as it is.
+- **Session trouble.** The five-hour usage limit stopped all four drafting agents at once. When the session resumed, its scratchpad had been cleared, so it rebuilt every draft from its own transcript before it went on.
+- **Still open.**
+  - Le Tuan merges this pull request (#163), which now carries D-038 and the README's privacy line.
+  - The free OpenAlex key (D-038 (f)): Le Tuan registers it and puts it in `backend/.env`. Without it, OpenAlex allows about 100 searches a day per IP (2026-12-06 entry).
+  - How often the right study is found for real X and Reddit posts is still unmeasured.
+
+**Plan updates.**
+- §1: the Content class and Search API rows are `DECIDED` (D-038).
+- §2: D-038 added.
+- §14: the question on posts without a link is closed by D-038.
+- `README.md`: the privacy line names OpenAlex.

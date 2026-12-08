@@ -65,7 +65,7 @@ Every highlight colour comes with an icon and a text label. We show no "% true" 
   - one LLM with structured output; the provider is open, and an IBM Granite model will be in the comparison;
   - Docling or trafilatura for page text;
   - Crossref or OpenAlex for study metadata.
-- **Privacy:** we process only the text the user selects, and only transiently. We store no post text.
+- **Privacy:** we process only the text the user selects, and only transiently. We store no post text. When Check finds no link, the backend sends a search query of at most 8 words, derived from the selection, to OpenAlex, a free scholarly index, to look for the study. The full post never goes there, and the query is neither logged nor stored (D-038).
 - **Agents for non-product work:** Claude and Codex handle research and data tasks from versioned prompts in [`prompts/`](prompts/). Humans keep what must stay human: sampling decisions, audits, held-out posts and gold labels.
 
 ## Challenges we ran into
