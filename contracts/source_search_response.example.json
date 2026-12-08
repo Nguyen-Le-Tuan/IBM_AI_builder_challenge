@@ -1,0 +1,41 @@
+{
+  "query": "coffee consumption Alzheimer disease incidence",
+  "candidates": [
+    {
+      "title": "Coffee intake and the incidence of Alzheimer-like pathology in aged mice",
+      "venue": "Journal Example",
+      "year": 2026,
+      "type": "article",
+      "doi": "10.5555/mock.0001",
+      "source_url": "https://doi.org/10.5555/mock.0001",
+      "text": "abstract",
+      "found_by": "openalex"
+    },
+    {
+      "title": "Caffeine and cognitive decline: a review of observational studies",
+      "venue": "Review Example",
+      "year": 2025,
+      "type": "review",
+      "doi": "10.5555/mock.0002",
+      "source_url": "https://doi.org/10.5555/mock.0002",
+      "text": "abstract",
+      "found_by": "openalex"
+    },
+    {
+      "title": "Coffee drinking and dementia risk in older adults",
+      "venue": null,
+      "year": null,
+      "type": "preprint",
+      "doi": "10.5555/mock.0003",
+      "source_url": "https://doi.org/10.5555/mock.0003",
+      "text": "none",
+      "found_by": "openalex"
+    }
+  ],
+  "apis": [
+    {
+      "name": "openalex",
+      "status": "ok"
+    }
+  ]
+}
