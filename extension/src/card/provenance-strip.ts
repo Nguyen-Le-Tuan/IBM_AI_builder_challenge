@@ -98,3 +98,34 @@ export function lostHopText(finding: Finding): string | null {
   if (finding.lost_at_hop === LOST_AT_ARTICLE) return LOST_AT_ARTICLE_TEXT;
   return null;
 }
+
+export const READER_PICK_TEXT = "Source chosen by you from search results \u2014 the post did not link it.";
+export const ABSTRACT_ONLY_TEXT = "Compared with the study's abstract only, not the full paper.";
+export const PICKED_SOURCE_NAME = "the study you picked";
+
+export function pickedFromSearch(docId: string, chain: CardChain): boolean {
+  if (!Array.isArray(chain.provenance)) return false;
+  for (const edge of chain.provenance) {
+    if (edge === null || typeof edge !== "object") continue;
+    if (
+      (edge as ProvenanceEdge).from === "reader" &&
+      (edge as ProvenanceEdge).to === docId &&
+      (edge as ProvenanceEdge).basis === "search_pick"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function originLine(finding: Finding, chain: CardChain): string | null {
+  if (pickedFromSearch(finding.source_doc, chain)) return READER_PICK_TEXT;
+  return null;
+}
+
+export function basisLine(finding: Finding, chain: CardChain): string | null {
+  if (!pickedFromSearch(finding.source_doc, chain)) return null;
+  const source = chain.sources.find((s) => s.doc_id === finding.source_doc);
+  if (source !== undefined && source.kind === "paper_abstract") return ABSTRACT_ONLY_TEXT;
+  return null;
+}
