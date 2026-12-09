@@ -64,6 +64,7 @@ log "worker $CODE started (live=$LIVE, armed by '${ARMED_BY:-nobody}', base=$BAS
 
 W_KIND=""; W_ISSUE=""; W_TITLE=""; W_PR=""; W_BRANCH=""; W_RESUMED=0
 SERVICE_ERROR_NOTED=""   # issues that got the comment about a failure of Bob's service in this start
+NOWORK_FAILS=0           # Bob runs in a row that failed before Bob did anything; the second one stops the loop
 
 pick_work() {
   local line n title labels open=0
@@ -91,6 +92,7 @@ EOF
     [ -n "$n" ] || continue
     W_BRANCH="$(branch_for "$CODE" "$title" "$n")"
     if [ -z "$(gh pr list --state open --head "$W_BRANCH" --json number --jq '.[0].number' 2>/dev/null)" ]; then
+      close_if_merged "$n" "$W_BRANCH" && continue
       W_KIND="new"; W_ISSUE="$n"; W_TITLE="$title"; W_RESUMED=1
       log "$CODE: issue #$n is claimed (in-progress) but has no open PR; resuming it"
       return 0
@@ -120,6 +122,32 @@ park_issue() { # ISSUE REASON  -> hand it to the humans and move on
 
 undo_attempt() { # ISSUE COUNT -> this pass never got a real Bob run, so it is not an attempt
   counter_set "attempts-issue-$1" "$(( $2 - 1 ))" || true   # a failed write keeps the higher count
+}
+
+close_if_merged() { # ISSUE BRANCH -> 0 when a PR from BRANCH was merged into the base branch after the lane
+  # claimed ISSUE. The issue is then closed, as the reviewer closes it after its own merges. Until 2026-12-08
+  # the loop looked only for open PRs: 12 seconds after Le Tuan merged PR #185 by hand, it resumed #169 and
+  # parked it as "4 Bob runs did not get this issue through review", which kept #177 blocked. With fewer
+  # attempts used, it would have run Bob again on work that was already merged.
+  local pr merged claimed
+  read -r pr merged <<EOF
+$(gh pr list --state merged --head "$2" --base "$BASE_BRANCH" --limit 1 --json number,mergedAt --jq '.[0] | "\(.number) \(.mergedAt)"' 2>/dev/null)
+EOF
+  { [ -n "$pr" ] && [ "$pr" != null ]; } || return 1
+  # A CLAIM after that merge means the issue was opened again for more work: resume it instead.
+  claimed="$(gh issue view "$1" --json comments --jq '[.comments[] | select(.body | startswith("CLAIM ")) | .createdAt] | last // ""' 2>/dev/null)"
+  if [ -n "$claimed" ] && [ "$claimed" \> "$merged" ]; then return 1; fi
+  log "$CODE: PR #$pr from $2 was merged into $BASE_BRANCH; closing issue #$1 instead of resuming it"
+  act gh issue close "$1" --comment "Merged into \`$BASE_BRANCH\` by PR #$pr. The PR was merged by hand, so the reviewer did not close this issue; the $CODE worker loop closed it."
+  act gh issue edit "$1" --remove-label in-progress
+  return 0
+}
+
+stop_no_work() { # RC RUNID ERRFILE -> the second Bob run in a row that failed before Bob did anything
+  local msg
+  msg="$(head -n 1 "$3" 2>/dev/null | cut -c1-200)"; [ -n "$msg" ] || msg="(nothing in $3)"
+  gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob failed twice in a row before it did anything (last exit $1, run $2). The loop stopped. Neither run counts as an attempt, and the next start resumes the issue. Bob's message is in \`bob.err\` of that run on the lane's machine." >/dev/null 2>&1 || true
+  die "$CODE #$W_ISSUE: Bob failed twice in a row before it did anything (exit $1). Bob said: $msg  Check the BOB_API_KEY line of $ENV_FILE and your Bobcoins at bob.ibm.com, then start this loop again. Neither run counts as an attempt."
 }
 
 stash_parked() { # ISSUE DIR -> after parking, keep what the lane's worktree holds for that issue in a git
@@ -196,7 +224,7 @@ bob_service_error() { # BOB_ERR_FILE
 }
 
 do_work() {
-  local wt attempts runid run_dir runlog rc cost total status started note tcmd trc pre pending
+  local wt attempts runid run_dir runlog rc cost total status started note tcmd trc pre pending acted
   if [ "$DRY_RUN" = 1 ]; then
     log "DRY-RUN $CODE: would run Bob on #$W_ISSUE ($W_KIND) '$W_TITLE' on branch $W_BRANCH in $(worktree_dir "$CODE")"
     log "DRY-RUN command: bob run --format stream-json --mode $BOB_MODE --max-cost $BOB_MAX_COST --max-turns $BOB_MAX_TURNS --trust $BOB_EXTRA_FLAGS <prompt>"
@@ -259,6 +287,11 @@ do_work() {
   fi
   [ "$rc" = 124 ] && warn "$CODE #$W_ISSUE: Bob hit the ${BOB_TIMEOUT}s time limit"
   log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, tonight $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
+  # Did Bob do anything? Each tool call is a "tool_use" event in bob.log. On 2026-12-08 none of the 9 failed
+  # runs kept on Le Tuan's laptop had one (a bad key, Bob's service down), and each of the 48 runs that
+  # worked had at least one.
+  acted=0; grep -q '"type":"tool_use"' "$run_dir/bob.log" 2>/dev/null && acted=1
+  if [ "$rc" = 0 ] || [ "$acted" = 1 ]; then NOWORK_FAILS=0; fi
 
   # An invalid or expired key fails every run, and the loop read BOB_API_KEY when it started, so a retry cannot
   # help. On 2026-12-08 such runs ("Error: Request Failed. Invalid or expired API key.", exit 1 after 8 s) used
@@ -271,7 +304,16 @@ do_work() {
     die "$CODE #$W_ISSUE: Bob's API key is invalid or expired. Make a new key at bob.ibm.com, put it on the BOB_API_KEY line of $ENV_FILE, then start this loop again. This run does not count as an attempt."
   fi
 
-  if [ "$rc" != 0 ] && grep -E -i -q 'quota|bobcoin|insufficient|rate.?limit|429|unauthori' "$run_dir/bob.err" "$run_dir/bob.log" 2>/dev/null; then
+  # A quota or sign-in error. The check reads only bob.err. Until 2026-12-08 it also read bob.log, which holds
+  # the prompt and Bob's tool output: the words matched there in 34 of 58 runs on Le Tuan's laptop, mostly
+  # "429" inside timestamps ("…56.429Z") and line numbers ("429 |"). A timeout or a failure of Bob's service in
+  # such a run would have been reported as a quota error and counted as an attempt, before the service check
+  # below could give it back. A run in which Bob did nothing gives its attempt back here too.
+  if [ "$rc" != 0 ] && grep -E -i -q 'quota|bobcoin|insufficient|rate.?limit|(^|[^0-9])429([^0-9]|$)|unauthori' "$run_dir/bob.err" 2>/dev/null; then
+    if [ "$acted" = 0 ]; then
+      undo_attempt "$W_ISSUE" "$attempts"; NOWORK_FAILS=$((NOWORK_FAILS + 1))
+      if [ "$NOWORK_FAILS" -ge 2 ]; then stop_no_work "$rc" "$runid" "$run_dir/bob.err"; fi
+    fi
     warn "$CODE: Bob reported a quota or sign-in problem; pausing ${BACKOFF_SECONDS}s"
     gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob stopped with a quota or sign-in error (exit $rc). The loop pauses, then retries. Run: $runid" >/dev/null
     nap "$BACKOFF_SECONDS" "retry after Bob's quota or sign-in error"; return 0
@@ -291,6 +333,17 @@ do_work() {
          SERVICE_ERROR_NOTED="$SERVICE_ERROR_NOTED $W_ISSUE" ;;
     esac
     nap "$BACKOFF_SECONDS" "retry after a failure of Bob's service"; return 0
+  fi
+
+  # Bob failed before it did anything, with a message none of the checks above knows: running out of
+  # Bobcoins may look like this, since nobody has seen that message yet. Until 2026-12-08 such a run counted
+  # as an attempt, so the loop parked one issue after another, as it did with the bad key. Now the run gives
+  # its attempt back, the loop pauses and tries once more, and a second such run in a row stops the loop.
+  if [ "$rc" != 0 ] && [ "$acted" = 0 ] && [ -z "$(changed_files "$wt" | grep -v '^bob_log/')" ]; then
+    undo_attempt "$W_ISSUE" "$attempts"; NOWORK_FAILS=$((NOWORK_FAILS + 1))
+    if [ "$NOWORK_FAILS" -ge 2 ]; then stop_no_work "$rc" "$runid" "$run_dir/bob.err"; fi
+    warn "$CODE #$W_ISSUE: Bob failed before it did anything (exit $rc). Bob said: $(head -n 1 "$run_dir/bob.err" 2>/dev/null | cut -c1-160)  This run does not count as an attempt. Pausing ${BACKOFF_SECONDS}s, then one more try"
+    nap "$BACKOFF_SECONDS" "one more try after Bob failed before it did anything"; return 0
   fi
 
   # Bob writes the run log; the loop adds the facts it measured itself.
