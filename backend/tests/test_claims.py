@@ -424,7 +424,7 @@ def test_max_claims_constant():
 
 
 def test_prompt_version_constant():
-    assert EXTRACT_CLAIMS_PROMPT_VERSION == "extract-claims-v1"
+    assert EXTRACT_CLAIMS_PROMPT_VERSION == "extract-claims-v2"
 
 
 def test_system_contains_required_strings():
@@ -434,7 +434,7 @@ def test_system_contains_required_strings():
 
 
 def test_system_text_length():
-    assert len(EXTRACT_CLAIMS_SYSTEM) == 1026
+    assert len(EXTRACT_CLAIMS_SYSTEM) == 1182
 
 
 def test_system_text_starts_and_ends():
@@ -452,3 +452,23 @@ def test_claims_py_no_forbidden_strings():
     source = claims_path.read_text(encoding="utf-8")
     assert "print(" not in source
     assert "import logging" not in source
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Attribution sentence — T77
+# ---------------------------------------------------------------------------
+
+
+def test_system_keeps_attribution():
+    """EXTRACT_CLAIMS_SYSTEM contains the attribution sentence in the right place."""
+    attribution = (
+        'When the post says who makes the claim, for example "researchers say", '
+        '"according to the report" or "a new study shows", those words are part of the quote.'
+    )
+    assert attribution in EXTRACT_CLAIMS_SYSTEM
+    before_anchor = "while still stating the claim."
+    after_anchor = " Quotes do not overlap."
+    before_pos = EXTRACT_CLAIMS_SYSTEM.index(before_anchor)
+    after_pos = EXTRACT_CLAIMS_SYSTEM.index(after_anchor)
+    attr_pos = EXTRACT_CLAIMS_SYSTEM.index(attribution)
+    assert before_pos < attr_pos < after_pos
