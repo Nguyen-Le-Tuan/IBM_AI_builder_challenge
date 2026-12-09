@@ -2099,7 +2099,7 @@ The rest (mobile, images and video, posts without links) should be stated as pos
   - Someone restarts A1. Lok Sang's laptop has the Bobcoins for it; by the `bob_log/` arithmetic of the entry above, Brian's and Le Tuan's do not.
   - Left: six A1 issues, then #184.
     - A1: #172, then #175, #176 and #178, with #173 and #174 alongside.
-    - B1 and A1 each took about 12 minutes per issue on Dec 9 when the review passed at once.
+    - On Dec 9, B1 took about 12 minutes per issue from claim to merge when the review passed at once (#181, #183).
 
 **Plan updates.**
 - §1: the Build progress row names the freeze of D-040.
