@@ -132,8 +132,6 @@ test("resultMessage: search-pick example, sources: [] → 'Source unavailable \u
 
 test("createResultLine: show(ABSTRACT_ONLY_MESSAGE) → span class=mint, text='✓ ' + ABSTRACT_ONLY_MESSAGE", () => {
   const { doc } = makeWindow();
-  doc.body.innerHTML = "<p>hello</p>";
-
   const rl = createResultLine(doc);
   rl.show({ left: 0, bottom: 0 }, ABSTRACT_ONLY_MESSAGE);
 
