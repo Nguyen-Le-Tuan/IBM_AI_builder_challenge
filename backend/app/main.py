@@ -19,7 +19,14 @@ from app.http_fetcher import HttpFetcher
 from app.pipeline import run_check
 from app.provider import Provider, ProviderError
 from app.results import ResultStore
-from app.schemas import Annotation, CheckAccepted, CheckRequest
+from app.schemas import (
+    Annotation,
+    ApiStatus,
+    CheckAccepted,
+    CheckRequest,
+    SourceSearchRequest,
+    SourceSearchResponse,
+)
 from app.source_url import is_http_url
 from app.store import JobStore
 
@@ -35,17 +42,28 @@ BACKGROUND_SETTING = "CHECKS_IN_BACKGROUND"
 STAGE_QUEUED = "queued"
 
 logger = logging.getLogger("app.checks")
+SOURCE_SEARCH_FAILED_LOG = "source search: openalex error"
+sources_logger = logging.getLogger("app.sources")
 
 # Checker signature: (check_id, post_text, source_url) -> Annotation
 Checker = Callable[[str, str, Optional[str]], Annotation]
+# Source searcher signature: post_text -> SourceSearchResponse
+SourceSearcher = Callable[[str], SourceSearchResponse]
 
 _CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "annotation.example.json"
+_SEARCH_CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "source_search_response.example.json"
 
 
 def _load_mock_annotation() -> Annotation:
     """Load and validate the MOCK example from the frozen contract file."""
     raw = json.loads(_CONTRACT_PATH.read_text(encoding="utf-8"))
     return Annotation.model_validate(raw)
+
+
+def _load_mock_search_response() -> SourceSearchResponse:
+    """Load and validate the MOCK source search example from the frozen contract file."""
+    raw = json.loads(_SEARCH_CONTRACT_PATH.read_text(encoding="utf-8"))
+    return SourceSearchResponse.model_validate(raw)
 
 
 def pipeline_checker(provider: Provider, fetcher: Fetcher) -> Checker:
@@ -73,6 +91,7 @@ def create_app(
     results: Optional[ResultStore] = None,
     checker: Optional[Checker] = None,
     background: bool = False,
+    source_searcher: Optional[SourceSearcher] = None,
 ) -> FastAPI:
     """Build and return a new FastAPI app instance.
 
@@ -95,6 +114,9 @@ def create_app(
         When None, the default app serves the MOCK example (X-Mock-Data: true on
         every response). When given, an app with a checker runs the pipeline and
         serves real results (no X-Mock-Data header).
+    source_searcher:
+        When None, POST /sources/search returns the MOCK example (X-Mock-Data: true).
+        When given, calls source_searcher(post_text) and returns its result.
     """
     if store is None:
         store = JobStore()
@@ -244,6 +266,37 @@ def create_app(
         if checker is None:
             return JSONResponse(status_code=200, content=body, headers={"X-Mock-Data": "true"})
         return JSONResponse(status_code=200, content=body)
+
+    @_app.post("/sources/search", status_code=200, response_model=SourceSearchResponse)
+    def find_sources(body: SourceSearchRequest) -> JSONResponse:
+        """Return source candidates for the given post text.
+
+        No searcher: returns the MOCK example with X-Mock-Data: true.
+        With a searcher: calls source_searcher(post_text) and returns its result.
+        On failure: returns status 200 with an error entry in apis.
+        D-006: post_text is never stored, logged, printed or returned.
+        """
+        if source_searcher is None:
+            return JSONResponse(
+                status_code=200,
+                content=_load_mock_search_response().model_dump(),
+                headers={"X-Mock-Data": "true"},
+            )
+
+        try:
+            result = source_searcher(body.post_text)
+            response = SourceSearchResponse.model_validate(result)
+        except Exception:
+            sources_logger.warning(SOURCE_SEARCH_FAILED_LOG)
+            return JSONResponse(
+                status_code=200,
+                content=SourceSearchResponse(
+                    query="",
+                    candidates=[],
+                    apis=[ApiStatus(name="openalex", status="error")],
+                ).model_dump(),
+            )
+        return JSONResponse(status_code=200, content=response.model_dump())
 
     return _app
 
