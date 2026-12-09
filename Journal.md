@@ -2027,12 +2027,19 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - **Session trouble.** The five-hour usage limit stopped all four drafting agents at once. When the session resumed, its scratchpad had been cleared, so it rebuilt every draft from its own transcript before it went on.
 - **Loop trouble in the evening.**
   - Bob's API key was invalid or expired on Lok Sang's laptop: `Error: Request Failed. Invalid or expired API key.`, exit 1 after 8 s (his loop log, posted on Discord at 17:06 ET). The loop did not know the error and counted each run as an attempt, so it parked #166 at 16:51 ET after four runs in two minutes.
-  - The same error took three of the four D1 runs on #169 on Le Tuan's laptop, from 16:14 to 16:22 ET. The fourth run, at 16:27, did the work (58 s, 0.99 Bobcoins). Le Tuan merged its PR #185 at 19:43 ET; #169 is still open.
+  - The same error took three of the four D1 runs on #169 on Le Tuan's laptop, from 16:14 to 16:22 ET. The fourth run, at 16:27, did the work (58 s, 0.99 Bobcoins). Le Tuan merged its PR #185 at 19:43 ET.
   - After the park, the run logs the loop wrote stayed in the A1 worktree, so #167 failed at "preparing the worktree". Each failed preparation still counted as an attempt, and #167 was parked at 18:55 ET as "4 Bob runs did not get this issue through review", although Bob never ran on it. #170 was next.
   - Le Tuan asked his session to fix the loop ("Sửa ngay"). PR #186, into `dev`, makes three changes. An invalid key gives its attempt back and stops the loop with the fix. A pass that cannot prepare the worktree gives its attempt back. A park stashes the parked issue's leftovers. A sandbox test fails 9 of its 18 checks on `dev` and passes all 18 on the branch. The PR waits for Le Tuan's review (`needs-human`, because `tools/` is protected).
   - Truyen Anh ran out of Bobcoins (reported by Le Tuan), so C1 (#168) needs another laptop. Her reviewer loop still runs.
+  - Le Tuan merged PR #186 into `dev` at 20:08 ET, and Truyen Anh merged the Journal PR #187 into `main` at 20:10 ET.
+  - Le Tuan asked his session to check the loop again. It found three more problems:
+    - The loop looked only for open PRs when it chose an issue to resume, and the reviewer closes an issue only after its own merges. 12 seconds after Le Tuan merged PR #185 by hand, the D1 loop resumed #169 and parked it as "4 Bob runs did not get this issue through review". #169 stayed open, so #177 was blocked.
+    - The quota check also read `bob.log`, which holds the prompt and Bob's tool output. Its words matched there in 34 of the 58 runs kept on Le Tuan's laptop, mostly `429` inside timestamps and line numbers. A timeout or a failure of Bob's service in such a run would have been taken for a quota error and counted as an attempt. This had not happened yet.
+    - A run that failed before Bob did anything, with a message the loop does not know, still counted as an attempt. Running out of Bobcoins may look like this; nobody has seen that message yet.
+  - At Le Tuan's request ("Sửa ngay"), the session closed #169 at 20:30 ET, because its PR #185 was merged, and opened PR #188 into `dev`. The loop now closes an issue whose PR was merged after its claim, reads quota errors only from `bob.err`, and stops after two runs in a row in which Bob did nothing; neither run counts as an attempt. The sandbox test, now 38 checks, passes 25 of them on `dev` and all 38 on the branch. The PR waits for Le Tuan's review (`needs-human`).
+  - At 20:16 ET no worker loop was producing work: A1 waited for Lok Sang's cleanup, B1 had claimed nothing, C1 had no laptop, and D1's #177 was blocked by #169 until 20:30 ET.
 - **Still open.**
-  - Le Tuan merges this pull request (#163), which now carries D-038 and the README's privacy line.
+  - Done: Le Tuan merged #163 at 16:23 ET. Its last Journal commit reached `main` through #187.
   - The free OpenAlex key (D-038 (f)): Le Tuan registers it and puts it in `backend/.env`. Without it, OpenAlex allows about 100 searches a day per IP (2026-12-06 entry).
   - How often the right study is found for real X and Reddit posts is still unmeasured.
   - A1 needs four steps before it can go on:
@@ -2041,7 +2048,9 @@ The rest (mobile, images and video, posts without links) should be stated as pos
     - He resets the attempt counts of #166, #167 and #170 (his call).
     - #166 and #167 lose `needs-human`.
     #174 waits for #166, and #176, #178 and #184 wait for #174.
-  - Which run limit holds: `tools/agents/config.sh` allows four Bob runs per issue (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three (D-036 (f)). PR #185 was flagged for its fourth run, although three of its runs were the key error.
+  - Which run limit holds: `tools/agents/config.sh` allows four Bob runs per issue (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three (D-036 (f)). PR #185 was flagged for its fourth run, although three of its runs were the key error. If the team picks four, change AGENTS.md §4, not `config.sh`: every laptop has local edits in `config.sh`, so a change to it would make `git pull` refuse.
+  - Le Tuan reviews PR #188. After the merge, every laptop pulls `dev` and restarts its loop.
+  - B1 had not claimed an issue by 20:16 ET, although #179, #180 and #182 were ready. Whether Brian's loop runs is not known.
 
 **Plan updates.**
 - §1: the Content class and Search API rows are `DECIDED` (D-038).
