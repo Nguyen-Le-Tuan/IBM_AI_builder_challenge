@@ -118,6 +118,21 @@ park_issue() { # ISSUE REASON  -> hand it to the humans and move on
   act gh issue edit "$1" --add-label needs-human --remove-label in-progress
 }
 
+undo_attempt() { # ISSUE COUNT -> this pass never got a real Bob run, so it is not an attempt
+  counter_set "attempts-issue-$1" "$(( $2 - 1 ))" || true   # a failed write keeps the higher count
+}
+
+stash_parked() { # ISSUE DIR -> after parking, keep what the lane's worktree holds for that issue in a git
+  # stash, so the next issue starts clean. Until 2026-12-08 the loop left it in place: the run logs it wrote
+  # for parked #166 made every later A1 issue fail at "preparing the worktree".
+  { [ -d "$2" ] && [ -n "$(git -C "$2" status --porcelain 2>/dev/null)" ]; } || return 0
+  if git -C "$2" stash push --include-untracked -m "parked-$1-$(date -u +%Y%m%dT%H%M%SZ)" >/dev/null 2>&1; then
+    say "#$1's leftovers are kept in a git stash in $(basename "$2") (git stash list); the next issue starts clean"
+  else
+    warn "$CODE: could not stash #$1's leftovers in $2; a human cleans it up"
+  fi
+}
+
 prepare_branch() { # DIR BRANCH KIND
   local dir="$1" br="$2" cur
   if [ -n "$(git -C "$dir" status --porcelain)" ]; then
@@ -193,16 +208,21 @@ do_work() {
   if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
     park_issue "$W_ISSUE" "$MAX_ATTEMPTS Bob runs did not get this issue through review."
     [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null
+    # Stash only this issue's leftovers: a worktree on another branch holds work that waits to be resumed.
+    wt="$(worktree_dir "$CODE")"
+    if [ "$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null)" = "$W_BRANCH" ]; then stash_parked "$W_ISSUE" "$wt"; fi
     return 0
   fi
   step "$CODE #$W_ISSUE: preparing the worktree (attempt $attempts of $MAX_ATTEMPTS, kind $W_KIND)"
   wt="$(worktree_dir "$CODE")"
   say "worktree: $wt"
-  git -C "$REPO_ROOT" fetch --quiet origin || { warn "$CODE: git fetch failed"; return 1; }
-  [ -d "$wt" ] || git -C "$REPO_ROOT" worktree add --detach "$wt" "origin/$BASE_BRANCH" >/dev/null 2>&1 || { warn "$CODE: cannot create $wt"; return 1; }
+  # A pass that cannot prepare the worktree never starts Bob, so it gives its attempt back. Until 2026-12-08
+  # such passes counted: four of them parked #167 as "4 Bob runs did not get this issue through review".
+  git -C "$REPO_ROOT" fetch --quiet origin || { warn "$CODE: git fetch failed"; undo_attempt "$W_ISSUE" "$attempts"; return 1; }
+  [ -d "$wt" ] || git -C "$REPO_ROOT" worktree add --detach "$wt" "origin/$BASE_BRANCH" >/dev/null 2>&1 || { warn "$CODE: cannot create $wt"; undo_attempt "$W_ISSUE" "$attempts"; return 1; }
   prepare_branch "$wt" "$W_BRANCH" "$W_KIND"; rc=$?
   if [ "$rc" = 2 ]; then park_issue "$W_ISSUE" "branch $W_BRANCH conflicts with $BASE_BRANCH; a human resolves the merge."; [ -n "$W_PR" ] && pr_label_add "$W_PR" needs-human 2>/dev/null; return 0; fi
-  [ "$rc" = 0 ] || return 1
+  [ "$rc" = 0 ] || { undo_attempt "$W_ISSUE" "$attempts"; return 1; }
 
   runid="$(date -u +%Y%m%dT%H%M%SZ)-$CODE-$W_ISSUE"
   run_dir="$STATE_DIR/runs/$runid"; mkdir -p "$run_dir"
@@ -239,6 +259,17 @@ do_work() {
   fi
   [ "$rc" = 124 ] && warn "$CODE #$W_ISSUE: Bob hit the ${BOB_TIMEOUT}s time limit"
   log "$CODE #$W_ISSUE: Bob exit $rc after $(( $(date +%s) - started ))s, cost ${cost:-unknown}, tonight $total of $NIGHT_BUDGET Bobcoins, run $(counter_get "runs-$NIGHT") of $MAX_RUNS_PER_NIGHT"
+
+  # An invalid or expired key fails every run, and the loop read BOB_API_KEY when it started, so a retry cannot
+  # help. On 2026-12-08 such runs ("Error: Request Failed. Invalid or expired API key.", exit 1 after 8 s) used
+  # up the four attempts of #166 in two minutes, and three of the four on #169. The check reads only bob.err,
+  # where live.py puts Bob's lines that are not JSON events, so a file that quotes the message cannot trigger it.
+  # The run gives its attempt back, the issue stays claimed for the next start, and the loop stops.
+  if [ "$rc" != 0 ] && grep -i -q 'invalid or expired api key' "$run_dir/bob.err" 2>/dev/null; then
+    undo_attempt "$W_ISSUE" "$attempts"
+    gh issue comment "$W_ISSUE" --body "BLOCKED $CODE: IBM Bob's API key on the lane's machine is invalid or expired (exit $rc, run $runid). The loop stopped. This run does not count as an attempt, and the next start resumes the issue." >/dev/null 2>&1 || true
+    die "$CODE #$W_ISSUE: Bob's API key is invalid or expired. Make a new key at bob.ibm.com, put it on the BOB_API_KEY line of $ENV_FILE, then start this loop again. This run does not count as an attempt."
+  fi
 
   if [ "$rc" != 0 ] && grep -E -i -q 'quota|bobcoin|insufficient|rate.?limit|429|unauthori' "$run_dir/bob.err" "$run_dir/bob.log" 2>/dev/null; then
     warn "$CODE: Bob reported a quota or sign-in problem; pausing ${BACKOFF_SECONDS}s"
@@ -282,7 +313,10 @@ do_work() {
   fi
   if [ -z "$(changed_files "$wt" | grep -v '^bob_log/')" ]; then
     warn "$CODE #$W_ISSUE: Bob changed no file in the lane"
-    [ "$attempts" -ge "$MAX_ATTEMPTS" ] && park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
+    if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
+      park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
+      stash_parked "$W_ISSUE" "$wt"   # the run logs this script wrote would block the next issue
+    fi
     return 0
   fi
 
@@ -328,7 +362,10 @@ do_work() {
   submit_work "$CODE" "$W_ISSUE" "$W_TITLE" "$W_BRANCH" "$wt" "$note"; rc=$?
   if [ "$rc" = 3 ]; then
     log "$CODE #$W_ISSUE: Bob changed nothing"
-    [ "$attempts" -ge "$MAX_ATTEMPTS" ] && park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
+    if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
+      park_issue "$W_ISSUE" "Bob produced no change in $attempts runs."
+      stash_parked "$W_ISSUE" "$wt"
+    fi
   fi
   if [ "$rc" = 6 ]; then
     # The work passed the tests but could not be committed. Park it instead of running Bob again on the next pass.
