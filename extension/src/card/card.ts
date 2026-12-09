@@ -13,6 +13,8 @@ import {
   chainSteps,
   chainLine,
   lostHopText,
+  originLine,
+  basisLine,
 } from "./provenance-strip.js";
 import { OPEN_EVIDENCE_TEXT, canOpenEvidence, evidenceLink } from "./open-evidence.js";
 
@@ -151,6 +153,18 @@ blockquote {
 }
 .card-chain {
   margin: 8px 0 0 0;
+  font-size: 12px;
+  color: #555;
+  word-break: break-word;
+}
+.card-origin {
+  margin: 8px 0 0 0;
+  font-size: 12px;
+  color: #555;
+  word-break: break-word;
+}
+.card-basis {
+  margin: 4px 0 0 0;
   font-size: 12px;
   color: #555;
   word-break: break-word;
@@ -378,6 +392,26 @@ export function createCard(finding: Finding, doc: Document, note?: NoteOptions, 
       chainP.setAttribute("data-ieh-chain", "");
       chainP.textContent = chainLine(chain);
       body.appendChild(chainP);
+    }
+  }
+
+  // origin and basis lines (search-pick source)
+  if (chain !== undefined) {
+    const oText = originLine(finding, chain);
+    if (oText !== null) {
+      const originP = doc.createElement("p");
+      originP.className = "card-origin";
+      originP.setAttribute("data-ieh-origin", "");
+      originP.textContent = oText;
+      body.appendChild(originP);
+    }
+    const bText = basisLine(finding, chain);
+    if (bText !== null) {
+      const basisP = doc.createElement("p");
+      basisP.className = "card-basis";
+      basisP.setAttribute("data-ieh-basis", "");
+      basisP.textContent = bText;
+      body.appendChild(basisP);
     }
   }
 

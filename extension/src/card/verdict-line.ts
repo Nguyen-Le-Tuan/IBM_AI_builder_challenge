@@ -1,4 +1,4 @@
-import { type CardChain, hostOf, lastPathSegment } from "./provenance-strip.js";
+import { type CardChain, hostOf, lastPathSegment, pickedFromSearch, PICKED_SOURCE_NAME } from "./provenance-strip.js";
 
 export interface CardClaim { verdict: string; relative_to: string[]; }
 
@@ -8,6 +8,13 @@ export function sourceNames(ids: string[], chain: CardChain): string[] {
   for (const id of ids) {
     const source = chain.sources.find((s) => s.doc_id === id);
     if (source === undefined) continue;
+
+    if (pickedFromSearch(id, chain)) {
+      if (!names.includes(PICKED_SOURCE_NAME)) {
+        names.push(PICKED_SOURCE_NAME);
+      }
+      continue;
+    }
 
     // Check whether another source (different doc_id) shares the same host
     const host = hostOf(source.url);
