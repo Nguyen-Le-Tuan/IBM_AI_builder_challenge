@@ -86,7 +86,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
 | Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze** comes when the source-search slice is on `dev` (#184), and at the latest at 12:00 ET on 2026-12-10 (D-041; D-040 had set 23:59 ET Dec 9, and D-038 12:00 ET Dec 9). An extension of the deadline to Dec 11, 3:00 PM ET is reported but not `VERIFIED` (D-041 (c)). The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
-| Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
+| Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. On 2026-12-09 Le Tuan reported that his trial has expired, so he has no Bobcoins left. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
 | Repo visibility | `DECIDED` 2026-11-15 (D-015) | The GitHub repo is **private** again (`VERIFIED` with `gh` after the change). It was public until 2026-11-15 with the frozen Reddit pilot files under `data/r1/` tracked, which did not meet D-006 (a). History was not rewritten. |
 
@@ -2126,3 +2126,28 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - §1: the Build progress row names the freeze of D-041 and the unverified extension.
 - §2: D-041 added; D-040's latest time marked `SUPERSEDED by D-041`.
 - §3: the deadline bullet notes the reported extension as a `HYPOTHESIS`.
+
+### 2026-12-09 — Le Tuan (+ Claude) — Le Tuan's Bob trial has expired; A1 parked #172 on quota errors
+
+- **Le Tuan's Bob trial has expired** (he reported it at about 13:50 ET). He has no Bobcoins left, so his laptop can run no lane. Its C1 and D1 loops still poll, with no issue to take.
+- **Bobcoins left, estimated** from the run costs in `bob_log/` on `dev` against the counts of D-038. Neither member read `/status`.
+  - Brian reported 15 on Dec 8. Ten B1 runs since then cost about 14.4, which leaves about 0.6. That may be too little for #184; a run usually cost 1.2 to 2.1.
+  - Lok Sang reported 31. Logged A1 runs cost about 6.9. More runs on #170 before 01:23 ET Dec 9 were not kept in `bob_log/`.
+  - Truyen Anh has none (2026-12-08 entry).
+- **A1 parked #172 on quota errors.**
+  - The A1 loop on Lok Sang's laptop claimed #172 at 11:20 ET. Bob then stopped four times with "a quota or sign-in error (exit 1)": at 11:20, 11:23, 11:54 and 12:25 ET.
+  - At 12:56 ET the loop parked #172 as "4 Bob runs did not get this issue through review", and at 12:57 it claimed #174.
+  - On `dev` (PR #188), a quota error in a run where Bob did nothing gives its attempt back, and the loop stops after two such runs in a row. So the loop on Lok Sang's laptop runs scripts from before #188. This is an inference; his laptop was not seen.
+  - #174 will most likely end the same way. After that no A1 issue is ready, because #173, #175, #176 and #178 wait for #172 or #174.
+- **The cause of the quota error is not known.** It may be a key issued before the outage (D-041 (b)), or an expired trial like Le Tuan's. Lok Sang's `/status` would tell.
+- **Still open.** Before A1 can go on, on Lok Sang's laptop:
+  - stop the loop;
+  - check Bob Shell `/status`;
+  - make a new key if needed;
+  - `git pull` on `dev`;
+  - set `attempts-issue-172` and `attempts-issue-174` in `~/.local/state/iehl-agents/counters/` to 0;
+  - restart the loop.
+  Then a member removes `needs-human` from #172, and from #174 if it is parked. If Brian's Bobcoins do not cover #184, someone else's laptop has to run it.
+
+**Plan updates.**
+- §1: the Bob trial allowance row notes that Le Tuan's trial has expired.
