@@ -65,7 +65,9 @@ Reading the whole project costs about 0.3 Bobcoin before any work is done, so re
   - `VERDICT: PASS`: every criterion is met and the tests passed. The loop labels the PR `review:pass` and squash-merges it into `dev`.
   - `VERDICT: FAIL`: the loop labels the PR `review:changes`. The worker loop hands the findings to Bob.
   - `VERDICT: NEEDS-HUMAN`: contract or scope question, a security concern, or doubt. The loop labels the PR `needs-human` and nobody touches it until a human does.
-- Three failed rounds on one PR, or three Bob runs on one issue, also end in `needs-human`.
+- Three failed review rounds on one PR also end in `needs-human`.
+- The worker loop parks an issue as `needs-human` after `MAX_ATTEMPTS` Bob runs on it (four, in `tools/agents/config.sh`) that did not get it through review (D-039).
+- A run number alone is never a reason for `NEEDS-HUMAN`. When the tests pass and every criterion is met, the verdict is `PASS`, whatever run number `bob_log/` records.
 
 ## 5. Labels and messages
 
