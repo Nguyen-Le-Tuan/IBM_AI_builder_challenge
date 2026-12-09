@@ -13,6 +13,8 @@ import {
   NO_SOURCES_TEXT,
   SEARCH_UNAVAILABLE_TEXT,
   MAX_CANDIDATES,
+  foundText,
+  candidateMeta,
   type PickerCandidate,
   type SourcePickerHandlers,
 } from "./source-picker.js";
@@ -275,6 +277,48 @@ test("createSourcePicker: showResults after close() - host keeps hidden", () => 
   assert.equal(picker.isOpen(), false);
 });
 
+test("createSourcePicker: showResults before openSearching or after close() — DOM is unchanged", () => {
+  // Case 1: showResults on a fresh (never opened) picker
+  const { doc: doc1 } = makeWindow();
+  const picker1 = createSourcePicker(doc1);
+
+  // MOCK
+  picker1.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
+
+  assert.ok(picker1.element.hasAttribute("hidden"), "host should still have hidden (never opened)");
+  assert.equal(picker1.isOpen(), false);
+  const shadow1 = picker1.element.shadowRoot!;
+  // Status text unchanged (empty, never set)
+  const status1 = shadow1.querySelector('[data-part="status"]')!;
+  assert.equal(status1.textContent, "", "status should be empty (never opened)");
+  assert.equal(shadow1.querySelector('[data-part="list"]'), null, "should be no list element");
+  assert.equal(shadow1.querySelectorAll('[data-part="candidate"]').length, 0, "should be no candidate blocks");
+
+  // Case 2: showResults after openSearching + close()
+  const { doc: doc2 } = makeWindow();
+  const picker2 = createSourcePicker(doc2);
+  const h2 = makeHandlers();
+
+  picker2.openSearching(h2.handlers);
+  picker2.close();
+
+  // Record panel children before the spurious showResults call
+  const panel2 = picker2.element.shadowRoot!.querySelector('[data-part="panel"]')!;
+  const childrenBefore = Array.from(panel2.children).map(c => c.getAttribute("data-part"));
+
+  // MOCK — should be a no-op
+  picker2.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
+
+  assert.ok(picker2.element.hasAttribute("hidden"), "host should still have hidden after close+showResults");
+  assert.equal(picker2.isOpen(), false);
+  const shadow2 = picker2.element.shadowRoot!;
+  assert.equal(shadow2.querySelector('[data-part="list"]'), null, "should be no list element after spurious call");
+  assert.equal(shadow2.querySelectorAll('[data-part="candidate"]').length, 0, "should be no candidate blocks after spurious call");
+  // Panel children unchanged
+  const childrenAfter = Array.from(panel2.children).map(c => c.getAttribute("data-part"));
+  assert.deepEqual(childrenAfter, childrenBefore, "panel children should be unchanged after spurious showResults");
+});
+
 test("createSourcePicker: showResults with empty candidates on open panel - searching state unchanged, isOpen true", () => {
   const { doc } = makeWindow();
   const picker = createSourcePicker(doc);
@@ -420,4 +464,501 @@ test("source-picker.ts: does not contain forbidden strings", () => {
       `source-picker.ts must not contain "${pattern}"`
     );
   }
+});
+
+// ── T86b: Helper functions ────────────────────────────────────────────────────
+
+test("foundText: 1 gives '1 possible source found'", () => {
+  assert.equal(foundText(1), "1 possible source found");
+});
+
+test("foundText: 4 gives '4 possible sources found'", () => {
+  assert.equal(foundText(4), "4 possible sources found");
+});
+
+test("candidateMeta: three contract strings", () => {
+  // MOCK — from contracts/source_search_response.example.json
+  assert.equal(candidateMeta(mockCandidates[0]), "Journal Example \u00b7 2026 \u00b7 Abstract only");
+  assert.equal(candidateMeta(mockCandidates[1]), "Review Example \u00b7 2025 \u00b7 Abstract only");
+  assert.equal(candidateMeta(mockCandidates[2]), "Preprint \u00b7 No text available");
+});
+
+test("candidateMeta: conference abstract with venue, year, text=abstract", () => {
+  // MOCK
+  const c: PickerCandidate = {
+    title: "MOCK Meeting Paper",
+    venue: "Meeting Example",
+    year: 2024,
+    type: "conference-abstract",
+    source_url: "https://doi.org/10.5555/mock.ca1",
+    text: "abstract",
+  };
+  assert.equal(candidateMeta(c), "Meeting Example \u00b7 2024 \u00b7 Conference abstract \u00b7 Abstract only");
+});
+
+test("candidateMeta: article with null venue/year and text=open_access gives empty string", () => {
+  // MOCK
+  const c: PickerCandidate = { title: "MOCK", venue: null, year: null, type: "article", source_url: "https://doi.org/10.5555/mock.9", text: "open_access" };
+  assert.equal(candidateMeta(c), "");
+});
+
+// ── T86b: Results state ───────────────────────────────────────────────────────
+
+test("createSourcePicker: showResults — status text is foundText(3)", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
+
+  const status = getStatus(picker);
+  assert.equal(status.textContent, "3 possible sources found");
+});
+
+test("createSourcePicker: showResults — panel children in order: status, list, hint, query, error, pick, none, cancel", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
+
+  const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
+  const children = panel.children;
+  assert.equal(children.length, 8);
+  assert.equal(children[0].getAttribute("data-part"), "status");
+  assert.equal(children[1].getAttribute("data-part"), "list");
+  assert.equal(children[2].getAttribute("data-part"), "hint");
+  assert.equal(children[3].getAttribute("data-part"), "query");
+  assert.equal(children[4].getAttribute("data-part"), "error");
+  assert.equal(children[5].getAttribute("data-part"), "pick");
+  assert.equal(children[6].getAttribute("data-part"), "none");
+  assert.equal(children[7].getAttribute("data-part"), "cancel");
+});
+
+test("createSourcePicker: showResults — legend is PICK_LEGEND", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const legend = picker.element.shadowRoot!.querySelector('[data-part="list"] legend')!;
+  assert.equal(legend.textContent, PICK_LEGEND);
+});
+
+test("createSourcePicker: showResults — 3 candidate blocks with 3 radios named ieh-source-pick, none checked", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const blocks = shadow.querySelectorAll('[data-part="candidate"]');
+  assert.equal(blocks.length, 3);
+
+  const radios = shadow.querySelectorAll('input[type="radio"]');
+  assert.equal(radios.length, 3);
+  for (let i = 0; i < radios.length; i++) {
+    assert.equal((radios[i] as HTMLInputElement).getAttribute("name"), "ieh-source-pick");
+    assert.equal((radios[i] as HTMLInputElement).checked, false);
+  }
+});
+
+test("createSourcePicker: showResults — titles and three meta lines are correct", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const titles = shadow.querySelectorAll('[data-part="title"]');
+  assert.equal(titles[0].textContent, mockCandidates[0].title);
+  assert.equal(titles[1].textContent, mockCandidates[1].title);
+  assert.equal(titles[2].textContent, mockCandidates[2].title);
+
+  const metas = shadow.querySelectorAll('[data-part="meta"]');
+  assert.equal(metas[0].textContent, "Journal Example \u00b7 2026 \u00b7 Abstract only");
+  assert.equal(metas[1].textContent, "Review Example \u00b7 2025 \u00b7 Abstract only");
+  assert.equal(metas[2].textContent, "Preprint \u00b7 No text available");
+});
+
+test("createSourcePicker: showResults — view links have correct href, target, rel", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const links = shadow.querySelectorAll('[data-part="view"]');
+  assert.equal(links.length, 3);
+  for (let i = 0; i < links.length; i++) {
+    const link = links[i] as HTMLAnchorElement;
+    assert.equal(link.getAttribute("href"), mockCandidates[i].source_url);
+    assert.equal(link.getAttribute("target"), "_blank");
+    assert.equal(link.getAttribute("rel"), "noopener noreferrer");
+  }
+});
+
+test("createSourcePicker: showResults — hint, query, error hidden, button texts", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+
+  const hint = shadow.querySelector('[data-part="hint"]')!;
+  assert.equal(hint.textContent, PICK_HINT);
+
+  const query = shadow.querySelector('[data-part="query"]')!;
+  assert.equal(query.textContent, SEARCHED_FOR_PREFIX + "coffee consumption Alzheimer disease incidence");
+
+  const error = shadow.querySelector('[data-part="error"]')!;
+  assert.ok(error.hasAttribute("hidden"), "error should have hidden");
+
+  const pick = shadow.querySelector('[data-part="pick"]')!;
+  assert.equal(pick.textContent, "Check against this study");
+
+  const none = shadow.querySelector('[data-part="none"]')!;
+  assert.equal(none.textContent, "None of these");
+
+  const cancel = shadow.querySelector('[data-part="cancel"]')!;
+  assert.equal(cancel.textContent, "Cancel");
+});
+
+test("createSourcePicker: showResults — activeElement is the first radio", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const firstRadio = shadow.querySelector('input[type="radio"]')!;
+  assert.equal(shadow.activeElement, firstRadio);
+});
+
+test("createSourcePicker: showResults with empty query — no [data-part='query'] element", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const queryEl = shadow.querySelector('[data-part="query"]');
+  assert.equal(queryEl, null, "should be no query element when query is empty");
+});
+
+// ── T86b: Cancel and Escape in results state ──────────────────────────────────
+
+test("createSourcePicker: results state — Cancel calls onCancel once and closes", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const cancelBtn = picker.element.shadowRoot!.querySelector('[data-part="cancel"]') as HTMLButtonElement;
+  cancelBtn.click();
+
+  assert.equal(h.cancelCount, 1);
+  assert.equal(picker.isOpen(), false);
+  assert.ok(picker.element.hasAttribute("hidden"));
+});
+
+test("createSourcePicker: results state — Escape calls onCancel once and closes", () => {
+  const { window, doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const pickBtn = shadow.querySelector('[data-part="pick"]') as HTMLButtonElement;
+  pickBtn.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }) as unknown as Event
+  );
+
+  assert.equal(h.cancelCount, 1);
+  assert.equal(picker.isOpen(), false);
+});
+
+// ── T86b: Nothing picked ──────────────────────────────────────────────────────
+
+test("createSourcePicker: results state — pick with no radio checked shows error, stays open, no callback", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const pickBtn = shadow.querySelector('[data-part="pick"]') as HTMLButtonElement;
+  pickBtn.click();
+
+  const errorEl = shadow.querySelector('[data-part="error"]')!;
+  assert.ok(!errorEl.hasAttribute("hidden"), "error should not be hidden after empty pick");
+  assert.equal(errorEl.textContent, PICK_ERROR_TEXT);
+  assert.equal(picker.isOpen(), true);
+  assert.equal(h.picked.length, 0);
+  assert.equal(h.cancelCount, 0);
+  assert.equal(h.noneCount, 0);
+});
+
+// ── T86b: A pick ──────────────────────────────────────────────────────────────
+
+test("createSourcePicker: results state — pick second radio calls onPick with candidates[1], closes, second click inert", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const radios = shadow.querySelectorAll('input[type="radio"]');
+  (radios[1] as HTMLInputElement).checked = true;
+
+  const pickBtn = shadow.querySelector('[data-part="pick"]') as HTMLButtonElement;
+  pickBtn.click();
+
+  assert.equal(h.picked.length, 1);
+  assert.equal(h.picked[0], mockCandidates[1], "should be the same object reference as candidates[1]");
+  assert.equal(picker.isOpen(), false);
+  assert.ok(picker.element.hasAttribute("hidden"));
+
+  // second click — panel is closed, nothing should happen
+  pickBtn.click();
+  assert.equal(h.picked.length, 1, "second click should not call onPick again");
+});
+
+// ── T86b: None of these ───────────────────────────────────────────────────────
+
+test("createSourcePicker: results state — 'None of these' calls onNone once and closes", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const noneBtn = picker.element.shadowRoot!.querySelector('[data-part="none"]') as HTMLButtonElement;
+  noneBtn.click();
+
+  assert.equal(h.noneCount, 1);
+  assert.equal(picker.isOpen(), false);
+  assert.ok(picker.element.hasAttribute("hidden"));
+});
+
+// ── T86b: At most five ────────────────────────────────────────────────────────
+
+test("createSourcePicker: showResults with 7 MOCK candidates — shows 5, status '5 possible sources found'", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  // MOCK — 7 candidates
+  const sevenCandidates: PickerCandidate[] = Array.from({ length: 7 }, (_, i) => ({
+    title: `MOCK Study ${i}`,
+    venue: null,
+    year: null,
+    type: "article",
+    source_url: `https://doi.org/10.5555/mock.${i}`,
+    text: "none",
+  }));
+
+  picker.openSearching(h.handlers);
+  picker.showResults("test query", sevenCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const blocks = shadow.querySelectorAll('[data-part="candidate"]');
+  assert.equal(blocks.length, 5);
+
+  const status = getStatus(picker);
+  assert.equal(status.textContent, "5 possible sources found");
+});
+
+// ── T86b: Inert when closed or empty ─────────────────────────────────────────
+
+test("createSourcePicker: showResults with empty candidates keeps searching state", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK — empty
+  picker.showResults("coffee", []);
+
+  // Still in searching state
+  const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
+  assert.equal(panel.children.length, 3, "should still have searching state children");
+  assert.equal(getStatus(picker).textContent, SEARCHING_TEXT);
+  assert.equal(picker.isOpen(), true);
+});
+
+test("createSourcePicker: closed panel — pick, none, cancel from results state all call nothing after close", () => {
+  const { window, doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  const shadow = picker.element.shadowRoot!;
+  const pickBtn = shadow.querySelector('[data-part="pick"]') as HTMLButtonElement;
+  const noneBtn = shadow.querySelector('[data-part="none"]') as HTMLButtonElement;
+  const cancelBtn = shadow.querySelector('[data-part="cancel"]') as HTMLButtonElement;
+
+  picker.close();
+
+  pickBtn.click();
+  assert.equal(h.picked.length, 0);
+
+  noneBtn.click();
+  assert.equal(h.noneCount, 0);
+
+  cancelBtn.click();
+  assert.equal(h.cancelCount, 0);
+
+  cancelBtn.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }) as unknown as Event
+  );
+  assert.equal(h.cancelCount, 0);
+});
+
+test("createSourcePicker: close() after results state calls no callback", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+  picker.close();
+
+  assert.equal(h.picked.length, 0);
+  assert.equal(h.noneCount, 0);
+  assert.equal(h.cancelCount, 0);
+  assert.equal(h.pasteCount, 0);
+});
+
+// ── T86b: Starts clean ────────────────────────────────────────────────────────
+
+test("createSourcePicker: openSearching after results state shows searching state again, no candidate blocks, no error", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  picker.openSearching(h.handlers);
+  // MOCK
+  picker.showResults("coffee", mockCandidates);
+
+  // Now open searching again
+  picker.openSearching(h.handlers);
+
+  const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
+  const children = panel.children;
+  assert.equal(children.length, 3, "should have exactly status + paste + cancel");
+  assert.equal(children[0].getAttribute("data-part"), "status");
+  assert.equal(children[1].getAttribute("data-part"), "paste");
+  assert.equal(children[2].getAttribute("data-part"), "cancel");
+  assert.equal(getStatus(picker).textContent, SEARCHING_TEXT);
+
+  const shadow = picker.element.shadowRoot!;
+  assert.equal(shadow.querySelectorAll('[data-part="candidate"]').length, 0);
+  assert.equal(shadow.querySelector('[data-part="error"]'), null);
+});
+
+// ── T86b: Untrusted text ──────────────────────────────────────────────────────
+
+test("createSourcePicker: untrusted text — XSS in title/venue/query is escaped, no img element", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  const xss = '<img src=x onerror=alert(1)>';
+  // MOCK — candidate with XSS in title and venue
+  const maliciousCandidate: PickerCandidate = {
+    title: xss,
+    venue: xss,
+    year: 2024,
+    type: "article",
+    source_url: "https://doi.org/10.5555/mock.xss",
+    text: "abstract",
+  };
+
+  picker.openSearching(h.handlers);
+  picker.showResults(xss, [maliciousCandidate]);
+
+  const shadow = picker.element.shadowRoot!;
+
+  // No img elements anywhere in the shadow root
+  assert.equal(shadow.querySelectorAll("img").length, 0, "should not have any img elements");
+
+  // Title textContent should be the literal string
+  const titleEl = shadow.querySelector('[data-part="title"]')!;
+  assert.equal(titleEl.textContent, xss);
+
+  // Meta textContent should include venue literally
+  const metaEl = shadow.querySelector('[data-part="meta"]')!;
+  assert.ok(metaEl.textContent!.includes(xss), "meta should contain venue as literal text");
+
+  // Query textContent should contain the XSS string literally
+  const queryEl = shadow.querySelector('[data-part="query"]')!;
+  assert.ok(queryEl.textContent!.includes(xss), "query element should contain xss text literally");
+});
+
+test("createSourcePicker: untrusted source_url — javascript: URL gets no view link", () => {
+  const { doc } = makeWindow();
+  const picker = createSourcePicker(doc);
+  const h = makeHandlers();
+
+  // MOCK
+  const maliciousCandidate: PickerCandidate = {
+    title: "MOCK Title",
+    venue: "MOCK Venue",
+    year: 2024,
+    type: "article",
+    source_url: "javascript:alert(1)",
+    text: "abstract",
+  };
+
+  picker.openSearching(h.handlers);
+  picker.showResults("test", [maliciousCandidate]);
+
+  const shadow = picker.element.shadowRoot!;
+  const viewLink = shadow.querySelector('[data-part="view"]');
+  assert.equal(viewLink, null, "should not have a view link for javascript: URLs");
 });
