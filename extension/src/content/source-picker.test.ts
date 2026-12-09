@@ -83,6 +83,7 @@ test("createSourcePicker: built closed - exactly one host, has hidden, isOpen fa
   assert.equal(all.length, 1);
 
   assert.ok(picker.element.hasAttribute("hidden"), "host should have hidden attribute");
+  assert.equal(picker.element.style.display, "none", "host should have style.display = none when closed");
   assert.equal(picker.isOpen(), false);
 });
 

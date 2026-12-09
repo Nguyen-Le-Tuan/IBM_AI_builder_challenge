@@ -37,6 +37,7 @@ export function createSourcePicker(doc: Document): SourcePicker {
   const host = doc.createElement("div");
   host.setAttribute("data-ieh-source-picker", "");
   host.setAttribute("hidden", "");
+  host.style.display = "none";
   host.style.position = "fixed";
   host.style.right = "16px";
   host.style.bottom = "16px";
