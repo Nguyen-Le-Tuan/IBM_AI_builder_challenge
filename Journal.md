@@ -2025,12 +2025,23 @@ The rest (mobile, images and video, posts without links) should be stated as pos
   - Le Tuan then waived those limits for the night ("Duyệt nốt 12", D-038 (a)). The session approved the other nine A1 issues at once (#167, #170 to #176, #178), and #181, #183 and #184 after their second check. The `Blocked by:` lines keep the order.
 - **The freeze.** 12:00 ET on Wednesday Dec 9. #184 (T91) is the only issue that turns the feature on, and it waits for every other feature issue. If it is not on `dev` by then, the build ships without the feature, and the paste prompt stays as it is.
 - **Session trouble.** The five-hour usage limit stopped all four drafting agents at once. When the session resumed, its scratchpad had been cleared, so it rebuilt every draft from its own transcript before it went on.
+- **Loop trouble in the evening.**
+  - Bob's API key was invalid or expired on Lok Sang's laptop: `Error: Request Failed. Invalid or expired API key.`, exit 1 after 8 s (his loop log, posted on Discord at 17:06 ET). The loop did not know the error and counted each run as an attempt, so it parked #166 at 16:51 ET after four runs in two minutes.
+  - The same error took three of the four D1 runs on #169 on Le Tuan's laptop, from 16:14 to 16:22 ET. The fourth run, at 16:27, did the work (58 s, 0.99 Bobcoins). Le Tuan merged its PR #185 at 19:43 ET; #169 is still open.
+  - After the park, the run logs the loop wrote stayed in the A1 worktree, so #167 failed at "preparing the worktree". Each failed preparation still counted as an attempt, and #167 was parked at 18:55 ET as "4 Bob runs did not get this issue through review", although Bob never ran on it. #170 was next.
+  - Le Tuan asked his session to fix the loop ("Sửa ngay"). PR #186, into `dev`, makes three changes. An invalid key gives its attempt back and stops the loop with the fix. A pass that cannot prepare the worktree gives its attempt back. A park stashes the parked issue's leftovers. A sandbox test fails 9 of its 18 checks on `dev` and passes all 18 on the branch. The PR waits for Le Tuan's review (`needs-human`, because `tools/` is protected).
+  - Truyen Anh ran out of Bobcoins (reported by Le Tuan), so C1 (#168) needs another laptop. Her reviewer loop still runs.
 - **Still open.**
   - Le Tuan merges this pull request (#163), which now carries D-038 and the README's privacy line.
   - The free OpenAlex key (D-038 (f)): Le Tuan registers it and puts it in `backend/.env`. Without it, OpenAlex allows about 100 searches a day per IP (2026-12-06 entry).
   - How often the right study is found for real X and Reddit posts is still unmeasured.
-  - #166 (T76) was parked `needs-human` by Lok Sang's A1 loop at 16:51 ET: "Bob produced no change in 4 runs", about two minutes after its claim. #174 waits for it, and #176, #178 and #184 wait for #174. Why Bob changed nothing is not known yet. Four runs in two minutes suggest that Bob did not really run (`HYPOTHESIS`).
-  - PR #185 (T79, D1) meets every criterion and its tests pass, but the reviewer labeled it `needs-human` because the issue took a fourth Bob run. `tools/agents/config.sh` allows four (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three Bob runs on one issue end in `needs-human`. Le Tuan decides which rule holds (D-036 (f)).
+  - A1 needs four steps before it can go on:
+    - Lok Sang makes a new key.
+    - He stashes the run logs in the A1 worktree.
+    - He resets the attempt counts of #166, #167 and #170 (his call).
+    - #166 and #167 lose `needs-human`.
+    #174 waits for #166, and #176, #178 and #184 wait for #174.
+  - Which run limit holds: `tools/agents/config.sh` allows four Bob runs per issue (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three (D-036 (f)). PR #185 was flagged for its fourth run, although three of its runs were the key error.
 
 **Plan updates.**
 - §1: the Content class and Search API rows are `DECIDED` (D-038).
