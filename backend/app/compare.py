@@ -23,7 +23,7 @@ from app.quotes import utf16_span
 from app.schemas import Finding, Span
 
 COMPARE_TASK = "compare"
-COMPARE_PROMPT_VERSION = "compare-v4"
+COMPARE_PROMPT_VERSION = "compare-v5"
 MAX_FINDINGS = 6
 TYPE_COLORS: dict[str, str] = {
     "causality_strengthened": "changed",
@@ -65,6 +65,10 @@ Use a "contradicted" type only when a passage explicitly states something incomp
 Report each difference once. Never give two findings of the same type for the same words of the claim.
 
 Silence is not a difference. If the passages simply do not mention something the claim says (a name, an authority, a detail), report nothing for it: it is neither changed nor contradicted.
+
+Background is not the study. A sentence in a passage that describes earlier or other studies is background. The study's population is the one the source says the reported study used. Never report a population, design or result from a background sentence as the source's own.
+
+Reported speech is not the post's claim. When the claim attributes a statement to someone else, for example "X says", "according to X" or "X claims", the post does not assert that statement. Do not report a strengthening or another change for that statement unless the post itself endorses it. This does not apply when the claim attributes the statement to the cited source or its authors, for example "a new study shows", "researchers found" or "according to the study": that is the post's account of the source, so compare it as usual.
 
 For each finding give "type"; "post_quote", copied exactly from the claim, as short as possible; "doc_id" of the passage; "source_quote", copied exactly from that passage; and a short "explanation" in one sentence. For population_omitted and condition_omitted, also give a short "context_note", such as "Study population: mice.".
 
