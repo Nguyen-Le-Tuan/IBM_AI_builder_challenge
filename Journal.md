@@ -84,7 +84,7 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
-| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze** comes when the source-search slice is on `dev` (#184), and at the latest at 23:59 ET on 2026-12-10 (D-042). Earlier latest times: 12:00 ET Dec 10 (D-041), 23:59 ET Dec 9 (D-040) and 12:00 ET Dec 9 (D-038). **The deadline is Friday, Dec 11, 3:00 PM ET** (D-042 (a)). The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
+| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze was reached at 13:54 ET on 2026-12-10**, when #184 was merged and source search was turned on (`dev` at 4a2e055; D-042 (b)). Since then only `fix` issues and PRs are allowed. Earlier latest times: 12:00 ET Dec 10 (D-041), 23:59 ET Dec 9 (D-040) and 12:00 ET Dec 9 (D-038). **The deadline is Friday, Dec 11, 3:00 PM ET** (D-042 (a)). The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
 | Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. On 2026-12-09 Le Tuan reported that his trial has expired, so he has no Bobcoins left. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
@@ -2174,3 +2174,34 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - §1: the Build progress row names the freeze and the deadline of D-042.
 - §2: D-042 added; D-041's latest time marked `SUPERSEDED by D-042`.
 - §3: the deadline bullet records Le Tuan's written confirmation.
+
+### 2026-12-10 — Le Tuan (+ Claude) — The source-search slice is on `dev`; the freeze is reached
+
+- **Lane A1 (Lok Sang's laptop)** finished its six issues. Each PR passed its first review:
+
+  | Issue | PR | Merged (ET) |
+  |---|---|---|
+  | #174 | #204 | 20:24 on Dec 9 |
+  | #172 | #205 | 11:00 |
+  | #173 | #206 | 11:06 |
+  | #175 | #207 | 12:19 |
+  | #176 | #208 | 12:30 |
+  | #178 | #209 | 12:42 |
+
+  Lok Sang reset #172's attempt count and removed its `needs-human` at 10:52 ET. At 13:29 ET his loop was at 7 of 8 runs and 6.569 of 10 Bobcoins, with no work ready: only #150 is left, and it waits for #148.
+- **Lane B1 (Brian's laptop) wrote #184 (PR #210).**
+  - The review met all ten criteria, and 774 extension tests passed.
+  - The review still said `NEEDS-HUMAN`: the brief kept the noon cutoff of Dec 9, and D-040 to D-042 are not yet on `main`, so the reviewer did not know them.
+  - The loop also parked #184 as "Bob produced no change in 4 runs", after the PR was open.
+- **The merge.** The session merged `dev` at ed69ad8 with PR #210 in a scratch worktree. Extension: 774 passed. Backend: 919 passed. The real start-up passes `true` for `searchWhenNoLink`. Le Tuan approved ("Gộp #210"). The session merged PR #210 by hand at 13:54 ET (D-036 (e)) and closed #184. **This is the freeze of D-042 (b).**
+- **Corrections and loose ends.**
+  - The estimate that Brian had about 0.6 Bobcoins left (2026-12-09 entries) was wrong. His three runs on #184 cost 2.12, 1.08 and 0.47.
+  - The B1 loop first ran Bob on #184 at 10:49 ET, while seven of its blockers were still open. The current `worker_loop.sh` skips such an issue. The cause is unknown; Brian's laptop may run older scripts. The merged code was written at 12:44 and 12:47 ET, after #178. It changes only the extension.
+- **Still open.**
+  - The browser test of source search on real X and Reddit posts (D-037), before the video.
+  - The free OpenAlex key (D-038 (f)), in Le Tuan's `backend/.env`.
+  - The video and the project page, before Friday Dec 11, 3:00 PM ET (D-042 (a)).
+  - Le Tuan merges #189 and then this PR (#200).
+
+**Plan updates.**
+- §1: the Build progress row records the freeze at 13:54 ET.
