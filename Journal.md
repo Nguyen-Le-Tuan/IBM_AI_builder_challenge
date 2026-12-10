@@ -2196,7 +2196,7 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - **The merge.** The session merged `dev` at ed69ad8 with PR #210 in a scratch worktree. Extension: 774 passed. Backend: 919 passed. The real start-up passes `true` for `searchWhenNoLink`. Le Tuan approved ("Gộp #210"). The session merged PR #210 by hand at 13:54 ET (D-036 (e)) and closed #184. **This is the freeze of D-042 (b).**
 - **Corrections and loose ends.**
   - The estimate that Brian had about 0.6 Bobcoins left (2026-12-09 entries) was wrong. His three runs on #184 cost 2.12, 1.08 and 0.47.
-  - The B1 loop first ran Bob on #184 at 10:49 ET, while seven of its blockers were still open. The current `worker_loop.sh` skips such an issue. The cause is unknown; Brian's laptop may run older scripts. The merged code was written at 12:44 and 12:47 ET, after #178. It changes only the extension.
+  - The B1 loop first ran Bob on #184 at 10:49 ET, while five of its blockers were still open (#172, #173, #175, #176 and #178). The current `worker_loop.sh` skips such an issue. The cause is unknown; Brian's laptop may run older scripts. The merged code was written at 12:44 and 12:47 ET, after #178. It changes only the extension.
 - **Still open.**
   - The browser test of source search on real X and Reddit posts (D-037), before the video.
   - The free OpenAlex key (D-038 (f)), in Le Tuan's `backend/.env`.
