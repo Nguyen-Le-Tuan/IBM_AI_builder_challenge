@@ -2,7 +2,7 @@ import { initHover } from "./hover.js";
 import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
-import { CheckSelectionMessage, FindSourcesMessage, isCheckFromMenuMessage, isCheckStageMessage, isSourceSearchResponse } from "../shared/messages.js";
+import { CheckSelectionMessage, FindSourcesMessage, isCheckFromMenuMessage, isCheckStageMessage, isSourceSearchResponse, SourceCandidate } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
 import { createResultLine, resultMessage, FAILED_MESSAGE } from "./result-line.js";
@@ -12,7 +12,7 @@ import { textFromRange } from "./selection.js";
 import { findSourceUrl } from "./source-link.js";
 import { createSourcePrompt, CHOOSE_TEXT } from "./source-prompt.js";
 import type { SourcePrompt, SourcePromptOptions } from "./source-prompt.js";
-import { createSourcePicker } from "./source-picker.js";
+import { createSourcePicker, NO_SOURCES_TEXT, SEARCH_UNAVAILABLE_TEXT } from "./source-picker.js";
 import type { SourcePicker } from "./source-picker.js";
 
 export type SendMessage = (message: CheckSelectionMessage | FindSourcesMessage) => Promise<unknown>;
@@ -28,6 +28,33 @@ export interface ContentController {
 export interface HighlightScope {
   CSS?: { highlights?: HighlightDeps["registry"] };
   Highlight?: new (...ranges: Range[]) => HighlightLike;
+}
+
+export type SearchOutcome =
+  | { kind: "results"; query: string; candidates: SourceCandidate[] }
+  | { kind: "none" }
+  | { kind: "unavailable" };
+
+/**
+ * Classifies a raw search answer into a SearchOutcome.
+ * Never throws.
+ */
+export function searchOutcome(answer: unknown): SearchOutcome {
+  try {
+    if (answer === null || typeof answer !== "object") return { kind: "unavailable" };
+    const a = answer as Record<string, unknown>;
+    if (a["ok"] !== true) return { kind: "unavailable" };
+    const response = a["response"];
+    if (!isSourceSearchResponse(response)) return { kind: "unavailable" };
+    if (response.candidates.length > 0) {
+      return { kind: "results", query: response.query, candidates: response.candidates };
+    }
+    // Zero candidates: "none" if at least one API returned ok, otherwise "unavailable"
+    if (response.apis.some((api) => api.status === "ok")) return { kind: "none" };
+    return { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
 }
 
 /**
@@ -268,18 +295,19 @@ export function initContentScript(
     function settle(answer: unknown): void {
       try {
         if (pressId !== pressCounter || !picker!.isOpen()) return;
-        if (
-          answer !== null &&
-          typeof answer === "object" &&
-          (answer as Record<string, unknown>)["ok"] === true &&
-          isSourceSearchResponse((answer as Record<string, unknown>)["response"]) &&
-          ((answer as Record<string, unknown>)["response"] as { candidates: unknown[] })["candidates"].length > 0
-        ) {
-          const response = (answer as Record<string, unknown>)["response"] as { query: string; candidates: unknown[] };
-          picker!.showResults(response.query, response.candidates as Parameters<SourcePicker["showResults"]>[1]);
-        } else {
-          picker!.close();
-          openPrompt(root, text, pressId);
+        const outcome = searchOutcome(answer);
+        switch (outcome.kind) {
+          case "results":
+            picker!.showResults(outcome.query, outcome.candidates);
+            break;
+          case "none":
+            picker!.close();
+            openPrompt(root, text, pressId, { text: NO_SOURCES_TEXT });
+            break;
+          case "unavailable":
+            picker!.close();
+            openPrompt(root, text, pressId, { text: SEARCH_UNAVAILABLE_TEXT });
+            break;
         }
       } catch {
         // never throw
@@ -416,6 +444,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
     document,
     (m) => chrome.runtime.sendMessage(m),
     browserHighlightDeps(document, globalThis as unknown as HighlightScope),
+    true,
     true
   );
   initHover(document, () => controller.painted(), createCardController(document));

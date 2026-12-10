@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Window } from "happy-dom";
 
-import { initContentScript } from "./content-script.js";
-import { SEARCHING_TEXT } from "./source-picker.js";
-import { PROMPT_TEXT } from "./source-prompt.js";
+import { initContentScript, searchOutcome } from "./content-script.js";
+import { SEARCHING_TEXT, NO_SOURCES_TEXT, SEARCH_UNAVAILABLE_TEXT } from "./source-picker.js";
+import { PROMPT_TEXT, CHOOSE_TEXT } from "./source-prompt.js";
 
 // ---------------------------------------------------------------------------
 // MOCK page markup
@@ -298,41 +298,64 @@ test("none of these and paste instead: both open prompt with PROMPT_TEXT", async
   }
 });
 
-// Criterion: Nothing found or search failed: today's prompt
-test("nothing found or search failed: today's paste prompt opens", async () => {
-  const cases: Array<{ label: string; setup: (t: SetupResult) => void }> = [
-    {
-      label: "empty candidates",
-      setup: (t) => {
-        t.searches[0].resolve({ ok: true, response: { query: "MOCK query", candidates: [], apis: [{ name: "openalex", status: "ok" }] } });
-      },
-    },
+// Criterion: Nothing found
+test("nothing found: the paste prompt says no possible sources were found", async () => {
+  const t = setup(true, true);
+  pressCheck(t, "a1");
+  await macrotask();
+
+  // Resolve with zero candidates but one "ok" API — "none" outcome
+  // MOCK
+  t.searches[0].resolve({ ok: true, response: { query: "MOCK query", candidates: [], apis: [{ name: "openalex", status: "ok" }] } });
+  await macrotask();
+
+  const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+  assert.ok(pickerHost.hasAttribute("hidden"), "picker is hidden");
+
+  const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+  assert.ok(!promptHost.hasAttribute("hidden"), "prompt opens");
+  const promptShadow = promptHost.shadowRoot!;
+  const textEl = promptShadow.querySelector('[data-part="text"]') as HTMLElement;
+  assert.equal(textEl.textContent, NO_SOURCES_TEXT, "prompt text is NO_SOURCES_TEXT");
+  assert.equal(textEl.textContent, "No possible sources found. Paste the link to the source:", "literal text matches Goal");
+  const field = promptShadow.querySelector('[data-part="input"]') as HTMLInputElement;
+  assert.equal(field.value, "", "field is empty");
+
+  // FIND_SOURCES is the only message sent
+  assert.equal(t.sent.length, 1, "FIND_SOURCES is the only message");
+  assert.equal((t.sent[0] as Record<string, unknown>)["type"], "FIND_SOURCES", "only message is FIND_SOURCES");
+});
+
+// Criterion: Search unavailable
+test("search unavailable: the paste prompt says search is not available", async () => {
+  const cases: Array<{ label: string; run: (t: SetupResult) => void }> = [
     {
       label: "ok: false",
-      setup: (t) => {
+      run: (t) => {
+        // MOCK
         t.searches[0].resolve({ ok: false });
       },
     },
     {
-      label: "rejected FIND_SOURCES promise",
-      setup: (t) => {
-        t.searches[0].reject(new Error("MOCK rejection"));
+      label: "timeout API, zero candidates",
+      run: (t) => {
+        // MOCK
+        t.searches[0].resolve({ ok: true, response: { query: "", candidates: [], apis: [{ name: "openalex", status: "timeout" }] } });
       },
     },
     {
-      label: "send throws for FIND_SOURCES",
-      setup: (_t) => {
-        // throwOnSearch=true means send throws synchronously; no search entry added
+      label: "rejected FIND_SOURCES promise",
+      run: (t) => {
+        t.searches[0].reject(new Error("MOCK rejection"));
       },
     },
   ];
 
   for (const c of cases) {
-    const isThrow = c.label === "send throws for FIND_SOURCES";
-    const t = setup(true, true, isThrow);
+    const t = setup(true, true);
     pressCheck(t, "a1");
     await macrotask();
-    c.setup(t);
+    c.run(t);
     await macrotask();
 
     const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
@@ -342,22 +365,215 @@ test("nothing found or search failed: today's paste prompt opens", async () => {
     assert.ok(!promptHost.hasAttribute("hidden"), `${c.label}: prompt opens`);
     const promptShadow = promptHost.shadowRoot!;
     const textEl = promptShadow.querySelector('[data-part="text"]') as HTMLElement;
-    assert.equal(textEl.textContent, PROMPT_TEXT, `${c.label}: prompt text is PROMPT_TEXT`);
+    assert.equal(textEl.textContent, SEARCH_UNAVAILABLE_TEXT, `${c.label}: text is SEARCH_UNAVAILABLE_TEXT`);
+    assert.equal(textEl.textContent, "Search is not available right now. Paste the link to the source:", `${c.label}: literal text matches Goal`);
     const field = promptShadow.querySelector('[data-part="input"]') as HTMLInputElement;
     assert.equal(field.value, "", `${c.label}: field is empty`);
 
-    // FIND_SOURCES is the only message (or no messages if throw)
     const findSourcesCount = t.sent.filter((m) => (m as Record<string, unknown>)["type"] === "FIND_SOURCES").length;
-    const checkCount = t.sent.filter((m) => (m as Record<string, unknown>)["type"] === "CHECK_SELECTION").length;
-    assert.equal(checkCount, 0, `${c.label}: no CHECK_SELECTION before prompt submit`);
-    if (!isThrow) {
-      assert.equal(findSourcesCount, 1, `${c.label}: exactly one FIND_SOURCES`);
-    }
+    assert.equal(findSourcesCount, 1, `${c.label}: exactly one FIND_SOURCES`);
+    assert.equal(t.sent.length, 1, `${c.label}: FIND_SOURCES is the only message sent`);
+  }
+
+  // Also test throwOnSearch=true
+  {
+    const c = "send throws";
+    const t = setup(true, true, true);
+    pressCheck(t, "a1");
+    await macrotask();
+
+    const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+    assert.ok(pickerHost.hasAttribute("hidden"), `${c}: picker is hidden`);
+
+    const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+    assert.ok(!promptHost.hasAttribute("hidden"), `${c}: prompt opens`);
+    const promptShadow = promptHost.shadowRoot!;
+    const textEl = promptShadow.querySelector('[data-part="text"]') as HTMLElement;
+    assert.equal(textEl.textContent, SEARCH_UNAVAILABLE_TEXT, `${c}: text is SEARCH_UNAVAILABLE_TEXT`);
+    const field = promptShadow.querySelector('[data-part="input"]') as HTMLInputElement;
+    assert.equal(field.value, "", `${c}: field is empty`);
+    // throwOnSearch: send pushes FIND_SOURCES then throws; FIND_SOURCES is the only message
+    assert.equal(t.sent.length, 1, `${c}: FIND_SOURCES is the only message sent`);
+    assert.equal((t.sent[0] as Record<string, unknown>)["type"], "FIND_SOURCES", `${c}: the one message is FIND_SOURCES`);
   }
 });
 
-// Criterion: The real start-up keeps the search off
-test("the real start-up keeps the search off", () => {
+// Criterion: A stale answer is dropped
+test("a stale answer is dropped", async () => {
+  // Sub-case 1: Check #a1, then #a3; answering first search with results leaves picker in searching state
+  {
+    const t = setup(true, true);
+    pressCheck(t, "a1");
+    await macrotask();
+    pressCheck(t, "a3");
+    await macrotask();
+
+    // Answer the first (stale) search with results
+    t.searches[0].resolve({ ok: true, response: SOURCE_SEARCH_RESPONSE });
+    await macrotask();
+
+    // Picker should still be open in searching state (no candidates)
+    const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+    assert.ok(!pickerHost.hasAttribute("hidden"), "picker still open after stale answer");
+    const pickerShadow = pickerHost.shadowRoot!;
+    const candidates = pickerShadow.querySelectorAll("[data-part='candidate']");
+    assert.equal(candidates.length, 0, "no candidate blocks after stale answer");
+
+    // Now answer the second (current) search with results
+    t.searches[1].resolve({ ok: true, response: SOURCE_SEARCH_RESPONSE });
+    await macrotask();
+
+    // Picker should show 3 candidates
+    const candidatesAfter = pickerShadow.querySelectorAll("[data-part='candidate']");
+    assert.equal(candidatesAfter.length, 3, "3 candidate blocks after current answer");
+  }
+
+  // Sub-case 2: Check #a1, then #a2 (has link); answering first search with results leaves picker and prompt hidden
+  {
+    const t = setup(true, true);
+    pressCheck(t, "a1");
+    await macrotask();
+    pressCheck(t, "a2");
+    await macrotask();
+
+    // Answer the first (stale) search with results
+    t.searches[0].resolve({ ok: true, response: SOURCE_SEARCH_RESPONSE });
+    await macrotask();
+
+    const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+    assert.ok(pickerHost.hasAttribute("hidden"), "picker hidden after stale answer (a2 had link)");
+
+    const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+    assert.ok(promptHost.hasAttribute("hidden"), "prompt hidden after stale answer (a2 had link)");
+  }
+});
+
+// Criterion: The heading does not stick
+test("the heading does not stick: Paste a link instead after a heading shows today's text", async () => {
+  const t = setup(true, true);
+
+  // First Check on #a1 → nothing found → NO_SOURCES_TEXT
+  pressCheck(t, "a1");
+  await macrotask();
+  // MOCK
+  t.searches[0].resolve({ ok: true, response: { query: "MOCK query", candidates: [], apis: [{ name: "openalex", status: "ok" }] } });
+  await macrotask();
+
+  // Verify prompt opened with NO_SOURCES_TEXT
+  const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+  assert.ok(!promptHost.hasAttribute("hidden"), "prompt opens after nothing found");
+  const promptShadowFirst = promptHost.shadowRoot!;
+  const textElFirst = promptShadowFirst.querySelector('[data-part="text"]') as HTMLElement;
+  assert.equal(textElFirst.textContent, NO_SOURCES_TEXT, "prompt text is NO_SOURCES_TEXT after nothing found");
+
+  // Second Check on #a3 → opens picker in searching state
+  pressCheck(t, "a3");
+  await macrotask();
+
+  const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+  assert.ok(!pickerHost.hasAttribute("hidden"), "picker is open in searching state");
+  const pickerShadow = pickerHost.shadowRoot!;
+  const statusEl = pickerShadow.querySelector('[data-part="status"]') as HTMLElement;
+  assert.equal(statusEl.textContent, SEARCHING_TEXT, "picker shows SEARCHING_TEXT");
+
+  // Click "Paste a link instead" → opens prompt with PROMPT_TEXT (not NO_SOURCES_TEXT)
+  const pasteBtn = pickerShadow.querySelector('[data-part="paste"]') as HTMLButtonElement;
+  pasteBtn.click();
+  await macrotask();
+
+  assert.ok(!promptHost.hasAttribute("hidden"), "prompt opens after Paste a link instead");
+  const promptShadow = promptHost.shadowRoot!;
+  const textEl = promptShadow.querySelector('[data-part="text"]') as HTMLElement;
+  assert.equal(textEl.textContent, PROMPT_TEXT, "prompt text is PROMPT_TEXT (not the previous heading)");
+});
+
+// Criterion: The pure function
+test("searchOutcome: results, none and unavailable", () => {
+  // "results": example contract with 3 candidates
+  const resultsOutcome = searchOutcome({ ok: true, response: SOURCE_SEARCH_RESPONSE });
+  assert.equal(resultsOutcome.kind, "results", "results kind");
+  if (resultsOutcome.kind === "results") {
+    assert.equal(resultsOutcome.query, SOURCE_SEARCH_RESPONSE.query, "query matches");
+    assert.equal(resultsOutcome.candidates.length, 3, "3 candidates");
+  }
+
+  // "none": zero candidates, one "ok" API
+  // MOCK
+  const noneOutcome = searchOutcome({ ok: true, response: { query: "MOCK q", candidates: [], apis: [{ name: "openalex", status: "ok" }] } });
+  assert.equal(noneOutcome.kind, "none", "none kind");
+
+  // "unavailable": { ok: false }
+  // MOCK
+  assert.equal(searchOutcome({ ok: false }).kind, "unavailable", "unavailable for ok:false");
+  // "unavailable": undefined
+  assert.equal(searchOutcome(undefined).kind, "unavailable", "unavailable for undefined");
+  // "unavailable": { ok: true, response: {} }
+  // MOCK
+  assert.equal(searchOutcome({ ok: true, response: {} }).kind, "unavailable", "unavailable for malformed response");
+  // "unavailable": zero candidates, only timeout API
+  // MOCK
+  assert.equal(
+    searchOutcome({ ok: true, response: { query: "", candidates: [], apis: [{ name: "openalex", status: "timeout" }] } }).kind,
+    "unavailable",
+    "unavailable for timeout-only API",
+  );
+});
+
+// Criterion: Cancel while searching
+test("cancel while searching: nothing more is sent, and a late answer shows nothing", async () => {
+  const t = setup(true, true);
+  pressCheck(t, "a1");
+  await macrotask();
+
+  assert.equal(t.sent.length, 1, "FIND_SOURCES sent");
+
+  // Click cancel
+  const pickerHost = t.doc.querySelector("[data-ieh-source-picker]") as HTMLElement;
+  const pickerShadow = pickerHost.shadowRoot!;
+  const cancelBtn = pickerShadow.querySelector('[data-part="cancel"]') as HTMLButtonElement;
+  cancelBtn.click();
+  await macrotask();
+
+  // Picker is hidden
+  assert.ok(pickerHost.hasAttribute("hidden"), "picker is hidden after cancel");
+  // No new messages
+  assert.equal(t.sent.length, 1, "no additional messages after cancel");
+
+  // Late answer with results — picker and prompt should stay hidden
+  t.searches[0].resolve({ ok: true, response: SOURCE_SEARCH_RESPONSE });
+  await macrotask();
+
+  assert.ok(pickerHost.hasAttribute("hidden"), "picker stays hidden after late answer");
+  const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+  assert.ok(promptHost.hasAttribute("hidden"), "prompt stays hidden after late answer");
+});
+
+// Criterion: "Other source…"
+test("'Other source…' opens the prompt with CHOOSE_TEXT and does not search", async () => {
+  const t = setup(true, true);
+  pressCheck(t, "a1", true);  // choose=true → "Other source…"
+  await macrotask();
+
+  // No messages sent
+  assert.equal(t.sent.length, 0, "no messages sent");
+
+  // Prompt opens with CHOOSE_TEXT
+  const promptHost = t.doc.querySelector("[data-ieh-source-prompt]") as HTMLElement;
+  assert.ok(!promptHost.hasAttribute("hidden"), "prompt opens");
+  const promptShadow = promptHost.shadowRoot!;
+  const textEl = promptShadow.querySelector('[data-part="text"]') as HTMLElement;
+  assert.equal(textEl.textContent, CHOOSE_TEXT, "prompt text is CHOOSE_TEXT");
+
+  // Field is empty (no source link on #a1)
+  const field = promptShadow.querySelector('[data-part="input"]') as HTMLInputElement;
+  assert.equal(field.value, "", "field is empty");
+
+  // No FIND_SOURCES message
+  assert.equal(t.sent.some((m) => (m as Record<string, unknown>)["type"] === "FIND_SOURCES"), false, "no FIND_SOURCES");
+});
+
+// Criterion: The real start-up turns the search on
+test("the real start-up turns the search on", () => {
   const src = readFileSync(
     resolve(process.cwd(), "src/content/content-script.ts"),
     "utf-8",
@@ -367,5 +583,5 @@ test("the real start-up keeps the search off", () => {
   const afterCall = src.slice(lastIdx);
   const untilClose = afterCall.slice(0, afterCall.indexOf(");") + 2);
   const trueMatches = untilClose.match(/\btrue\b/g);
-  assert.ok(trueMatches !== null && trueMatches.length === 1, `last initContentScript( ... ); contains true exactly once, found: ${JSON.stringify(trueMatches)}`);
+  assert.ok(trueMatches !== null && trueMatches.length === 2, `last initContentScript( ... ); contains true exactly twice, found: ${JSON.stringify(trueMatches)}`);
 });
