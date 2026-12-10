@@ -26,6 +26,8 @@ SOURCE_KIND = "web_page"      # D-027 (b): every fetched page, until hop 2 class
 POST_PLATFORM = "web"         # D-018 (c); the request carries no platform
 POST_NODE = "post"
 POST_LINK_BASIS = "post_link"
+READER_NODE = "reader"
+SEARCH_PICK = "search_pick"
 # The stages of one check, in order. A caller may be told when each starts (no text is passed along).
 STAGE_FETCHING = "fetching_source"
 STAGE_FOLLOWING = "following_source"
@@ -142,6 +144,7 @@ def run_check(
     fetcher: Fetcher,
     on_stage: Optional[Callable[[str], None]] = None,
     today: Optional[str] = None,
+    source_origin: Optional[str] = None,
 ) -> Annotation:
     """Run every pipeline stage and return one Annotation.
 
@@ -149,6 +152,9 @@ def run_check(
     A failure of that call is ignored.
     *today* (YYYY-MM-DD) is the date of the check; the default is the current date. With the
     sources' own dates it lets a finding "presented as new" be confirmed.
+    *source_origin*, when ``SEARCH_PICK``, means the reader picked the source from search
+    results: hop 2 is skipped, no ``lost_at_hop`` is set, and the first provenance edge
+    is ``reader → d1`` with basis ``search_pick`` instead of ``post → d1`` with ``post_link``.
 
     A ProviderError from extract_claims or compare passes through unchanged.
     The primary source of the hop-1 page is fetched once and shown as d2;
@@ -179,8 +185,12 @@ def run_check(
         return assemble(check_id, post, [], {}, [], [])
 
     # Step 4b: fetch the hop-2 primary source (before extract_claims)
-    _stage(STAGE_FOLLOWING)
-    hop2 = hop2_source(page, fetcher)
+    # Skipped for search_pick: the reader chose the source directly; no article to follow.
+    if source_origin == SEARCH_PICK:
+        hop2 = None
+    else:
+        _stage(STAGE_FOLLOWING)
+        hop2 = hop2_source(page, fetcher)
 
     # Step 5: extract claims
     _stage(STAGE_CLAIMS)
@@ -205,15 +215,21 @@ def run_check(
         found = compare(claim, passages, provider, dates, check_date)
         validated = validate(found, texts, dates, check_date)
         validated = matches_covering_the_claim(validated, claim.post_quote)
-        findings_by_claim[claim.claim_id] = [
-            f.model_copy(update={"lost_at_hop": lost_at_hop(f, page.text)})
-            for f in validated
-        ]
+        if source_origin == SEARCH_PICK:
+            findings_by_claim[claim.claim_id] = list(validated)
+        else:
+            findings_by_claim[claim.claim_id] = [
+                f.model_copy(update={"lost_at_hop": lost_at_hop(f, page.text)})
+                for f in validated
+            ]
 
     # Step 7: assemble with d1 and d2 when present
-    post_edge = ProvenanceEdge(from_=POST_NODE, to=SOURCE_DOC_ID, basis=POST_LINK_BASIS)
+    if source_origin == SEARCH_PICK:
+        first_edge = ProvenanceEdge(from_=READER_NODE, to=SOURCE_DOC_ID, basis=SEARCH_PICK)
+    else:
+        first_edge = ProvenanceEdge(from_=POST_NODE, to=SOURCE_DOC_ID, basis=POST_LINK_BASIS)
     sources = [doc] + ([hop2[0]] if hop2 is not None else [])
-    edges = [post_edge] + ([hop2[1]] if hop2 is not None else [])
+    edges = [first_edge] + ([hop2[1]] if hop2 is not None else [])
     return assemble(
         check_id,
         post,
