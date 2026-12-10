@@ -16,8 +16,10 @@ from fastapi.responses import JSONResponse
 from app.fetch import Fetcher
 from app.groq_provider import provider_from_env
 from app.http_fetcher import HttpFetcher
+from app.openalex import http_json_get
 from app.pipeline import run_check
 from app.provider import Provider, ProviderError
+from app.study_text import StudyReader, openalex_study_reader
 from app.results import ResultStore
 from app.schemas import (
     Annotation,
@@ -70,14 +72,19 @@ def _load_mock_search_response() -> SourceSearchResponse:
     return SourceSearchResponse.model_validate(raw)
 
 
-def pipeline_checker(provider: Provider, fetcher: Fetcher) -> Checker:
+def pipeline_checker(
+    provider: Provider,
+    fetcher: Fetcher,
+    study_reader: Optional[StudyReader] = None,
+) -> Checker:
     """Return a Checker that calls run_check with the given provider and fetcher."""
+    _reader = study_reader if study_reader is not None else openalex_study_reader(http_json_get, None)
 
     def _checker(check_id: str, post_text: str, source_url: Optional[str],
                  on_stage: Optional[Callable[[str], None]] = None,
                  source_origin: Optional[str] = None) -> Annotation:
         return run_check(check_id, post_text, source_url, provider, fetcher, on_stage,
-                         source_origin=source_origin)
+                         source_origin=source_origin, study_reader=_reader)
 
     return _checker
 
@@ -344,7 +351,8 @@ def create_app_from_env(env: Optional[Mapping[str, str]] = None) -> FastAPI:
         env = os.environ
     provider = provider_from_env(env)
     fetcher = HttpFetcher(allow_loopback=loopback_allowed(env))
-    return create_app(checker=pipeline_checker(provider, fetcher), background=background_checks(env))
+    openalex_key = (env.get("OPENALEX_API_KEY") or "").strip() or None
+    return create_app(checker=pipeline_checker(provider, fetcher, study_reader=openalex_study_reader(http_json_get, openalex_key)), background=background_checks(env))
 
 
 app = create_app()
