@@ -30,6 +30,7 @@ from app.schemas import (
     SourceSearchRequest,
     SourceSearchResponse,
 )
+from app.source_search import OpenAlexSearcher, search_sources
 from app.source_url import is_http_url
 from app.store import JobStore
 
@@ -346,13 +347,20 @@ def create_app_from_env(env: Optional[Mapping[str, str]] = None) -> FastAPI:
 
     Until the provider's data terms are read, only ``MOCK``, development and our
     own fixture posts may be checked through this server (team decision D-016 (d)).
+
+    ``OPENALEX_API_KEY`` is optional; without it, OpenAlex allows fewer searches a day.
     """
     if env is None:
         env = os.environ
     provider = provider_from_env(env)
     fetcher = HttpFetcher(allow_loopback=loopback_allowed(env))
     openalex_key = (env.get("OPENALEX_API_KEY") or "").strip() or None
-    return create_app(checker=pipeline_checker(provider, fetcher, study_reader=openalex_study_reader(http_json_get, openalex_key)), background=background_checks(env))
+    searcher = OpenAlexSearcher(get_json=http_json_get, api_key=openalex_key)
+    return create_app(
+        checker=pipeline_checker(provider, fetcher, study_reader=openalex_study_reader(http_json_get, openalex_key)),
+        background=background_checks(env),
+        source_searcher=lambda post_text: search_sources(post_text, provider, searcher),
+    )
 
 
 app = create_app()

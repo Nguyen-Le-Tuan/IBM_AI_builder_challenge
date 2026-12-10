@@ -1,21 +1,25 @@
 """OpenAlex searcher: build the URL, map one work, and run the search.
 
 Standard library, pydantic and app modules only. No new dependency.
-No print calls, no logging, no I/O of any kind here.
+No print calls, no I/O of any kind here.
 
 Data-handling note (D-006): query text, titles, venues and the candidate list
-are never logged, printed or stored. T90 adds the one log line and the logger.
+are never logged, printed or stored. The one log line is `source search: openalex <status>`.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 import urllib.parse
 from typing import Any, Optional
 
 from app.openalex import OPENALEX_API, JsonGet, http_json_get, openalex_headers
-from app.schemas import ApiStatus, SourceCandidate
-from app.search_query import SearchQuery
+from app.provider import Provider
+from app.schemas import ApiStatus, SourceCandidate, SourceSearchResponse
+from app.search_query import SearchQuery, build_search_query
+
+logger = logging.getLogger("app.sources")
 
 API_NAME = "openalex"
 TYPE_FILTER = "type:article|review|preprint|letter|editorial|conference-abstract"
@@ -163,3 +167,27 @@ class OpenAlexSearcher:
                 candidates.append(candidate)
 
         return (candidates, ApiStatus(name=API_NAME, status="ok"))
+
+
+def search_sources(
+    post_text: str,
+    provider: Provider,
+    searcher: "OpenAlexSearcher",
+) -> SourceSearchResponse:
+    """Turn post_text into a query, search OpenAlex, log one line, return candidates.
+
+    Returns immediately with no API call and no log record when the query is blank.
+    Never retries. Never logs the query, URL, titles, venues or candidates (D-006).
+    """
+    query = build_search_query(post_text, provider)
+    if query.query == "":
+        return SourceSearchResponse(query="", candidates=[], apis=[])
+
+    candidates, status = searcher.search(query)
+
+    if status.status == "ok":
+        logger.info("source search: %s %s", status.name, status.status)
+    else:
+        logger.warning("source search: %s %s", status.name, status.status)
+
+    return SourceSearchResponse(query=query.query, candidates=candidates, apis=[status])
