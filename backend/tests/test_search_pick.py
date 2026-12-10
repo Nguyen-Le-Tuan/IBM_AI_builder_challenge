@@ -16,6 +16,7 @@ from app.fetch import FakeFetcher, FetchResponse
 from app.main import SEARCH_PICK_URL_ERROR, create_app, pipeline_checker
 from app.pipeline import LOST_AT_POST, READER_NODE, SEARCH_PICK, STAGE_FOLLOWING, run_check
 from app.provider import FakeProvider
+from app.study_text import StudyText
 from app.results import ResultStore
 from app.schemas import Annotation, CheckRequest, DOI_LINK_PREFIX
 from app.store import JobStore
@@ -213,8 +214,8 @@ def test_background_checker_gets_source_origin():
     assert received == ["search_pick"]
 
 
-def test_pick_reader_edge_one_fetch_no_lost_at_hop():
-    """run_check with source_origin=SEARCH_PICK: one fetch, no STAGE_FOLLOWING, reader edge, no lost_at_hop."""
+def test_pick_reader_edge_no_fetch_no_lost_at_hop():
+    """run_check with source_origin=SEARCH_PICK: no fetch, no STAGE_FOLLOWING, reader edge, no lost_at_hop."""
     fetcher = _fetcher()
     stages: list[str] = []
 
@@ -227,11 +228,11 @@ def test_pick_reader_edge_one_fetch_no_lost_at_hop():
         on_stage=stages.append,
         today="2026-12-08",
         source_origin=SEARCH_PICK,
+        study_reader=lambda doi: StudyText(text=PICK_TEXT, published_at=""),
     )
 
-    # Fetcher called exactly once, for PICK_URL
-    fetched_urls = [call[0] for call in fetcher.calls]
-    assert fetched_urls == [PICK_URL]
+    # Fetcher saw no call
+    assert fetcher.calls == []
 
     # STAGE_FOLLOWING not in stages
     assert STAGE_FOLLOWING not in stages
@@ -255,7 +256,7 @@ def test_pick_reader_edge_one_fetch_no_lost_at_hop():
 def test_pick_through_the_endpoint():
     """The pick body through the real pipeline endpoint gives 202 complete with one source and no lost_at_hop."""
     fetcher = _fetcher()
-    app = create_app(JobStore(), ResultStore(), checker=pipeline_checker(_provider(), fetcher))
+    app = create_app(JobStore(), ResultStore(), checker=pipeline_checker(_provider(), fetcher, study_reader=lambda doi: StudyText(text=PICK_TEXT, published_at="")))
     client = TestClient(app)
 
     r = client.post("/checks", json=PICK_BODY)
@@ -278,9 +279,8 @@ def test_pick_through_the_endpoint():
         for finding in claim["findings"]:
             assert "lost_at_hop" not in finding
 
-    # Fetcher called exactly once, for PICK_URL
-    fetched_urls = [call[0] for call in fetcher.calls]
-    assert fetched_urls == [PICK_URL]
+    # Fetcher saw no call
+    assert fetcher.calls == []
 
 
 def test_without_source_origin_annotation_unchanged():
