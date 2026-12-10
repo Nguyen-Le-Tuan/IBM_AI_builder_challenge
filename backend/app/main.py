@@ -24,6 +24,7 @@ from app.schemas import (
     ApiStatus,
     CheckAccepted,
     CheckRequest,
+    DOI_LINK_PREFIX,
     SourceSearchRequest,
     SourceSearchResponse,
 )
@@ -34,6 +35,7 @@ STATUS_COMPLETE = "complete"
 STATUS_RUNNING = "running"
 STATUS_FAILED = "failed"
 SOURCE_URL_ERROR = "source_url must be an http(s) URL"
+SEARCH_PICK_URL_ERROR = "source_origin search_pick needs a source_url that starts with https://doi.org/"
 RESULT_EXPIRED_ERROR = "check result expired"
 CHECK_FAILED_ERROR = "check failed"
 CHECK_FAILED_LOG = "check failed"
@@ -46,6 +48,8 @@ SOURCE_SEARCH_FAILED_LOG = "source search: openalex error"
 sources_logger = logging.getLogger("app.sources")
 
 # Checker signature: (check_id, post_text, source_url) -> Annotation
+# A checker may also accept on_stage (background path) and the keyword source_origin,
+# which it receives only when the request includes that field.
 Checker = Callable[[str, str, Optional[str]], Annotation]
 # Source searcher signature: post_text -> SourceSearchResponse
 SourceSearcher = Callable[[str], SourceSearchResponse]
@@ -70,8 +74,10 @@ def pipeline_checker(provider: Provider, fetcher: Fetcher) -> Checker:
     """Return a Checker that calls run_check with the given provider and fetcher."""
 
     def _checker(check_id: str, post_text: str, source_url: Optional[str],
-                 on_stage: Optional[Callable[[str], None]] = None) -> Annotation:
-        return run_check(check_id, post_text, source_url, provider, fetcher, on_stage)
+                 on_stage: Optional[Callable[[str], None]] = None,
+                 source_origin: Optional[str] = None) -> Annotation:
+        return run_check(check_id, post_text, source_url, provider, fetcher, on_stage,
+                         source_origin=source_origin)
 
     return _checker
 
@@ -131,10 +137,12 @@ def create_app(
         with stages_lock:
             stages[check_id] = stage
 
-    def _run_in_background(check_id: str, post_text: str, source_url: Optional[str]) -> None:
+    def _run_in_background(check_id: str, post_text: str, source_url: Optional[str],
+                           source_origin: Optional[str] = None) -> None:
         """Run one check in a thread. The post text lives only in this call."""
+        origin = {} if source_origin is None else {"source_origin": source_origin}
         try:
-            annotation = checker(check_id, post_text, source_url, lambda name: _set_stage(check_id, name))  # type: ignore[call-arg]
+            annotation = checker(check_id, post_text, source_url, lambda name: _set_stage(check_id, name), **origin)  # type: ignore[call-arg]
         except ProviderError as exc:
             store.set_status(check_id, STATUS_FAILED)
             status = exc.status_code if isinstance(exc.status_code, int) and not isinstance(exc.status_code, bool) else None
@@ -174,6 +182,15 @@ def create_app(
                 content={"detail": SOURCE_URL_ERROR},
             )
 
+        # Validate source_origin: search_pick requires a doi.org source_url
+        if body.source_origin is not None and not (
+            isinstance(body.source_url, str) and body.source_url.startswith(DOI_LINK_PREFIX)
+        ):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": SEARCH_PICK_URL_ERROR},
+            )
+
         if checker is None:
             # Default MOCK path — unchanged behaviour
             record = store.create(body.post_text, body.source_url, STATUS_COMPLETE)
@@ -189,11 +206,13 @@ def create_app(
         # Pipeline path
         record = store.create(body.post_text, body.source_url, STATUS_RUNNING)
 
+        origin = {} if body.source_origin is None else {"source_origin": body.source_origin}
+
         if background:
             _set_stage(record.check_id, STAGE_QUEUED)
             threading.Thread(
                 target=_run_in_background,
-                args=(record.check_id, body.post_text, body.source_url),
+                args=(record.check_id, body.post_text, body.source_url, body.source_origin),
                 daemon=True,
             ).start()
             accepted = CheckAccepted(check_id=record.check_id, status=STATUS_RUNNING)
@@ -206,7 +225,7 @@ def create_app(
         _exc_status: Optional[int] = None
 
         try:
-            _annotation = checker(record.check_id, body.post_text, body.source_url)
+            _annotation = checker(record.check_id, body.post_text, body.source_url, **origin)
         except ProviderError as exc:
             _failed_provider = True
             _exc_class = type(exc).__name__

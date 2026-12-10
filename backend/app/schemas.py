@@ -6,6 +6,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+DOI_LINK_PREFIX = "https://doi.org/"
+
 
 class Span(BaseModel):
     model_config = {"extra": "forbid"}
@@ -91,6 +93,7 @@ class CheckRequest(BaseModel):
 
     post_text: str = Field(min_length=1)
     source_url: Optional[str] = None
+    source_origin: Optional[Literal["search_pick"]] = None
 
 
 class CheckAccepted(BaseModel):
