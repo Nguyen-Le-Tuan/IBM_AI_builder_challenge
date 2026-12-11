@@ -302,8 +302,8 @@ export function markGlyph(size: number, barColor: string, inkColor: string): str
   return svg(
     size,
     `<rect x="2" y="3" width="10" height="2" rx="1" ${bar}/>` +
-      `<rect x="5" y="5" width="6" height="4" rx="1" style="fill:#F2B93B"/>` +
-      `<rect x="2" y="6" width="3" height="2" ${bar}/>` +
+      `<rect x="5" y="5" width="6" height="4" style="fill:#F2B93B"/>` +
+      `<rect x="2" y="6" width="3" height="2" rx="1" ${bar}/>` +
       `<rect x="5" y="6" width="6" height="2" ${ink}/>` +
       `<rect x="11" y="6" width="1" height="2" ${bar}/>` +
       `<rect x="2" y="9" width="7" height="2" rx="1" ${bar}/>`,
@@ -317,7 +317,7 @@ export function markTile(size: number): string {
     size,
     `<rect x="0" y="0" width="16" height="16" rx="3.5" fill="#1B2559"/>` +
       `<rect x="3" y="4" width="10" height="2" rx="1" fill="#FFFFFF"/>` +
-      `<rect x="6" y="6" width="6" height="4" rx="1" fill="#F2B93B"/>` +
+      `<rect x="6" y="6" width="6" height="4" fill="#F2B93B"/>` +
       `<rect x="3" y="7" width="3" height="2" rx="1" fill="#FFFFFF"/>` +
       `<rect x="6" y="7" width="6" height="2" fill="#1B2559"/>` +
       `<rect x="12" y="7" width="1" height="2" fill="#FFFFFF"/>` +
