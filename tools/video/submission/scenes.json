@@ -1,0 +1,18 @@
+{
+  "_how": "One entry per block of docs/submission/video_script_final.md. fit: stretch | trim_hold | share. real: true shows the D-037 line. placeholder: true marks footage that T4 replaces (the output then says DRAFT).",
+  "lead": 0.25,
+  "gap": 0.35,
+  "tail": 0.8,
+  "blocks": [
+    {"n": 1, "fit": "stretch",   "parts": [{"src": "clips/b1_feed.mp4"}]},
+    {"n": 2, "fit": "stretch",   "parts": [{"src": "clips/b2_words.mp4"}]},
+    {"n": 3, "fit": "stretch",   "min": 9.0, "parts": [{"src": "clips/b3_title.mp4"}]},
+    {"n": 4, "fit": "trim_hold", "parts": [{"src": "clips/p4_takeA.mp4", "placeholder": true}], "real": false},
+    {"n": 5, "fit": "trim_hold", "parts": [{"src": "clips/p5_takeB.mp4", "placeholder": true}], "real": false},
+    {"n": 6, "fit": "trim_hold", "parts": [{"src": "clips/p6_card.mp4", "placeholder": true}], "real": false},
+    {"n": 7, "fit": "share",     "parts": [{"src": "clips/bob1_task.mp4"}, {"src": "clips/bob2_tests.mp4"},
+                                           {"src": "clips/bob3_pr.mp4"}, {"src": "clips/bob4_review.mp4"}]},
+    {"n": 8, "fit": "stretch",   "parts": [{"src": "clips/b8_future.mp4"}]},
+    {"n": 9, "fit": "trim_hold", "min": 7.0, "parts": [{"src": "clips/b9_end.mp4"}]}
+  ]
+}

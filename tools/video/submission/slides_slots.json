@@ -1,0 +1,16 @@
+{
+  "_how": "kind: asset (final), mock (a placeholder: shows the 'Demo page (MOCK)' pill), real (a still of a real post: shows the D-037 line). In the morning, copy the real still over the file and set kind to real.",
+  "s1-banner.png":   {"kind": "asset"},
+  "s3-toolbar.png":  {"kind": "mock", "swap": "T4 still: the toolbar over a selected real post"},
+  "s4-step1.png":    {"kind": "mock", "swap": "T4 still: select + toolbar (same as final/step1-select.png, uncropped)"},
+  "s4-step2.png":    {"kind": "mock", "swap": "T4 still: the source panel with its studies (Take B)"},
+  "s4-step3.png":    {"kind": "mock", "swap": "T4 still: the evidence card over a highlight (Take A or C)"},
+  "s5-card.png":     {"kind": "mock", "swap": "T4 still: close-up of one evidence card (Take C)"},
+  "s6-panel.png":    {"kind": "mock", "swap": "T4 still: the panel after a search, on X post 1 (Take B)"},
+  "s7-state.png":    {"kind": "mock", "swap": "optional: keep the MOCK state (the plan allows it) or a real 'source unavailable' still"},
+  "s8-bob1_task.png":   {"kind": "asset"},
+  "s8-bob2_tests.png":  {"kind": "asset"},
+  "s8-bob3_pr.png":     {"kind": "asset"},
+  "s8-bob4_review.png": {"kind": "asset"},
+  "s10-end.png":     {"kind": "asset"}
+}
