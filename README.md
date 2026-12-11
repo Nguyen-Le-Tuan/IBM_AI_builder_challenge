@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=M-yxsig3hoE"><img src="https://img.shields.io/badge/Watch_the_demo-3_min-1B2559?style=for-the-badge&logo=youtube&logoColor=F2B93B" alt="Watch the demo on YouTube"></a>
-  <a href="BEMYAPP_URL"><img src="https://img.shields.io/badge/Project_page-BeMyApp-1B2559?style=for-the-badge" alt="Read the project page on BeMyApp"></a>
+  <a href="https://aibuilderschallenge-na-platform.bemyapp.com/#/projects/6b1b925171f5a4d68c39cb19"><img src="https://img.shields.io/badge/Project_page-BeMyApp-1B2559?style=for-the-badge" alt="Read the project page on BeMyApp"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Try_it-in_5_minutes-F2B93B?style=for-the-badge&labelColor=1B2559" alt="Try it in five minutes"></a>
 </p>
 
@@ -17,7 +17,7 @@
 
 <p align="center"><b>
   <a href="https://www.youtube.com/watch?v=M-yxsig3hoE">Demo video</a> ·
-  <a href="BEMYAPP_URL">Project page</a> ·
+  <a href="https://aibuilderschallenge-na-platform.bemyapp.com/#/projects/6b1b925171f5a4d68c39cb19">Project page</a> ·
   <a href="#try-it">Try it</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#built-with-ibm-bob">Built with IBM Bob</a> ·
