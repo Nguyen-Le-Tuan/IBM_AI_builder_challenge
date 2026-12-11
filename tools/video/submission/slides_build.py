@@ -313,19 +313,19 @@ def slides():
     # 10 The flow
     s.append(f'''<section class="slide ink"><div class="kicker">How our agents work together</div><h1>One issue, one lane, one pull request.</h1>
 <div class="flow">
- <div class="st"><div class="no">1 · PLAN</div><h3>An issue is written</h3><span class="who claude">Claude Code</span>
+ <div class="st"><div class="no">1 · PLAN</div><h3>An issue is written</h3><span class="who human">Our team</span>
   <p>Writes the backlog as GitHub issues, checks each one against a written list, labels it <code>approved</code> and gives it a lane. Any teammate can veto.</p></div>
  <div class="arr">→</div>
  <div class="st"><div class="no">2 · BUILD</div><h3>Bob does the work</h3><span class="who bob">IBM Bob</span>
   <p>The lane's worker loop claims the next ready issue. Bob writes a test for each acceptance criterion, then the code.</p></div>
  <div class="arr">→</div>
- <div class="st"><div class="no">3 · PRE-CHECK</div><h3>A first look</h3><span class="who claude">Claude Code</span><span class="who codex">Codex</span>
-  <p>The lane's tests run, and the lane's own model reads the change. Advice only: weak work goes straight back to Bob.</p></div>
+ <div class="st"><div class="no">3 · PRE-CHECK</div><h3>A first look</h3><span class="who bob">IBM Bob</span>
+  <p>Bob runs the lane's tests on its own change and fixes what fails. If the tests still fail, no pull request opens.</p></div>
  <div class="arr">→</div>
  <div class="st"><div class="no">4 · REVIEW</div><h3>Review and merge</h3><span class="who claude">Claude Code</span><span class="who codex">Codex, as backup</span>
   <p>Checks the branch, the lane's folders, protected files and secrets, runs the tests in a clean copy, then judges the change against the issue.</p></div>
  <div class="arr">→</div>
- <div class="st"><div class="no">5 · RELEASE</div><h3>A person decides</h3><span class="who human">A teammate</span>
+ <div class="st"><div class="no">5 · RELEASE</div><h3>A person decides</h3><span class="who human">Our team</span>
   <p>Only a person moves <code>dev</code> into <code>main</code>, after reading the pull request.</p></div>
 </div>
 <div class="verdicts">
