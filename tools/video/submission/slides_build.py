@@ -47,9 +47,12 @@ def pic(name, cls="", alt=""):
     return f'<figure class="pic {cls}"><div class="frame"><img src="img/{name}" alt="{alt}">{pill}</div>{note}</figure>'
 
 
+TOTAL = 12
+
+
 def footer(n):
     return (f'<footer><img src="img/logo.svg" alt=""><span>SourceMark</span>'
-            f'<span class="num">{n} / 10</span></footer>')
+            f'<span class="num">{n} / {TOTAL}</span></footer>')
 
 
 CSS = """
@@ -163,7 +166,45 @@ svg.icon .hl.coral { fill: #EE9A8C; } svg.icon .fill { fill: currentColor; strok
 .future { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 70px; margin-top: 58px; }
 .future p { font-size: 29px; line-height: 1.42; color: #E6E8EB; }
 .future p b { color: #fff; }
-/* slide 10 */
+/* workflow slides (9, 10) */
+.wf2 { display: grid; grid-template-columns: 800px 1fr; gap: 64px; margin-top: 30px; }
+.wf2 h2, .flowhead { color: #fff; font-size: 30px; margin-bottom: 18px; }
+.lane { display: grid; grid-template-columns: 92px 1fr; align-items: center; column-gap: 8px; background: rgba(255,255,255,.07);
+        border: 1.5px solid rgba(255,255,255,.18); border-radius: 18px; padding: 11px 24px; margin-bottom: 10px; }
+.lane .code { grid-row: span 2; font-size: 34px; font-weight: 800; color: #fff; }
+.lane .who2 { font-size: 26px; font-weight: 700; color: #fff; }
+.lane .path { font-size: 21px; color: var(--ink-soft); }
+.lane .path code { font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; font-size: 20px; color: #fff; }
+.small { font-size: 22px; line-height: 1.45; color: #E6E8EB; margin-top: 10px; }
+.small code, .st p code { font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; font-size: .92em; color: #fff; }
+.digest { background: #0F1640; border: 1.5px solid rgba(255,255,255,.18); border-radius: 18px; padding: 20px 26px;
+          font-family: "Noto Sans Mono", "DejaVu Sans Mono", monospace; font-size: 18.5px; line-height: 1.5; color: #DDE3F5;
+          white-space: pre; overflow: hidden; }
+.digest .dim { color: var(--ink-muted); }
+.digcap { font-size: 18px; color: var(--ink-muted); margin-top: 10px; }
+.guards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 26px; }
+.guard { font-size: 21px; line-height: 1.4; color: #E6E8EB; padding: 14px 18px 14px 52px; position: relative;
+         border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16); }
+.guard::before { content: ""; position: absolute; left: 20px; top: 21px; width: 16px; height: 9px;
+                 border-left: 3.5px solid #8FD1A9; border-bottom: 3.5px solid #8FD1A9; transform: rotate(-45deg); }
+.flow { display: flex; align-items: stretch; margin-top: 46px; }
+.st { flex: 1; background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.18); border-radius: 22px;
+      padding: 24px 22px 26px; }
+.st .no { font-size: 17px; font-weight: 700; letter-spacing: 2px; color: var(--ink-muted); }
+.st h3 { font-size: 31px; color: #fff; margin: 6px 0 12px; line-height: 1.15; }
+.st p { font-size: 21.5px; line-height: 1.45; color: #E6E8EB; margin-top: 12px; }
+.who { display: inline-block; font-size: 18px; font-weight: 700; padding: 5px 13px; border-radius: 999px; margin: 0 6px 6px 0; }
+.who.bob { background: #fff; color: var(--ink); }
+.who.claude { background: var(--lav); color: var(--lav-t); }
+.who.codex { background: var(--mint); color: var(--mint-t); }
+.who.human { background: var(--amber); color: var(--amber-t); }
+.flow .arr { align-self: center; color: var(--ink-soft); font-size: 34px; font-weight: 700; padding: 0 9px; }
+.verdicts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 30px; }
+.verdicts .v { font-size: 22px; line-height: 1.4; padding: 14px 20px; border-radius: 14px; background: rgba(255,255,255,.06);
+               border: 1px solid rgba(255,255,255,.16); color: #E6E8EB; }
+.verdicts .v b { color: #fff; }
+.legend { font-size: 20px; color: var(--ink-muted); margin-top: 22px; }
+/* slide 12 */
 .s10 { padding: 0; }
 .s10 img { width: 1920px; height: 1080px; display: block; }
 .s10 .thanks { position: absolute; left: 0; right: 0; bottom: 120px; text-align: center; font-size: 30px;
@@ -240,7 +281,61 @@ def slides():
 <div class="fig"><b>86</b><span>pull requests from Bob's lanes, merged</span></div></div>
 <p class="credit">IBM Bob wrote most of the product. Claude Code (Anthropic) helped us plan and review, built our demo and test tools, and did two overnight fix-and-polish passes; BOB_LOG.md lists its share.</p>
 {footer(8)}</section>''')
-    # 9 Next
+    # 9 Lanes and the board
+    s.append(f'''<section class="slide ink"><div class="kicker">How our agents work together</div><h1>Four lanes, one board.</h1>
+<div class="wf2">
+ <div><h2>Each lane has an owner</h2>
+  <div class="lane"><span class="code">A1</span><span class="who2">Le Tuan</span><span class="path"><code>backend/</code> · the server</span></div>
+  <div class="lane"><span class="code">B1</span><span class="who2">Truyen Anh</span><span class="path"><code>extension/</code> · the browser extension</span></div>
+  <div class="lane"><span class="code">C1</span><span class="who2">Brian</span><span class="path"><code>fixture/</code> · the test pages</span></div>
+  <div class="lane"><span class="code">D1</span><span class="who2">Lok Sang</span><span class="path"><code>extension/src/card/</code> · the evidence card</span></div>
+  <p class="small">Every issue carries one lane label. A lane's Bob edits only that lane's folders, on whichever laptop runs it. A change needed anywhere else becomes a written <code>REQUEST</code> for the humans, never a quiet edit.</p></div>
+ <div><h2>The AGENT BOARD, a pinned GitHub issue</h2>
+  <div class="digest">DIGEST 2026-11-16T05:06Z (base branch: dev)
+<span class="dim">Open PRs into dev:</span>
+  #9 [A1] T01 Backend skeleton: schemas and MOCK endpoints
+<span class="dim">Lane A1 (Le Tuan):</span>
+  ready:       #7
+  in progress: #3
+<span class="dim">…</span>
+<span class="dim">Merged into dev in the last 24 h:</span>
+  #11 [B1] T02 Extension skeleton: MV3, TypeScript, build…
+  #10 [C1] T03 Fixture feed page with three MOCK posts</div>
+  <p class="digcap">A real digest the loops posted on the board (shortened).</p>
+  <p class="small">The loops post what is open, ready, in progress, waiting for a human, and merged. The planner asks its questions on a second issue, BACKLOG PLAN, and a teammate answers there. Only comments from the four team accounts count.</p></div>
+</div>
+<div class="guards">
+ <div class="guard">Bob cannot commit, push, or run <code style="font-family:'Noto Sans Mono',monospace">gh</code>, curl or wget</div>
+ <div class="guard">Secrets are removed before any test runs</div>
+ <div class="guard">Rules, contracts and data are for humans only</div>
+ <div class="guard">One account merges, and only into dev</div>
+</div>{footer(9)}</section>''')
+    # 10 The flow
+    s.append(f'''<section class="slide ink"><div class="kicker">How our agents work together</div><h1>One issue, one lane, one pull request.</h1>
+<div class="flow">
+ <div class="st"><div class="no">1 · PLAN</div><h3>An issue is written</h3><span class="who claude">Claude Code</span>
+  <p>Writes the backlog as GitHub issues, checks each one against a written list, labels it <code>approved</code> and gives it a lane. Any teammate can veto.</p></div>
+ <div class="arr">→</div>
+ <div class="st"><div class="no">2 · BUILD</div><h3>Bob does the work</h3><span class="who bob">IBM Bob</span>
+  <p>The lane's worker loop claims the next ready issue. Bob writes a test for each acceptance criterion, then the code.</p></div>
+ <div class="arr">→</div>
+ <div class="st"><div class="no">3 · PRE-CHECK</div><h3>A first look</h3><span class="who claude">Claude Code</span><span class="who codex">Codex</span>
+  <p>The lane's tests run, and the lane's own model reads the change. Advice only: weak work goes straight back to Bob.</p></div>
+ <div class="arr">→</div>
+ <div class="st"><div class="no">4 · REVIEW</div><h3>Review and merge</h3><span class="who claude">Claude Code</span><span class="who codex">Codex, as backup</span>
+  <p>Checks the branch, the lane's folders, protected files and secrets, runs the tests in a clean copy, then judges the change against the issue.</p></div>
+ <div class="arr">→</div>
+ <div class="st"><div class="no">5 · RELEASE</div><h3>A person decides</h3><span class="who human">A teammate</span>
+  <p>Only a person moves <code>dev</code> into <code>main</code>, after reading the pull request.</p></div>
+</div>
+<div class="verdicts">
+ <div class="v"><b>PASS</b> → merged into <code style="font-family:'Noto Sans Mono',monospace">dev</code> automatically</div>
+ <div class="v"><b>FAIL</b> → numbered findings go back to Bob</div>
+ <div class="v"><b>NEEDS-HUMAN</b> → nobody touches it until a teammate does</div>
+</div>
+<p class="legend">Agents talk only through issue and pull-request comments. An idle loop calls no model: it just checks GitHub every few minutes.</p>
+{footer(10)}</section>''')
+    # 11 Next
     s.append(f'''<section class="slide ink"><div class="kicker">Where it goes next</div><h1>And this is only the beginning.</h1>
 <div class="tiles">
  <div class="tile">{icon("news")}<div>News articles</div></div>
@@ -254,8 +349,8 @@ def slides():
  <p><b>Imagine</b> a teacher preparing a lesson, a reporter on deadline, a clinic answering patients' questions, or a parent about to forward a message.</p>
  <p><b>Next:</b> one-click install from the Chrome Web Store, then other browsers.</p>
  <p><b>Next:</b> running fully on IBM Granite, behind the same swappable model layer.</p>
-</div>{footer(9)}</section>''')
-    # 10 Team
+</div>{footer(11)}</section>''')
+    # 12 Team
     s.append('''<section class="slide s10"><img src="img/s10-end.png" alt="SourceMark, the team">
 <div class="thanks">Thank you</div></section>''')
     return s
