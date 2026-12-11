@@ -14,6 +14,8 @@ import { createSourcePrompt, CHOOSE_TEXT } from "./source-prompt.js";
 import type { SourcePrompt, SourcePromptOptions } from "./source-prompt.js";
 import { createSourcePicker, NO_SOURCES_TEXT, SEARCH_UNAVAILABLE_TEXT } from "./source-picker.js";
 import type { SourcePicker } from "./source-picker.js";
+import { pageTheme } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
 
 export type SendMessage = (message: CheckSelectionMessage | FindSourcesMessage) => Promise<unknown>;
 
@@ -139,6 +141,15 @@ export function initContentScript(
   // Picker is created once when both flags are on.
   const picker: SourcePicker | null = askForSource && searchWhenNoLink ? createSourcePicker(doc) : null;
 
+  // The page's theme where a range sits (Ink & Marker, 3.1). Never throws.
+  function themeOf(range: Range | null): Theme {
+    try {
+      return pageTheme(range ? range.commonAncestorContainer : null, doc);
+    } catch {
+      return "light";
+    }
+  }
+
   // Show the "Checking…" state below the range that is checked.
   function showStatus(root: Range): void {
     let rect = { left: 0, bottom: 0 };
@@ -148,7 +159,7 @@ export function initContentScript(
     } catch {
       // keep the zero rectangle
     }
-    checkStatus.show(rect);
+    checkStatus.show(rect, themeOf(root));
   }
 
   // End the state, unless a later press has started since this one.
@@ -394,7 +405,7 @@ export function initContentScript(
       keptRange = range.cloneRange();
       keptText = text;
       const rect = range.getBoundingClientRect();
-      checkButton.show({ left: rect.left, bottom: rect.bottom });
+      checkButton.show({ left: rect.left, bottom: rect.bottom }, themeOf(range));
     } else {
       keptRange = null;
       keptText = null;

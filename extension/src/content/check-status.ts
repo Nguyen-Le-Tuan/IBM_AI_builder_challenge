@@ -1,4 +1,6 @@
 import { placeCheckButton } from "./button-position.js";
+import { ROOT_CLASS, applyTheme, surfaceCss } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
 
 export const CHECKING_TEXT = "Checking\u2026";
 /** What the status says for each stage the backend reports. An unknown stage keeps the plain text. */
@@ -15,7 +17,8 @@ export function stageText(stage: string): string {
 
 export interface CheckStatus {
   element: HTMLElement;
-  show(rect: { left: number; bottom: number }): void;
+  /** Shows the status below *rect*; *theme* is the page's theme where the checked text sits. */
+  show(rect: { left: number; bottom: number }, theme?: Theme): void;
   hide(): void;
   /** Say which stage the running check is in. Has no effect on whether the status is shown. */
   setStage(stage: string): void;
@@ -31,23 +34,42 @@ export function createCheckStatus(doc: Document): CheckStatus {
   const shadow = host.attachShadow({ mode: "open" });
 
   const style = doc.createElement("style");
+  // U2: the same pill as the toolbar, in muted text, with a spinner on the left. The spinner is the
+  // span's ::before, so the shadow root keeps exactly its style and its status element.
   style.textContent = `
     :host([hidden]) { display: none !important; }
+    ${surfaceCss()}
     span {
-      display: inline-block;
-      background: #FFFFFF;
-      border: 1px solid #8A9099;
-      border-radius: 6px;
-      color: #1F2328;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 14px 0 12px;
+      background: var(--ieh-surface);
+      border: 1px solid var(--ieh-border);
+      border-radius: 999px;
+      box-shadow: var(--ieh-shadow);
+      color: var(--ieh-text-muted);
       font-size: 13px;
-      padding: 3px 8px;
+      white-space: nowrap;
+      animation: ieh-rise 140ms ease-out;
+    }
+    span::before {
+      content: "";
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border: 1.75px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: ieh-spin 0.9s linear infinite;
     }
   `;
   shadow.appendChild(style);
 
   const span = doc.createElement("span");
   span.setAttribute("role", "status");
+  span.className = ROOT_CLASS;
   span.textContent = CHECKING_TEXT;
   shadow.appendChild(span);
 
@@ -55,7 +77,8 @@ export function createCheckStatus(doc: Document): CheckStatus {
 
   return {
     element: host,
-    show(rect: { left: number; bottom: number }) {
+    show(rect: { left: number; bottom: number }, theme: Theme = "light") {
+      applyTheme(host, theme);
       span.textContent = CHECKING_TEXT;
       host.removeAttribute("hidden");
       host.style.display = "";

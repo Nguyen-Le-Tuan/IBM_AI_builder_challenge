@@ -291,8 +291,9 @@ function svg(size: number, body: string, viewBox = "0 0 16 16", extra = ""): str
 }
 
 /**
- * The brand mark without its tile: three text bars with the amber marker behind the middle one,
- * on the 16 px grid of the small icon. Bars take *barColor*; the piece over the marker takes *inkColor*.
+ * The brand mark without its tile, drawn on its own 14 px grid (small sizes are redrawn, not scaled):
+ * three 2 px text bars with the amber marker behind the right part of the middle one. Bars take
+ * *barColor*; the piece of the middle bar over the marker takes *inkColor*. Every edge is on a whole pixel.
  */
 export function markGlyph(size: number, barColor: string, inkColor: string): string {
   // Fills go through style="" so that a CSS custom property such as var(--ieh-ink) works.
@@ -300,12 +301,13 @@ export function markGlyph(size: number, barColor: string, inkColor: string): str
   const ink = `style="fill:${inkColor}"`;
   return svg(
     size,
-    `<rect x="3" y="4" width="10" height="2" rx="1" ${bar}/>` +
-      `<rect x="6" y="6" width="6" height="4" rx="1" style="fill:#F2B93B"/>` +
-      `<rect x="3" y="7" width="3" height="2" rx="1" ${bar}/>` +
-      `<rect x="6" y="7" width="6" height="2" ${ink}/>` +
-      `<rect x="12" y="7" width="1" height="2" ${bar}/>` +
-      `<rect x="3" y="10" width="7" height="2" rx="1" ${bar}/>`,
+    `<rect x="2" y="3" width="10" height="2" rx="1" ${bar}/>` +
+      `<rect x="5" y="5" width="6" height="4" rx="1" style="fill:#F2B93B"/>` +
+      `<rect x="2" y="6" width="3" height="2" ${bar}/>` +
+      `<rect x="5" y="6" width="6" height="2" ${ink}/>` +
+      `<rect x="11" y="6" width="1" height="2" ${bar}/>` +
+      `<rect x="2" y="9" width="7" height="2" rx="1" ${bar}/>`,
+    "0 0 14 14",
   );
 }
 
