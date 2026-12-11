@@ -11,7 +11,9 @@ These are the texts for the BeMyApp project page, one section of this file for e
 ---
 
 ## Project name
-Inline Evidence Highlights
+Sourcemark
+
+*(D-045. It was "Inline Evidence Highlights" until 2026-12-11.)*
 
 ## Tagline (short description)
 See exactly where a post drifts from the source it cites, with the evidence one hover away.
