@@ -1,14 +1,41 @@
-<p align="center"><img src="assets/hero-banner.png" width="100%" alt="Inline Evidence Highlights: a social post with an amber highlight on the word 'prevents' and a hover card comparing the post's wording with the source's wording"></p>
+<p align="center"><img src="assets/hero-banner.png" width="100%" alt="SourceMark: a social post with an amber highlight on the word 'prevents' and a hover card comparing the post's wording with the source's wording"></p>
 
-# Inline Evidence Highlights
+# SourceMark
 
-A browser extension that shows **exactly where** a social post differs from the source it cites, with the evidence one hover away.
+**See exactly where a post drifts from its source, with the evidence one hover away.**
 
-Team **Le Tuan · Lok Sang · Truyen Anh** · IBM AI Builders Challenge — North America 2026 · Track: AI for Good (planned)
+Every day, people share posts that begin "a new study shows…". Somewhere between the lab and the feed, the words shift: "linked to" becomes "causes", "in mice" quietly disappears, and an old finding comes back as news. Usually nobody means harm, but checking takes real work, and almost nobody has the time. SourceMark does that comparison for you, right where you read. Select the words of a post and press **Check**: it finds the source the post relies on (or, when there is no link, helps you pick the study), marks the exact phrases that differ, and opens the evidence when you rest your mouse on one, with the post's words and the source's words side by side. It never tells you what to think. It shows you both sides, says honestly when it cannot read a source, and reads only the words you select, without keeping them.
 
-> **Living document.** The sections below evolve as we build. Decisions, reasons and history live in [`Journal.md`](Journal.md); tasks and owners live in [`HUMAN_TODO.md`](HUMAN_TODO.md).
+Tuan Nguyen · Truyen Anh Thach · Lok Sang Cheung · Brian Chin — IBM AI Builders Challenge, North America 2026
+
+## Try it
+
+You need Node.js and Python 3, and a key for a language-model provider.
+
+1. **Build and load the extension.**
+
+   ```
+   cd extension && npm install && npm run build
+   ```
+
+   In Chrome or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the folder `extension/dist`. Pin SourceMark from the puzzle icon.
+2. **Run the backend** on `127.0.0.1:8000`, where the extension looks for it.
+
+   ```
+   cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+   cp .env.example .env   # then fill in LLM_PROVIDER, LLM_API_KEY and LLM_MODEL; never commit it
+   set -a && . ./.env && set +a && CHECKS_IN_BACKGROUND=1 .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --host 127.0.0.1 --port 8000
+   ```
+
+3. Select the words of a post that cites a study, on any page, and press **Check**.
+
+## Built with IBM Bob
+
+IBM Bob wrote most of this product: each of us ran our own Bob on one small, clearly written task at a time, and every change was tested and reviewed before it joined the product, with one log record per Bob run in [`bob_log/`](bob_log/). Claude Code (Anthropic) helped us plan and review, built our demo and test tools, and wrote two overnight fix-and-polish passes and the SourceMark rename of the display strings; [`BOB_LOG.md`](BOB_LOG.md) lists each of its changes to the product code.
 
 ---
+
+> **Planning notes.** The sections below are the team's working notes from the planning weeks, under the project's earlier name "Inline Evidence Highlights". They are kept as written. [`Journal.md`](Journal.md) holds the current state, the decisions and their history; [`HUMAN_TODO.md`](HUMAN_TODO.md) holds tasks and owners.
 
 ## Inspiration
 
