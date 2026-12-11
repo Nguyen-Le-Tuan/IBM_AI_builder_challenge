@@ -159,6 +159,8 @@ def run_check(
     results: hop 2 is skipped, no ``lost_at_hop`` is set, and the first provenance edge
     is ``reader → d1`` with basis ``search_pick`` instead of ``post → d1`` with ``post_link``.
     *study_reader*, when given alongside ``SEARCH_PICK``, reads the abstract from OpenAlex.
+    With ``SEARCH_PICK``, claim extraction also lists plain statements of fact
+    (``extract-claims-pick-v1``); otherwise it uses ``extract-claims-v2``.
 
     A ProviderError from extract_claims or compare passes through unchanged.
     The primary source of the hop-1 page is fetched once and shown as d2;
@@ -206,7 +208,7 @@ def run_check(
 
     # Step 5: extract claims
     _stage(STAGE_CLAIMS)
-    claims = extract_claims(post_text, provider)
+    claims = extract_claims(post_text, provider, reader_picked_source=source_origin == SEARCH_PICK)
     _stage(STAGE_COMPARING)
 
     # Step 6: for each claim, select evidence from d1 and d2, compare once, validate
