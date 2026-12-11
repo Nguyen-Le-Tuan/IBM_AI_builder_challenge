@@ -27,13 +27,13 @@ merged; Le Tuan merges after his test (D-036 (e)). The night report is `docs/han
 |---|---|
 | `backend/app/claims.py`, `pipeline.py` | F1: when the reader picked the source from search results, claim extraction uses a second prompt, `extract-claims-pick-v1`, that also lists plain statements of fact a study could support or contradict. A keyword-only argument `reader_picked_source`, set by `run_check`. The link path keeps `extract-claims-v2` byte for byte. |
 | `extension/src/content/result-line.ts` | After a pick with 0 claims: "No statement found that a study could support or contradict — not judged". |
-| `extension/src/shared/theme.ts` (new) | "Ink & Marker" tokens (light, dark), the type, focus ring and motion for every shadow root, the page-theme detector, inline SVG icons. |
+| `extension/src/shared/theme.ts` (new) | "Ink & Marker" tokens (light, dark), the type, focus ring and motion for every shadow root, the page-theme detector (a page with no background follows its declared colour scheme, `e71258b`), inline SVG icons. |
 | `extension/src/content/check-button.ts`, `check-status.ts`, `content-script.ts` | U2: the selection toolbar as one pill; "Checking…" in the same pill with a spinner; the theme of the page. |
 | `extension/src/content/source-picker.ts`, `source-prompt.ts` | U3: the source panel docked top right, with header, skeleton rows, card rows, chips, unpickable no-text studies sorted last, a sticky footer with the abstract-only footnote; the paste prompt in the same family. |
 | `extension/src/content/highlights.ts` | U4: deeper translucent tints on dark pages; light pages unchanged. |
 | `extension/icons/`, `manifest.json`, `scripts/build.mjs` | U1: the icon (a highlighted line of text) at 16, 32, 48 and 128 px; manifest `icons` and `action`; the build copies the icons. |
 
-**Tests.** Backend 934 passed (919 before), extension 838 pass (774 before), fixture 313 passed, at `d9e5bf0`.
+**Tests.** Backend 934 passed (919 before), extension 843 pass (774 before), fixture 313 passed, at `e71258b`.
 Tests that pinned the old layout were changed on purpose, each change named in its commit message.
 
 Not written or reviewed by IBM Bob. Reviewed by a second Claude agent. No human review yet.
