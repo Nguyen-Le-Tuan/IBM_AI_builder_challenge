@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/hero-banner.png" alt="SourceMark: see exactly where a post drifts from its source, with the evidence one hover away." width="100%"></p>
 
 <p align="center">
-  <a href="YOUTUBE_URL"><img src="https://img.shields.io/badge/Watch_the_demo-3_min-1B2559?style=for-the-badge&logo=youtube&logoColor=F2B93B" alt="Watch the demo on YouTube"></a>
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE"><img src="https://img.shields.io/badge/Watch_the_demo-3_min-1B2559?style=for-the-badge&logo=youtube&logoColor=F2B93B" alt="Watch the demo on YouTube"></a>
   <a href="BEMYAPP_URL"><img src="https://img.shields.io/badge/Project_page-BeMyApp-1B2559?style=for-the-badge" alt="Read the project page on BeMyApp"></a>
   <a href="#try-it"><img src="https://img.shields.io/badge/Try_it-in_5_minutes-F2B93B?style=for-the-badge&labelColor=1B2559" alt="Try it in five minutes"></a>
 </p>
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center"><b>
-  <a href="YOUTUBE_URL">Demo video</a> ·
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE">Demo video</a> ·
   <a href="BEMYAPP_URL">Project page</a> ·
   <a href="#try-it">Try it</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -31,7 +31,7 @@ Someone you trust shares a post: *"A new study shows…"* It sounds convincing, 
 **SourceMark reads the source for you.** Highlight the words of any post and press **Check**. The exact phrases that drift from the source light up in gentle colours. Rest your mouse on one, and the evidence opens right there: what the post says, next to what the source really says. It never tells you what to think. It shows you both sides, says honestly when it cannot read a source, and reads only the words you select.
 
 <p align="center">
-  <a href="YOUTUBE_URL"><img src="assets/video-title.png" alt="SourceMark demo video. See what the source really says, before you share." width="72%"></a><br>
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE"><img src="assets/video-title.png" alt="SourceMark demo video. See what the source really says, before you share." width="72%"></a><br>
   <sub><b>▶ Watch the 3-minute demo</b>: SourceMark on real posts, end to end.</sub>
 </p>
 
