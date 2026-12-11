@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Window } from "happy-dom";
 
-import { resultMessage, createResultLine, ABSTRACT_ONLY_MESSAGE } from "./result-line.js";
+import { resultMessage, createResultLine, ABSTRACT_ONLY_MESSAGE, PICK_NO_CLAIM_MESSAGE } from "./result-line.js";
 import type { Annotation } from "../shared/annotation.js";
 
 // ---------------------------------------------------------------------------
@@ -113,10 +113,26 @@ test("resultMessage: search-pick example unchanged (has findings) → null", () 
   assert.equal(resultMessage(ann), null);
 });
 
-test("resultMessage: search-pick example, claims: [] → 'No checkable claim found in the selection'", () => {
+// D-043: after a pick with 0 claims, the line says in plain words what happened.
+test("resultMessage: search-pick example, claims: [] → PICK_NO_CLAIM_MESSAGE", () => {
   const ann: Annotation = structuredClone(PICK); // MOCK
   ann.claims = [];
+  assert.equal(resultMessage(ann), PICK_NO_CLAIM_MESSAGE);
+  assert.equal(PICK_NO_CLAIM_MESSAGE, "No statement found that a study could support or contradict \u2014 not judged");
+});
+
+test("resultMessage: link-path example, claims: [] → still 'No checkable claim found in the selection'", () => {
+  const ann: Annotation = structuredClone(EX); // MOCK
+  ann.claims = [];
+  assert.ok(ann.provenance.every((e: { basis: string }) => e.basis !== "search_pick"));
   assert.equal(resultMessage(ann), "No checkable claim found in the selection");
+});
+
+test("resultMessage: search-pick example, claims: [] and sources: [] → source unavailable wins", () => {
+  const ann: Annotation = structuredClone(PICK); // MOCK
+  ann.claims = [];
+  ann.sources = [];
+  assert.equal(resultMessage(ann), "Source unavailable \u2014 not judged");
 });
 
 test("resultMessage: search-pick example, sources: [] → 'Source unavailable \u2014 not judged'", () => {
@@ -153,4 +169,21 @@ test("ABSTRACT_ONLY_MESSAGE equals the specified literal", () => {
     ABSTRACT_ONLY_MESSAGE,
     "No differences found in the study's abstract \u2014 the full paper was not read",
   );
+});
+
+test("resultMessage: a post edge with basis search_pick is not a pick (the card's rule) → link-path message", () => {
+  const ann: Annotation = structuredClone(PICK); // MOCK
+  ann.claims = [];
+  ann.provenance = [{ from: "post", to: "d1", basis: "search_pick" }];
+  assert.equal(resultMessage(ann), "No checkable claim found in the selection");
+});
+
+test("createResultLine: show(PICK_NO_CLAIM_MESSAGE) → span class=plain, text='\u00B7 ' + PICK_NO_CLAIM_MESSAGE", () => {
+  const { doc } = makeWindow();
+  const rl = createResultLine(doc);
+  rl.show({ left: 10, bottom: 20 }, PICK_NO_CLAIM_MESSAGE);
+  const host = doc.querySelector("[data-ieh-result]") as HTMLElement;
+  const span = host.shadowRoot!.querySelector('[role="status"]')!;
+  assert.equal(span.textContent, "\u00B7 " + PICK_NO_CLAIM_MESSAGE);
+  assert.equal(span.className, "plain");
 });
