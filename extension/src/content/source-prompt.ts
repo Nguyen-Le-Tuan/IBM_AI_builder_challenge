@@ -1,3 +1,7 @@
+import { ICONS, ROOT_CLASS, applyTheme, surfaceCss, svgElement } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
+import { NO_SOURCES_TEXT, SEARCH_UNAVAILABLE_TEXT, panelPlacement } from "./source-picker.js";
+
 export const MAX_SOURCE_URL_LENGTH = 2048;
 export const PROMPT_TEXT =
   "No source link was found near your selection. Paste the link to the source:";
@@ -39,6 +43,8 @@ export interface SourcePromptOptions {
   text?: string;
   /** What the field holds at first. Default: nothing. */
   value?: string;
+  /** The page's theme where the selection sits. Default: light. */
+  theme?: Theme;
 }
 
 export interface SourcePrompt {
@@ -54,9 +60,24 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
   host.setAttribute("data-ieh-source-prompt", "");
   host.setAttribute("hidden", "");
   host.style.position = "fixed";
-  host.style.right = "16px";
-  host.style.bottom = "16px";
   host.style.zIndex = "2147483647";
+
+  // U3 (Ink & Marker): the same place as the source panel, docked top right or across the bottom.
+  function place(): void {
+    let width = 0;
+    try {
+      width = doc.defaultView ? doc.defaultView.innerWidth : 0;
+    } catch {
+      width = 0;
+    }
+    const where = panelPlacement(width);
+    host.style.top = where.top!;
+    host.style.right = where.right!;
+    host.style.bottom = where.bottom!;
+    host.style.left = where.left!;
+    host.style.width = where.width!;
+  }
+  place();
 
   const shadow = host.attachShadow({ mode: "open" });
 
@@ -64,50 +85,63 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
   const styleEl = doc.createElement("style");
   styleEl.textContent = `
     :host([hidden]) { display: none !important; }
+    ${surfaceCss()}
     [data-part="panel"] {
-      background: #FFFFFF;
-      border: 1px solid #8A9099;
-      border-radius: 6px;
-      padding: 12px;
-      max-width: 320px;
-      color: #1F2328;
-      font-size: 13px;
-      line-height: 1.4;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: max-content max-content 1fr;
+      gap: 8px;
+      align-items: center;
+      padding: 16px;
+      background: var(--ieh-surface);
+      border: 1px solid var(--ieh-border);
+      border-radius: 12px;
+      box-shadow: var(--ieh-shadow);
+      animation: ieh-rise 140ms ease-out;
     }
+    [data-part="text"], [data-part="input"], [data-part="error"] { grid-column: 1 / -1; }
+    [data-part="text"] {
+      display: flex; gap: 8px; align-items: flex-start;
+      margin: 0; font-size: 14px; font-weight: 600; color: var(--ieh-text);
+    }
+    [data-part="text"] svg { margin-top: 2px; color: var(--ieh-text-muted); }
+    [data-part="text"][data-tone="alert"] svg { color: var(--ieh-danger); }
     [data-part="input"] {
       display: block;
       width: 100%;
-      margin: 6px 0;
-      padding: 4px 6px;
-      border: 1px solid #8A9099;
-      border-radius: 4px;
+      height: 36px;
+      margin: 4px 0 0;
+      padding: 0 10px;
+      border: 1px solid var(--ieh-border);
+      border-radius: 8px;
+      background: var(--ieh-surface);
+      color: var(--ieh-text);
+      font-family: inherit;
       font-size: 13px;
-      box-sizing: border-box;
     }
-    [data-part="error"] {
-      color: #d1242f;
-      font-size: 12px;
-      margin: 4px 0;
-    }
+    [data-part="input"]::placeholder { color: var(--ieh-text-muted); }
+    [data-part="input"]:focus-visible { outline: 2px solid var(--ieh-ink); outline-offset: 2px; border-color: var(--ieh-ink); }
+    [data-part="error"] { display: flex; gap: 6px; align-items: center; margin: 0; font-size: 12px; color: var(--ieh-danger); }
+    [data-part="error"][hidden] { display: none; }
     [data-part="submit"], [data-part="cancel"] {
-      background: #FFFFFF;
-      border: 1px solid #8A9099;
-      border-radius: 6px;
-      color: #1F2328;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      font-size: 13px;
-      cursor: pointer;
-      padding: 3px 8px;
-      margin-right: 4px;
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 32px; padding: 0 14px; margin: 4px 0 0;
+      border: 0; border-radius: 8px;
+      font-family: inherit; font-size: 13px; cursor: pointer;
+      transition: background-color 100ms ease-out, transform 100ms ease-out;
     }
+    [data-part="submit"] { background: var(--ieh-ink); color: var(--ieh-on-ink); font-weight: 600; }
+    [data-part="submit"]:hover { background: var(--ieh-ink-hover); }
+    [data-part="submit"]:active { background: var(--ieh-ink-pressed); transform: scale(0.98); }
+    [data-part="cancel"] { background: transparent; color: var(--ieh-text); font-weight: 500; }
+    [data-part="cancel"]:hover { background: var(--ieh-surface-2); }
+    svg { display: block; flex: none; }
   `;
   shadow.appendChild(styleEl);
 
   // ── panel ─────────────────────────────────────────────────────────────────
   const panel = doc.createElement("div");
   panel.setAttribute("data-part", "panel");
+  panel.className = ROOT_CLASS;
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Source link");
 
@@ -160,9 +194,22 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
     errorP.textContent = "";
   }
 
+  /** The line above the field, with an alert icon when the search found nothing or failed. */
+  function setText(text: string): void {
+    const alert = text === NO_SOURCES_TEXT || text === SEARCH_UNAVAILABLE_TEXT;
+    textP.textContent = "";
+    if (alert) textP.setAttribute("data-tone", "alert");
+    else textP.removeAttribute("data-tone");
+    textP.appendChild(svgElement(doc, alert ? ICONS.alert(16) : ICONS.link(16)));
+    textP.appendChild(doc.createTextNode(text));
+  }
+
   function open(handlers: SourcePromptHandlers, options?: SourcePromptOptions): void {
     currentHandlers = handlers;
-    textP.textContent = typeof options?.text === "string" ? options.text : PROMPT_TEXT;
+    applyTheme(host, options?.theme === "dark" ? "dark" : "light");
+    place();
+    try { doc.defaultView?.addEventListener("resize", place); } catch { /* ignore */ }
+    setText(typeof options?.text === "string" ? options.text : PROMPT_TEXT);
     (field as HTMLInputElement).value = typeof options?.value === "string" ? options.value : "";
     hideError();
     host.removeAttribute("hidden");
@@ -173,6 +220,7 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
   function close(): void {
     if (!isOpen()) return;
     currentHandlers = null;
+    try { doc.defaultView?.removeEventListener("resize", place); } catch { /* ignore */ }
     host.setAttribute("hidden", "");
     (host as HTMLElement & { style: CSSStyleDeclaration }).style.display = "none";
     (field as HTMLInputElement).value = "";
@@ -183,7 +231,9 @@ export function createSourcePrompt(doc: Document): SourcePrompt {
     if (!isOpen()) return;
     const url = parsePastedUrl((field as HTMLInputElement).value);
     if (url === null) {
-      errorP.textContent = PROMPT_ERROR_TEXT;
+      errorP.textContent = "";
+      errorP.appendChild(svgElement(doc, ICONS.alert(14)));
+      errorP.appendChild(doc.createTextNode(PROMPT_ERROR_TEXT));
       errorP.removeAttribute("hidden");
       return;
     }

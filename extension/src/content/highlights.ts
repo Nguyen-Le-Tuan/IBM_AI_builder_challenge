@@ -1,6 +1,8 @@
 import type { Annotation, Finding, Span, SourceDoc, ProvenanceEdge } from "../shared/annotation";
 import type { CardChain } from "../card/provenance-strip.js";
 import type { CardClaim } from "../card/verdict-line.js";
+import { pageTheme } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
 
 export const HIGHLIGHT_COLORS = ["matches", "changed", "contradicts", "time_mismatch", "not_found"] as const;
 export type HighlightColor = (typeof HIGHLIGHT_COLORS)[number];
@@ -204,22 +206,52 @@ export function rangeForSpan(root: Range, span: Span, doc: Document): Range | nu
 
 const STYLE_ATTR = "data-ieh-highlights";
 
-const STYLE_TEXT = [
-  "::highlight(ieh-matches) { background-color: #D5F2E1; color: inherit; }",
-  "::highlight(ieh-changed) { background-color: #FCEBC0; color: inherit; }",
-  "::highlight(ieh-contradicts) { background-color: #FAD7CF; color: inherit; }",
-  "::highlight(ieh-time_mismatch) { background-color: #E6E0F8; color: inherit; }",
-  "::highlight(ieh-not_found) { background-color: #E5E9EE; color: inherit; }",
-].join("\n");
+/** Today's pastels, for light pages. They keep the page's text colour. */
+export const LIGHT_TINTS: Record<HighlightColor, string> = {
+  matches: "#D5F2E1",
+  changed: "#FCEBC0",
+  contradicts: "#FAD7CF",
+  time_mismatch: "#E6E0F8",
+  not_found: "#E5E9EE",
+};
 
-/** Ensures exactly one <style data-ieh-highlights> in doc.head. Returns it. */
-export function ensureHighlightStyles(doc: Document): HTMLStyleElement {
-  const existing = doc.head.querySelector(`style[${STYLE_ATTR}]`);
-  if (existing) return existing as HTMLStyleElement;
-  const style = doc.createElement("style");
-  style.setAttribute(STYLE_ATTR, "");
-  style.textContent = STYLE_TEXT;
-  doc.head.appendChild(style);
+/**
+ * U4 (D-043): deeper, translucent tints for dark pages, where light text on a pastel is hard to read.
+ * They also keep the page's text colour.
+ */
+export const DARK_TINTS: Record<HighlightColor, string> = {
+  matches: "rgba(52,168,103,0.38)",
+  changed: "rgba(242,185,59,0.40)",
+  contradicts: "rgba(229,94,72,0.42)",
+  time_mismatch: "rgba(156,136,212,0.42)",
+  not_found: "rgba(160,170,184,0.32)",
+};
+
+/** The text of the one highlight style element for a page theme. */
+export function highlightStyleText(theme: Theme): string {
+  const tints = theme === "dark" ? DARK_TINTS : LIGHT_TINTS;
+  return HIGHLIGHT_COLORS.map((c) => `::highlight(ieh-${c}) { background-color: ${tints[c]}; color: inherit; }`).join("\n");
+}
+
+const STYLE_TEXT = highlightStyleText("light");
+
+/**
+ * Ensures exactly one <style data-ieh-highlights> in doc.head. Returns it. A new element holds the light
+ * rules. With *theme*, the element's text is rewritten for that theme. The ::highlight rules stay in the
+ * page's head, never in a shadow root, where they would not reach the page's text.
+ */
+export function ensureHighlightStyles(doc: Document, theme?: Theme): HTMLStyleElement {
+  let style = doc.head.querySelector(`style[${STYLE_ATTR}]`) as HTMLStyleElement | null;
+  if (style === null) {
+    style = doc.createElement("style");
+    style.setAttribute(STYLE_ATTR, "");
+    style.textContent = STYLE_TEXT;
+    doc.head.appendChild(style);
+  }
+  if (theme !== undefined) {
+    const text = highlightStyleText(theme);
+    if (style.textContent !== text) style.textContent = text;
+  }
   return style;
 }
 
@@ -243,7 +275,14 @@ export const PRIORITY: Record<HighlightColor, number> = {
  * Returns one PaintedFinding per successfully painted finding, in order.
  */
 export function paintAnnotation(root: Range, annotation: Annotation, deps: HighlightDeps): PaintedFinding[] {
-  ensureHighlightStyles(deps.doc);
+  // The tints follow the theme of the page where the checked range sits (U4).
+  let theme: Theme = "light";
+  try {
+    theme = pageTheme(root.commonAncestorContainer, deps.doc);
+  } catch {
+    theme = "light";
+  }
+  ensureHighlightStyles(deps.doc, theme);
   clearHighlights(deps.registry);
 
   // Collect ranges per color, preserving claim/finding order

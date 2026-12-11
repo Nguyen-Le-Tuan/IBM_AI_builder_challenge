@@ -14,6 +14,9 @@ DOI_HOSTS = frozenset({"doi.org", "dx.doi.org", "www.doi.org"})
 MAX_HOP2_CANDIDATES = 3
 _DOI_RE = re.compile(r"10\.[0-9]{4,9}/[^\s?#&]+")
 
+STUDY_CUES = ("published in", "research article", "the study", "journal", "paper")
+BACKGROUND_CUES = ("previous", "earlier", "prior", "past", "related", "background", "see also")
+
 
 class Hop2Candidate(BaseModel):
     model_config = {"extra": "forbid"}
@@ -56,8 +59,27 @@ def find_doi(url: object) -> Optional[str]:
     return doi.lower()
 
 
+def anchor_rank(anchor_text: str) -> int:
+    """Return a rank for a DOI link's anchor text: 0=background, 1=neutral, 2=study."""
+    for cue in BACKGROUND_CUES:
+        if re.search(r"\b" + re.escape(cue) + r"\b", anchor_text, re.IGNORECASE):
+            return 0
+    for cue in STUDY_CUES:
+        if re.search(r"\b" + re.escape(cue) + r"\b", anchor_text, re.IGNORECASE):
+            return 2
+    return 1
+
+
+def is_paper_page(page: FetchedPage) -> bool:
+    """True when the page's own address carries a DOI."""
+    return (
+        find_doi(page.requested_url) is not None
+        or find_doi(page.final_url) is not None
+    )
+
+
 def hop2_candidates(page: FetchedPage) -> list[Hop2Candidate]:
-    """Return up to MAX_HOP2_CANDIDATES DOI-carrying links from the page."""
+    """Return up to MAX_HOP2_CANDIDATES DOI-carrying links from the page, best first."""
     if page.available is not True:
         return []
 
@@ -77,13 +99,14 @@ def hop2_candidates(page: FetchedPage) -> list[Hop2Candidate]:
             continue
         seen.add(doi)
         candidates.append(Hop2Candidate(url=link.url, doi=doi, anchor_text=link.anchor_text))
-        if len(candidates) >= MAX_HOP2_CANDIDATES:
-            break
 
-    return candidates
+    candidates = sorted(candidates, key=lambda c: -anchor_rank(c.anchor_text))
+    return candidates[:MAX_HOP2_CANDIDATES]
 
 
 def primary_source(page: FetchedPage) -> Optional[Hop2Candidate]:
-    """Return the first hop-2 candidate, or None."""
+    """Return the best hop-2 candidate, or None when there is none or the page is itself a paper."""
+    if is_paper_page(page):
+        return None
     candidates = hop2_candidates(page)
     return candidates[0] if candidates else None

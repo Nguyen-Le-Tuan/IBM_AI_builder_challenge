@@ -628,9 +628,9 @@ def test_no_claim_text_in_error():
 def test_constants():
     """Check MAX_FINDINGS, COMPARE_PROMPT_VERSION, OMISSION_TYPES, COMPARE_SYSTEM."""
     assert MAX_FINDINGS == 6
-    assert COMPARE_PROMPT_VERSION == "compare-v4"
+    assert COMPARE_PROMPT_VERSION == "compare-v5"
     assert OMISSION_TYPES == {"population_omitted", "condition_omitted"}
-    assert len(COMPARE_SYSTEM) == 3386
+    assert len(COMPARE_SYSTEM) == 4201
     assert COMPARE_SYSTEM.startswith("You help a reader see where")
     assert COMPARE_SYSTEM.endswith('"explanation": "..."}]}')
     assert not COMPARE_SYSTEM.endswith("\n")
@@ -679,3 +679,60 @@ def test_matches_source_is_dropped_when_a_reported_difference_was_discarded():
     assert compare(CLAIM, PASSAGES, fake_for([misquoted, m])) == []
     unknown = item(type="some_unknown_type")
     assert compare(CLAIM, PASSAGES, fake_for([m, unknown])) == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion: Background rule — T77
+# ---------------------------------------------------------------------------
+
+
+def test_prompt_background_rule():
+    """COMPARE_SYSTEM contains the background rule paragraph exactly."""
+    assert "Background is not the study." in COMPARE_SYSTEM
+    assert (
+        "Background is not the study. A sentence in a passage that describes earlier or other studies is background. "
+        "The study's population is the one the source says the reported study used. "
+        "Never report a population, design or result from a background sentence as the source's own."
+    ) in COMPARE_SYSTEM
+
+
+def test_prompt_reported_speech_rule():
+    """COMPARE_SYSTEM contains the reported-speech rule paragraph exactly, including the exception."""
+    assert "Reported speech is not the post's claim." in COMPARE_SYSTEM
+    assert (
+        "Reported speech is not the post's claim. When the claim attributes a statement to someone else, "
+        'for example "X says", "according to X" or "X claims", the post does not assert that statement. '
+        "Do not report a strengthening or another change for that statement unless the post itself endorses it. "
+        "This does not apply when the claim attributes the statement to the cited source or its authors, "
+        'for example "a new study shows", "researchers found" or "according to the study": '
+        "that is the post's account of the source, so compare it as usual."
+    ) in COMPARE_SYSTEM
+
+
+def test_prompt_new_rules_order():
+    """In COMPARE_SYSTEM the four strings appear in the required order."""
+    s1 = "Silence is not a difference."
+    s2 = "Background is not the study."
+    s3 = "Reported speech is not the post's claim."
+    s4 = 'For each finding give "type"'
+    i1 = COMPARE_SYSTEM.index(s1)
+    i2 = COMPARE_SYSTEM.index(s2)
+    i3 = COMPARE_SYSTEM.index(s3)
+    i4 = COMPARE_SYSTEM.index(s4)
+    assert i1 < i2 < i3 < i4
+
+
+def test_request_carries_both_rules():
+    """MOCK: fake_for([]) → provider called once; system contains both new rules."""
+    fake = fake_for([])
+    compare(CLAIM, PASSAGES, fake)
+    assert len(fake.calls) == 1
+    system = fake.calls[0].system
+    assert "Background is not the study." in system
+    assert "Reported speech is not the post's claim." in system
+
+
+def test_prompt_version_v5_not_in_prompt_text():
+    """COMPARE_PROMPT_VERSION is 'compare-v5'; that string is not inside COMPARE_SYSTEM."""
+    assert COMPARE_PROMPT_VERSION == "compare-v5"
+    assert "compare-v" not in COMPARE_SYSTEM

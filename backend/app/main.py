@@ -16,10 +16,21 @@ from fastapi.responses import JSONResponse
 from app.fetch import Fetcher
 from app.groq_provider import provider_from_env
 from app.http_fetcher import HttpFetcher
+from app.openalex import http_json_get
 from app.pipeline import run_check
 from app.provider import Provider, ProviderError
+from app.study_text import StudyReader, openalex_study_reader
 from app.results import ResultStore
-from app.schemas import Annotation, CheckAccepted, CheckRequest
+from app.schemas import (
+    Annotation,
+    ApiStatus,
+    CheckAccepted,
+    CheckRequest,
+    DOI_LINK_PREFIX,
+    SourceSearchRequest,
+    SourceSearchResponse,
+)
+from app.source_search import OpenAlexSearcher, search_sources
 from app.source_url import is_http_url
 from app.store import JobStore
 
@@ -27,6 +38,7 @@ STATUS_COMPLETE = "complete"
 STATUS_RUNNING = "running"
 STATUS_FAILED = "failed"
 SOURCE_URL_ERROR = "source_url must be an http(s) URL"
+SEARCH_PICK_URL_ERROR = "source_origin search_pick needs a source_url that starts with https://doi.org/"
 RESULT_EXPIRED_ERROR = "check result expired"
 CHECK_FAILED_ERROR = "check failed"
 CHECK_FAILED_LOG = "check failed"
@@ -35,11 +47,18 @@ BACKGROUND_SETTING = "CHECKS_IN_BACKGROUND"
 STAGE_QUEUED = "queued"
 
 logger = logging.getLogger("app.checks")
+SOURCE_SEARCH_FAILED_LOG = "source search: openalex error"
+sources_logger = logging.getLogger("app.sources")
 
 # Checker signature: (check_id, post_text, source_url) -> Annotation
+# A checker may also accept on_stage (background path) and the keyword source_origin,
+# which it receives only when the request includes that field.
 Checker = Callable[[str, str, Optional[str]], Annotation]
+# Source searcher signature: post_text -> SourceSearchResponse
+SourceSearcher = Callable[[str], SourceSearchResponse]
 
 _CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "annotation.example.json"
+_SEARCH_CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "source_search_response.example.json"
 
 
 def _load_mock_annotation() -> Annotation:
@@ -48,12 +67,25 @@ def _load_mock_annotation() -> Annotation:
     return Annotation.model_validate(raw)
 
 
-def pipeline_checker(provider: Provider, fetcher: Fetcher) -> Checker:
+def _load_mock_search_response() -> SourceSearchResponse:
+    """Load and validate the MOCK source search example from the frozen contract file."""
+    raw = json.loads(_SEARCH_CONTRACT_PATH.read_text(encoding="utf-8"))
+    return SourceSearchResponse.model_validate(raw)
+
+
+def pipeline_checker(
+    provider: Provider,
+    fetcher: Fetcher,
+    study_reader: Optional[StudyReader] = None,
+) -> Checker:
     """Return a Checker that calls run_check with the given provider and fetcher."""
+    _reader = study_reader if study_reader is not None else openalex_study_reader(http_json_get, None)
 
     def _checker(check_id: str, post_text: str, source_url: Optional[str],
-                 on_stage: Optional[Callable[[str], None]] = None) -> Annotation:
-        return run_check(check_id, post_text, source_url, provider, fetcher, on_stage)
+                 on_stage: Optional[Callable[[str], None]] = None,
+                 source_origin: Optional[str] = None) -> Annotation:
+        return run_check(check_id, post_text, source_url, provider, fetcher, on_stage,
+                         source_origin=source_origin, study_reader=_reader)
 
     return _checker
 
@@ -73,6 +105,7 @@ def create_app(
     results: Optional[ResultStore] = None,
     checker: Optional[Checker] = None,
     background: bool = False,
+    source_searcher: Optional[SourceSearcher] = None,
 ) -> FastAPI:
     """Build and return a new FastAPI app instance.
 
@@ -95,13 +128,16 @@ def create_app(
         When None, the default app serves the MOCK example (X-Mock-Data: true on
         every response). When given, an app with a checker runs the pipeline and
         serves real results (no X-Mock-Data header).
+    source_searcher:
+        When None, POST /sources/search returns the MOCK example (X-Mock-Data: true).
+        When given, calls source_searcher(post_text) and returns its result.
     """
     if store is None:
         store = JobStore()
     if results is None:
         results = ResultStore()
 
-    _app = FastAPI(title="Inline Evidence Highlights API")
+    _app = FastAPI(title="SourceMark API")
     stages: dict[str, str] = {}
     stages_lock = threading.Lock()
 
@@ -109,10 +145,12 @@ def create_app(
         with stages_lock:
             stages[check_id] = stage
 
-    def _run_in_background(check_id: str, post_text: str, source_url: Optional[str]) -> None:
+    def _run_in_background(check_id: str, post_text: str, source_url: Optional[str],
+                           source_origin: Optional[str] = None) -> None:
         """Run one check in a thread. The post text lives only in this call."""
+        origin = {} if source_origin is None else {"source_origin": source_origin}
         try:
-            annotation = checker(check_id, post_text, source_url, lambda name: _set_stage(check_id, name))  # type: ignore[call-arg]
+            annotation = checker(check_id, post_text, source_url, lambda name: _set_stage(check_id, name), **origin)  # type: ignore[call-arg]
         except ProviderError as exc:
             store.set_status(check_id, STATUS_FAILED)
             status = exc.status_code if isinstance(exc.status_code, int) and not isinstance(exc.status_code, bool) else None
@@ -152,6 +190,15 @@ def create_app(
                 content={"detail": SOURCE_URL_ERROR},
             )
 
+        # Validate source_origin: search_pick requires a doi.org source_url
+        if body.source_origin is not None and not (
+            isinstance(body.source_url, str) and body.source_url.startswith(DOI_LINK_PREFIX)
+        ):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": SEARCH_PICK_URL_ERROR},
+            )
+
         if checker is None:
             # Default MOCK path — unchanged behaviour
             record = store.create(body.post_text, body.source_url, STATUS_COMPLETE)
@@ -167,11 +214,13 @@ def create_app(
         # Pipeline path
         record = store.create(body.post_text, body.source_url, STATUS_RUNNING)
 
+        origin = {} if body.source_origin is None else {"source_origin": body.source_origin}
+
         if background:
             _set_stage(record.check_id, STAGE_QUEUED)
             threading.Thread(
                 target=_run_in_background,
-                args=(record.check_id, body.post_text, body.source_url),
+                args=(record.check_id, body.post_text, body.source_url, body.source_origin),
                 daemon=True,
             ).start()
             accepted = CheckAccepted(check_id=record.check_id, status=STATUS_RUNNING)
@@ -184,7 +233,7 @@ def create_app(
         _exc_status: Optional[int] = None
 
         try:
-            _annotation = checker(record.check_id, body.post_text, body.source_url)
+            _annotation = checker(record.check_id, body.post_text, body.source_url, **origin)
         except ProviderError as exc:
             _failed_provider = True
             _exc_class = type(exc).__name__
@@ -245,6 +294,37 @@ def create_app(
             return JSONResponse(status_code=200, content=body, headers={"X-Mock-Data": "true"})
         return JSONResponse(status_code=200, content=body)
 
+    @_app.post("/sources/search", status_code=200, response_model=SourceSearchResponse)
+    def find_sources(body: SourceSearchRequest) -> JSONResponse:
+        """Return source candidates for the given post text.
+
+        No searcher: returns the MOCK example with X-Mock-Data: true.
+        With a searcher: calls source_searcher(post_text) and returns its result.
+        On failure: returns status 200 with an error entry in apis.
+        D-006: post_text is never stored, logged, printed or returned.
+        """
+        if source_searcher is None:
+            return JSONResponse(
+                status_code=200,
+                content=_load_mock_search_response().model_dump(),
+                headers={"X-Mock-Data": "true"},
+            )
+
+        try:
+            result = source_searcher(body.post_text)
+            response = SourceSearchResponse.model_validate(result)
+        except Exception:
+            sources_logger.warning(SOURCE_SEARCH_FAILED_LOG)
+            return JSONResponse(
+                status_code=200,
+                content=SourceSearchResponse(
+                    query="",
+                    candidates=[],
+                    apis=[ApiStatus(name="openalex", status="error")],
+                ).model_dump(),
+            )
+        return JSONResponse(status_code=200, content=response.model_dump())
+
     return _app
 
 
@@ -267,12 +347,20 @@ def create_app_from_env(env: Optional[Mapping[str, str]] = None) -> FastAPI:
 
     Until the provider's data terms are read, only ``MOCK``, development and our
     own fixture posts may be checked through this server (team decision D-016 (d)).
+
+    ``OPENALEX_API_KEY`` is optional; without it, OpenAlex allows fewer searches a day.
     """
     if env is None:
         env = os.environ
     provider = provider_from_env(env)
     fetcher = HttpFetcher(allow_loopback=loopback_allowed(env))
-    return create_app(checker=pipeline_checker(provider, fetcher), background=background_checks(env))
+    openalex_key = (env.get("OPENALEX_API_KEY") or "").strip() or None
+    searcher = OpenAlexSearcher(get_json=http_json_get, api_key=openalex_key)
+    return create_app(
+        checker=pipeline_checker(provider, fetcher, study_reader=openalex_study_reader(http_json_get, openalex_key)),
+        background=background_checks(env),
+        source_searcher=lambda post_text: search_sources(post_text, provider, searcher),
+    )
 
 
 app = create_app()

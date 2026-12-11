@@ -555,6 +555,8 @@ def test_env_example_lines():
         "LLM_PROVIDER=",
         "LLM_API_KEY=",
         "LLM_MODEL=",
+        "# Optional: a free OpenAlex API key for source search. Search works without it, with a lower daily limit.",
+        "OPENALEX_API_KEY=",
     ]
 
 

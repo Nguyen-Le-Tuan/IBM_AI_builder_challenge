@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- 32 px: the master layout at 28 px with 2 px of padding, 3 px bars on whole pixels. -->
+  <rect x="2" y="2" width="28" height="28" rx="6.5" fill="#1B2559"/>
+  <rect x="2.5" y="2.5" width="27" height="27" rx="6" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>
+  <rect x="7" y="9" width="18" height="3" rx="1.5" fill="#FFFFFF"/>
+  <rect x="15" y="13" width="11" height="7" rx="1.5" fill="#F2B93B"/>
+  <rect x="7" y="15" width="10" height="3" rx="1.5" fill="#FFFFFF"/>
+  <rect x="15" y="15" width="10" height="3" rx="1.5" fill="#1B2559"/>
+  <rect x="15" y="15" width="3" height="3" fill="#1B2559"/>
+  <rect x="7" y="21" width="12" height="3" rx="1.5" fill="#FFFFFF"/>
+</svg>

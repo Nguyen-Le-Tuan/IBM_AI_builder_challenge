@@ -1,5 +1,6 @@
 import { isAnnotation } from "../shared/annotation.js";
-import type { CheckSelectionMessage, CheckResult } from "../shared/messages.js";
+import { isSourceSearchResponse } from "../shared/messages.js";
+import type { CheckSelectionMessage, CheckResult, FindSourcesMessage, SourceSearchResult } from "../shared/messages.js";
 
 export const BACKEND_BASE_URL = "http://127.0.0.1:8000";
 export const DEFAULT_POLL_INTERVAL_MS = 500;
@@ -24,10 +25,12 @@ export async function runCheck(
   // POST /checks
   let postResponse: Response;
   try {
+    const payload: Record<string, unknown> = { post_text: message.post_text, source_url: message.source_url };
+    if (message.source_origin === "search_pick") payload["source_origin"] = "search_pick";
     postResponse = await deps.fetch(deps.baseUrl + "/checks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ post_text: message.post_text, source_url: message.source_url }),
+      body: JSON.stringify(payload),
     });
   } catch {
     return { ok: false, error: "network" };
@@ -116,4 +119,59 @@ export async function runCheck(
   }
 
   return { ok: false, error: "timeout" };
+}
+
+export const SOURCE_SEARCH_TIMEOUT_MS = 20000;
+
+export interface SourceSearchDeps {
+  fetch: typeof fetch;
+  baseUrl: string;
+  /** Resolves after `ms` milliseconds. Used only for the client timeout. */
+  sleep: (ms: number) => Promise<void>;
+  timeoutMs: number;
+}
+
+export async function runSourceSearch(
+  message: FindSourcesMessage,
+  deps: SourceSearchDeps
+): Promise<SourceSearchResult> {
+  const controller = new AbortController();
+  const fetchAndParse = async (): Promise<SourceSearchResult> => {
+    let response: Response;
+    try {
+      response = await deps.fetch(deps.baseUrl + "/sources/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ post_text: message.post_text }),
+        signal: controller.signal,
+      });
+    } catch {
+      return { ok: false };
+    }
+    if (!response.ok) {
+      return { ok: false };
+    }
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { ok: false };
+    }
+    if (!isSourceSearchResponse(body)) {
+      return { ok: false };
+    }
+    return { ok: true, response: body };
+  };
+
+  const timeoutPromise = (async (): Promise<SourceSearchResult> => {
+    try {
+      await deps.sleep(deps.timeoutMs);
+    } catch {
+      return { ok: false };
+    }
+    controller.abort();
+    return { ok: false };
+  })();
+
+  return Promise.race([fetchAndParse(), timeoutPromise]);
 }

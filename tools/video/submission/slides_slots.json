@@ -1,0 +1,42 @@
+{
+ "_how": "kind: asset (final), mock (a placeholder: shows the 'Demo page (MOCK)' pill), real (a still of a real post: shows the D-037 line). In the morning, copy the real still over the file and set kind to real.",
+ "s1-banner.png": {
+  "kind": "asset"
+ },
+ "s3-toolbar.png": {
+  "kind": "real"
+ },
+ "s4-step1.png": {
+  "kind": "real"
+ },
+ "s4-step2.png": {
+  "kind": "real"
+ },
+ "s4-step3.png": {
+  "kind": "real"
+ },
+ "s5-card.png": {
+  "kind": "real"
+ },
+ "s6-panel.png": {
+  "kind": "real"
+ },
+ "s7-state.png": {
+  "kind": "real"
+ },
+ "s8-bob1_task.png": {
+  "kind": "asset"
+ },
+ "s8-bob2_tests.png": {
+  "kind": "asset"
+ },
+ "s8-bob3_pr.png": {
+  "kind": "asset"
+ },
+ "s8-bob4_review.png": {
+  "kind": "asset"
+ },
+ "s10-end.png": {
+  "kind": "asset"
+ }
+}
