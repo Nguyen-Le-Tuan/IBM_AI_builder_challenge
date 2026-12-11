@@ -2232,7 +2232,7 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 **Plan updates.**
 - §1: the Build progress row records D-043.
 
-### 2026-12-11, about 01:30–02:30 ET: the submission morning is planned (Le Tuan's Claude session)
+### 2026-12-11 — Le Tuan (+ Claude) — The submission morning is planned; the product is renamed SourceMark (D-044, D-045)
 
 **The night run.** Truyen Anh's Claude finished at 01:35 ET (draft PR #211, report `docs/handoff/night_2026-12-11.md`):
 - the claim fix for picked studies, verified live;
