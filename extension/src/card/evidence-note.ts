@@ -3,7 +3,7 @@ import type { Finding } from "../shared/annotation.js";
 export const NOTE_BUTTON_TEXT = "Copy evidence note";
 export const NOTE_COPIED_TEXT = "Copied";
 export const NOTE_FAILED_TEXT = "Copy failed";
-export const NOTE_FOOTER = "Checked with Inline Evidence Highlights. Not medical advice.";
+export const NOTE_FOOTER = "Checked with SourceMark. Not medical advice.";
 
 export type CopyText = (text: string) => Promise<void>;
 

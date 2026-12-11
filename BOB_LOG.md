@@ -3,6 +3,21 @@
 `CLAUDE.md` asks that product code written by Claude be recorded here. IBM Bob's own runs are recorded one
 file per run under `bob_log/` (129 records on `main` at `f49503a`).
 
+## 2026-12-11 — branch `submission/2026-12-11` — written by Claude Code (Anthropic), under D-044 and D-045
+
+**Who asked.** Le Tuan decided the submission morning (D-044) and the new name SourceMark (D-045) on 2026-12-11.
+Truyen Anh's Claude Code session ran task T2b of `prompts/agent_workflow/claude_submission_v1.md` (v1.3) at about
+02:15 ET.
+
+**What Claude changed in product code.** Display strings only, from "Inline Evidence Highlights" to "SourceMark":
+the manifest `name` and `action.default_title`, `MENU_TITLE` in `extension/src/background/service-worker.ts`,
+`NOTE_FOOTER` in `extension/src/card/evidence-note.ts`, the FastAPI title in `backend/app/main.py`, the comment in
+`extension/icons/icon.svg`, and the two tests that pin these strings (`context-menu.test.ts`, `skeleton.test.ts`).
+Outside product code, the footer string that `tools/demo/e2e_check.py` compares with the copied note.
+
+**Tests.** Extension 843 of 843 pass; backend 934 passed, 2 warnings (both run in this session after the change).
+`extension/dist` was rebuilt by the test command.
+
 ## 2026-12-11 — branch `night/claude-2026-12-11` — written by Claude Code (Anthropic), under D-043
 
 **Who asked.** Le Tuan decided the night's plan in D-043 (2026-12-11, on the journal pull request #200) and his Claude

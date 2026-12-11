@@ -56,7 +56,7 @@ test("manifest.json: icons at 16, 32, 48 and 128, and an action with its icon an
   const manifest = JSON.parse(readFileSync(resolve(cwd, "manifest.json"), "utf-8"));
   assert.deepEqual(manifest.icons, { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" });
   assert.deepEqual(manifest.action.default_icon, { "16": "icons/icon16.png", "32": "icons/icon32.png" });
-  assert.equal(manifest.action.default_title, "Inline Evidence Highlights: select text on a post, then press Check");
+  assert.equal(manifest.action.default_title, "SourceMark: select text on a post, then press Check");
   assert.equal(manifest.action.default_popup, undefined, "no popup");
 });
 
