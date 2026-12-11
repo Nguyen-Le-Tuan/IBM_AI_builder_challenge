@@ -1,6 +1,6 @@
-# Submission morning, 2026-12-11: assets, slides, video and project page (v1.2)
+# Submission morning, 2026-12-11: assets, slides, video and project page (v1.3)
 
-Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at about 02:00 ET, and v1.2 (the rename) at about 02:10 ET. It is for a new Claude Code session on Truyen Anh's laptop. The decision is D-044 (Le Tuan, 2026-12-11), on journal pull request #200. It holds for this morning only.
+Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at about 02:00 ET, v1.2 (the rename) at about 02:10 ET, and v1.3 (SourceMark with a capital M; the two-laptop run sheet; the night head-start) at about 02:30 ET. It is for a new Claude Code session on Truyen Anh's laptop. The decision is D-044 (Le Tuan, 2026-12-11), on journal pull request #200. It holds for this morning only.
 
 **The hard end.** Le Tuan publishes the project page by **10:45 ET**, and leaves for a final exam at 11:00. The official deadline is 3:00 PM ET, but nobody will be free after 11:00.
 - Every task below has an end time. At that time, ship what is good; never let one task eat the next.
@@ -13,7 +13,7 @@ Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at
 - the tests, all passing;
 - MOCK screenshots of the new UI in `docs/handoff/night_2026-12-11/`.
 
-**The product's new name is Sourcemark** (D-045, Le Tuan, 2026-12-11). It replaces "Inline Evidence Highlights" everywhere a reader sees it: the extension, the README, the assets, the slides, the video and the page. Records keep the old name: the Journal, `BOB_LOG.md`, `bob_log/`, `docs/demo/` and `docs/handoff/`. The repository and its folders keep their names.
+**The product's new name is SourceMark** (D-045, Le Tuan, 2026-12-11). It replaces "Inline Evidence Highlights" everywhere a reader sees it: the extension, the README, the assets, the slides, the video and the page. Records keep the old name: the Journal, `BOB_LOG.md`, `bob_log/`, `docs/demo/` and `docs/handoff/`. The repository and its folders keep their names.
 
 **Three facts that shape this morning:**
 1. **No desktop computer use.** It is not available on Linux.
@@ -33,19 +33,48 @@ Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at
 
 ---
 
-## Part 1: Le Tuan, 07:30–07:40 ET, at Truyen Anh's laptop
+## Part 1: Le Tuan's run sheet (two laptops)
 
-1. **Download the Drive folder.** In Brave, open the team's Drive folder and choose *Download all*. It runs in the background: about 700 MB, four Bob recordings and the certificates. When it finishes, unzip it into `~/iehl-video/raw/`.
-2. **Plug in the microphone or headset** you will read with. Check that Ubuntu's Sound settings show it as the input.
-3. **Start a new Claude Code session** in `~/IBM-night` (the night's folder), in Auto mode, and paste the kick-off message below.
+Truyen Anh has lent his laptop and is not there. Le Tuan works alone, moving between two laptops:
+- **TA = Truyen Anh's laptop.** It has:
+  - Claude Code, running this plan;
+  - Brave, with the extension and the X and Reddit test accounts;
+  - the backend on `127.0.0.1:8000`;
+  - the microphone.
+
+  Every file is made here.
+- **LT = Le Tuan's laptop.** It has his own Claude session, which merges pull requests and answers questions, and his browser, already signed in to BeMyApp. The page texts are already pasted.
+- **No file crosses between the laptops.** The uploads (YouTube, the page pictures, `slides.pdf`) are made on **TA**, in a Brave **private window** where Le Tuan signs in and then signs out. Footage of real posts never goes into git.
+
+### 1.1 Tonight, before sleep (about 10 minutes; recommended)
+1. **[TA] Power.** Plug in the charger and keep the lid open. The night's settings keep it awake (no sleep, no lock); check that the screen does not lock.
+2. **[TA] Download the Drive folder.** In Brave, open the team's Drive folder and choose *Download all*. About 700 MB lands in `~/Downloads`.
+3. **[TA] Start the night run.** Start a Claude Code session in `~/IBM-night`, in Auto mode, and paste:
 
    ```
-   Run git fetch origin, then read the morning plan in full with: git show origin/prompts/submission-2026-12-11:prompts/agent_workflow/claude_submission_v1.md. Follow Part 2 on its timeline. I am Le Tuan, at this laptop until 10:45 ET; I confirm D-044. Computer use is not available here, so use Claude in Chrome in this Brave only as Part 2 says (X posts only, read-only). Start with 2.2 step 0 now: tell me whether this is X11 or Wayland and how I record the screen for my test.
+   Run git fetch origin, then read the plan in full with: git show origin/prompts/submission-2026-12-11:prompts/agent_workflow/claude_submission_v1.md. I am Le Tuan; I confirm D-044 and D-045 (the product is SourceMark). It is night: run section 2.0, the night head-start, only. Then write ~/iehl-video/STATUS.md and stop. Nobody answers until 07:30 ET. In the morning I will type "Morning: continue".
    ```
-4. **Reload the extension.** Follow the night report's step 2:
-   - `brave://extensions` → reload "Inline Evidence Highlights" (it shows the old name until the rename of T2b is built and reloaded);
-   - pin the new icon;
-   - reload the X and Reddit tabs.
+
+   Wait until it says that 2.0 has started, then go to sleep.
+
+### 1.2 The morning (publish by 10:45 ET at the latest; aim for 10:30)
+
+| ET | Where | Le Tuan does |
+|---|---|---|
+| 07:30 | TA | **Status.** Type `Morning: continue`. Claude reads `~/iehl-video/STATUS.md`, says what is done, and says how to record the screen on this laptop. If no night run happened, do 1.1 now and paste the kick-off in 1.3 instead. |
+| 07:35 | TA | **Reload the extension.** `brave://extensions` → reload the card (it now reads **SourceMark**) → pin it → reload the X and Reddit tabs. Claude checks that the backend is up. |
+| 07:40–08:05 | TA | **The recorded test.** Start the recording (Claude says how). Then run the night report's §9 step 3 slowly, as footage: Brave maximized at 125% zoom, select, pause, Check, wait, hover, and hold each card for 3 s. Stop the recording. Tell Claude "test done", and say go or no-go for PR #211. |
+| 08:05 | LT | **Merge (if go).** Tell your Claude: "Gộp #211". |
+| 08:10–08:30 | TA | **The voice-over.** Claude gives the command. Read the 9 lines: Space records, Space again stops, `n` goes to the next line, `r` records again, `p` plays it back, `q` quits. |
+| 08:30–09:40 | LT | **Free while Claude cuts and edits:**<ul><li>the Drive folder "SkillsBuild certificates" holds **4** PDFs, Lok Sang's included, shared as *Anyone with the link: Viewer*; copy its link;</li><li>check the name "SourceMark" on the Chrome Web Store;</li><li>on BeMyApp, set Project name = **SourceMark**.</li></ul> |
+| 09:40–10:00 | TA | **Review.** Watch the video and page through the slides. Tell Claude exactly what to fix. |
+| 10:00–10:30 | TA, Brave private window | **Upload and publish:**<ol><li>YouTube: upload `~/iehl-video/final/sourcemark.mp4` as **Public**, with the title and description from `final/youtube.txt`; check the link in another private window.</li><li>BeMyApp: the three step images, the two optional images (Issue, Solution), `slides.pdf` under Presentation, the video link and the certificates link; check that all four members are on the team.</li><li>**Publish project.**</li><li>Sign out of Google and BeMyApp, and close the window.</li></ol> |
+| 10:30–10:45 | LT | **Check as a visitor.** Open the page as a visitor. Tell your Claude "Gộp PR submission" (the README, the assets and the rename into `dev`). Done. |
+
+### 1.3 Morning kick-off, only if no night run happened
+```
+Run git fetch origin, then read the plan in full with: git show origin/prompts/submission-2026-12-11:prompts/agent_workflow/claude_submission_v1.md. I am Le Tuan, at this laptop until 10:45 ET; I confirm D-044 and D-045 (the product is SourceMark). Do T2b first, then follow 2.2. Tell me now whether this is X11 or Wayland and how I record the screen for my test.
+```
 
 ---
 
@@ -84,19 +113,58 @@ The rules of `prompts/agent_workflow/claude_overnight_v1.md` §2.2 still hold, w
 9. **Work folder.** Work files go in `~/iehl-video/`, in the subfolders `raw/`, `rec/`, `clips/`, `shots/`, `voice/`, `build/` and `final/`. Only assets, the README, tools and texts are committed.
 10. **Subagents.** Use subagents for work that can run side by side, such as the slides while you edit the video. Never run two jobs that both need Brave or the microphone.
 
-### 2.2 Timeline (ET)
+### 2.0 The night head-start (only when Le Tuan starts you at night, by 1.1)
+Do the work that needs no human, so that the morning only holds what needs Le Tuan.
 
-| When | Claude | Le Tuan | Done when |
+**Not at night:**
+- no live check or search;
+- no Brave and no Claude in Chrome;
+- never stop or restart the backend.
+
+**In this order; each one ends with a commit and push:**
+
+1. **Set up.**
+   - Create `~/iehl-video/` and its subfolders.
+   - If the Drive zip(s) are in `~/Downloads`, unzip them into `~/iehl-video/raw/`. If the download is still running, come back to it after T3.
+   - Cut `submission/2026-12-11` (2.1.1), and open its draft pull request early.
+2. **T2b, the rename.** Run the tests and rebuild `extension/dist`. Brave picks up the new build only when Le Tuan reloads it at 07:35.
+3. **T2, the assets and the README.**
+4. **T3, the teleprompter.** Test the screen with a dry run (`--no-record`). Make one 1-second test recording only if `pw-record` or `arecord` finds an input, and delete it afterwards.
+5. **T1, the Bob clips,** from `raw/`.
+6. **T5, the slides, in draft.** Use the night's MOCK screenshots (`docs/handoff/night_2026-12-11/`) as placeholders, each named in a list `final/swap-list.txt`. Make every slide final except the real stills, which come in the morning from T4.
+7. **T7, prepared.**
+   - Render `video-title.png`, `video-end.png`, block 2's animated words and block 8's drawings as clips.
+   - Write `~/iehl-video/build/assemble.sh`. It takes the voice takes and the scene clips and renders the MP4 with subtitles. Test it end to end with silent placeholder audio of each block's target length and the placeholder footage.
+   - Write `final/youtube.txt`:
+     - **the title:** "SourceMark: see what the source really says before you share";
+     - **the description:** four short lines in the pitch style, with the D-037 line and the four names.
+8. **STATUS.md.** Write `~/iehl-video/STATUS.md`:
+   - what is done, with paths;
+   - what is left for the morning;
+   - anything Le Tuan must know first.
+
+   Then stop. Do not start any morning step.
+
+When Le Tuan types "Morning: continue":
+1. Run `git fetch`, and read this plan again (it may have changed) and `STATUS.md`.
+2. Tell him in three lines what is ready.
+3. Then do 2.2 step 0: check the backend with `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/openapi.json`, and tell him how to record.
+
+
+### 2.2 Timeline (ET), matching Le Tuan's run sheet (1.2)
+Any task that 2.0 already finished is skipped. Without a night run, do T2b first (Le Tuan reloads the extension after it), then T2 and T3 while he tests.
+
+| When | Claude | Le Tuan (where) | Done when |
 |---|---|---|---|
-| **0.** 07:40 | Run `echo $XDG_SESSION_TYPE` and tell Le Tuan how to record (T4) | Starts the screen recording | the recording runs |
-| 07:40–08:05 | **T2** assets and README; **T3** teleprompter | **The recorded test:** the night report's §9 step 3, slowly, as footage | Le Tuan says go or no-go on PR #211 |
-| 08:05 | — | If go: merges PR #211 into `dev`. Checks that `~/iehl-video/raw/` is unzipped | — |
-| 08:05–08:35 | **T1** Bob clips; **T4** cut the footage and stills | **The voice-over** with T3 (needs only the script) | the takes in `voice/` |
-| 08:35–09:05 | **T5** slides (subagent) | Free: check that Lok Sang's certificate is in Drive | `final/slides.pdf` |
-| 08:35–09:50 | **T7** the video | — | `final/inline-evidence-highlights.mp4` |
-| 09:05–09:15 | **T6** the page pictures | — | three step stills and the banner |
-| 09:50–10:10 | Fix what Le Tuan names | Reviews the video and the slides | the final files |
-| 10:10–10:45 | Stand by | YouTube (Public), merges, the page, **Publish** | published |
+| **0.** 07:30–07:40 | Status; backend check; explain the recorder (T4 step 0); start it if this is X11 | reads the status, reloads the extension (TA) | the recording runs |
+| 07:40–08:05 | Whatever 2.0 left; else wait quietly (no live calls of your own) | the recorded test (TA) | "test done", and go or no-go on #211 |
+| 08:05–08:10 | Stop the recorder; give the teleprompter command | merges #211 (LT) | — |
+| 08:10–08:30 | **T4:** find the takes in the recording | the voice-over (TA) | the takes in `voice/` |
+| 08:30–09:40 | `--finish` on the takes. **T4** cuts and stills, **T6** pictures, **T5** final stills swapped in (subagent), **T7** the edit with the real voice | free (LT) | `final/sourcemark.mp4`, `final/slides.pdf`, the page pictures |
+| 09:40–10:00 | Fix what Le Tuan names | review (TA) | the final files |
+| 10:00–10:30 | Stand by; answer upload questions | uploads and **Publish** (TA, private window) | published |
+
+The hand-over of 2.3 happens at 09:40, in the chat on TA.
 
 #### T1. The Bob clips (from `~/iehl-video/raw/`)
 - **Cut the waiting.** Lok Sang's new recording is long because of long waits for GitHub checks.
@@ -121,13 +189,13 @@ Scale the icon exactly; do not redraw it.
 **The banner.** In `hero()`, keep the layout of today's 1280×410 banner exactly: the logo tile and the kicker, the title, the subtitle, the five legend chips, the credits line, and the mock post with its card. Change only:
 - **the logo tile:** the new mark;
 - **the navy background constant:** Ink `#1B2559`, if it differs;
-- **the title:** "Sourcemark" in place of "Inline Evidence Highlights", same font and size or larger; the logo's caption also reads "SOURCEMARK";
+- **the title:** "SourceMark" in place of "Inline Evidence Highlights", same font and size or larger; the logo's caption also reads "SOURCEMARK";
 - **the subtitle:** "See exactly where a post drifts from its source, with the evidence one hover away.";
 - **the credits line:** "Tuan Nguyen · Truyen Anh Thach · Lok Sang Cheung · Brian Chin — IBM AI Builders Challenge, North America 2026" (shrink the size until it fits);
 - **the legend chips:** keep the five highlight colours as they are.
 
 **Two new frames for the video,** at 1920×1080 in the same style (Ink ground, the logo, the white title, a muted line):
-- `assets/video-title.png`: "Sourcemark" and "See what the source really says, before you share.";
+- `assets/video-title.png`: "SourceMark" and "See what the source really says, before you share.";
 - `assets/video-end.png`: the logo, the four names, and "IBM AI Builders Challenge · North America 2026".
 
 **Render and check:**
@@ -136,33 +204,33 @@ Scale the icon exactly; do not redraw it.
 
 **The README.** Replace the part above the first technical section:
 - the banner;
-- the title "# Sourcemark" and the tagline;
+- the title "# SourceMark" and the tagline;
 - one warm paragraph (adapt "About" from `docs/submission/project_page_final.md`);
 - "Try it": load `extension/dist` unpacked, then run the backend;
 - "Built with IBM Bob": two sentences and links to `BOB_LOG.md` and `bob_log/`.
 
 Keep the rest. Commit, push, and open the draft pull request.
 
-#### T2b. The rename to Sourcemark in the product (D-045; about 10 minutes, with tests)
+#### T2b. The rename to SourceMark in the product (D-045; about 10 minutes, with tests)
 This is the one product-code change of the morning that is allowed besides a named P0. Change only these display strings:
 
 | File | Today | New |
 |---|---|---|
-| `extension/manifest.json` | `"name": "Inline Evidence Highlights"` | `"name": "Sourcemark"` |
-| `extension/manifest.json` | `default_title` "Inline Evidence Highlights: select text on a post, then press Check" | "Sourcemark: select text on a post, then press Check" |
-| `extension/src/background/service-worker.ts` | `MENU_TITLE` "Check with Inline Evidence Highlights" | "Check with Sourcemark" |
-| `extension/src/card/evidence-note.ts` | `NOTE_FOOTER` "Checked with Inline Evidence Highlights. …" | "Checked with Sourcemark. …" (keep the rest of the sentence) |
-| `backend/app/main.py` | `FastAPI(title="Inline Evidence Highlights API")` | `"Sourcemark API"` |
-| `extension/icons/icon.svg` | the comment line | "Sourcemark: a highlighted line of text…" |
+| `extension/manifest.json` | `"name": "Inline Evidence Highlights"` | `"name": "SourceMark"` |
+| `extension/manifest.json` | `default_title` "Inline Evidence Highlights: select text on a post, then press Check" | "SourceMark: select text on a post, then press Check" |
+| `extension/src/background/service-worker.ts` | `MENU_TITLE` "Check with Inline Evidence Highlights" | "Check with SourceMark" |
+| `extension/src/card/evidence-note.ts` | `NOTE_FOOTER` "Checked with Inline Evidence Highlights. …" | "Checked with SourceMark. …" (keep the rest of the sentence) |
+| `backend/app/main.py` | `FastAPI(title="Inline Evidence Highlights API")` | `"SourceMark API"` |
+| `extension/icons/icon.svg` | the comment line | "SourceMark: a highlighted line of text…" |
 
 - **Tests.** Update the tests that pin these strings: `context-menu.test.ts`, `skeleton.test.ts`, and any other that `git grep -n 'Inline Evidence Highlights' -- extension backend` finds.
 - **Demo tools.** In `tools/demo/` (`e2e_check.py`, `record_demo.py`, `iehl.py`, `narration.json`), change a string only where it matches the extension by its manifest name. Leave the comments alone.
 - **Run** the extension and backend suites. Rebuild `extension/dist`.
-- **Commit:** "Rename the product to Sourcemark in its display strings (D-045)".
-- **Tell Le Tuan to reload the extension in Brave before his recorded test.** If T2b is not done by 07:45, he records with the old build. The footage then shows no name, except in the right-click menu, which the takes do not show.
+- **Commit:** "Rename the product to SourceMark in its display strings (D-045)".
+- **Tell Le Tuan to reload the extension in Brave before his recorded test.** If T2b is not done by 07:35, he records with the old build. The footage then shows no name, except in the right-click menu, which the takes do not show.
 
 #### T3. The teleprompter recorder (`tools/video/teleprompter.py`)
-A terminal tool that Le Tuan runs to read and record the voice-over one line at a time. Build it first in T2's slot: Le Tuan needs it at 08:05.
+A terminal tool that Le Tuan runs to read and record the voice-over one line at a time. Le Tuan needs it at 08:10. Add a `--no-record` flag for a dry run of the screen and keys.
 
 **Run:**
 ```
@@ -247,7 +315,7 @@ python3 tools/video/teleprompter.py --script docs/submission/video_script_final.
 |---|---|---|
 | 1 | Title | the banner |
 | 2 | The problem: words shift between the study and the feed | a simple drawing: "linked to" → "causes", "in mice" fading |
-| 3 | Meet Sourcemark | the toolbar on a real post |
+| 3 | Meet SourceMark | the toolbar on a real post |
 | 4 | How it works, in three steps | three stills |
 | 5 | The evidence card | a close-up |
 | 6 | No link? It finds the study | the panel |
@@ -275,7 +343,7 @@ The texts in `project_page_final.md` fit these limits.
 
 `docs/submission/project_page_final.md` is already pasted. Change it only if a fact changed, and tell Le Tuan exactly which field to update.
 
-#### T7. The video (`~/iehl-video/final/inline-evidence-highlights.mp4`)
+#### T7. The video (`~/iehl-video/final/sourcemark.mp4`)
 **Assemble** it with ffmpeg in the order of §2.4. Le Tuan's `NN_final.wav` takes set each scene's length. Add:
 - burned-in subtitles of the spoken words, in a clean sans font, white on a translucent Ink bar;
 - `assets/video-title.png` and `assets/video-end.png`;
@@ -293,7 +361,7 @@ The texts in `project_page_final.md` fit these limits.
 
 **Export:** 1080p, H.264 and AAC. Give Le Tuan the path and a one-line list of the scenes with their times.
 
-### 2.3 Hand-over to Le Tuan (by 09:50; final files by 10:10)
+### 2.3 Hand-over to Le Tuan (by 09:40; final files by 10:00)
 In the chat, give him:
 - the paths of `slides.pdf`, the MP4, and the four page pictures;
 - the draft pull request's link, with its body updated: what changed, the authorship line, "merge after #211".
@@ -317,12 +385,12 @@ You may change a word so that it fits the real footage, but keep the tone. Each 
 |---|---|---|---|
 | 1 | 0:00–0:15 | A familiar feed; a shared post that cites "a study" | We've all seen it. Someone we trust shares a post: "Scientists say…" It sounds convincing. It even links to a study. But there's a quiet question nobody has time to ask: does the study really say that? |
 | 2 | 0:15–0:30 | Words shift on screen: "linked to" becomes "causes"; "in mice" fades away | Somewhere between the lab and your feed, words shift. "Linked to" becomes "causes." "In mice" quietly disappears. Often not on purpose, but it changes what people believe, and what they pass on. |
-| 3 | 0:30–0:42 | `video-title.png`, then the banner | Meet Sourcemark: a small, friendly helper that lives in your browser and reads the source for you. |
+| 3 | 0:30–0:42 | `video-title.png`, then the banner | Meet SourceMark: a small, friendly helper that lives in your browser and reads the source for you. |
 | 4 | 0:42–1:20 | Take A: select → Check → highlights → hover → card → Open evidence | It couldn't be simpler. Highlight the words of any post, and press Check. In a moment, the exact phrases that drift from the source light up in gentle colors, each with its own meaning. Rest your mouse on one, and the evidence opens right there: what the post says, side by side with what the source truly says. No lectures. No verdicts. Just both sides, so you can decide. |
 | 5 | 1:20–1:45 | Take B: a post with no link → the panel → pick → highlights | And when a post shares no link at all? It goes looking for you. It searches published research, shows you the studies that fit, and once you choose one, it compares the post with that study's own summary. |
 | 6 | 1:45–2:00 | A card; a small lock | It's honest about what it knows. If it can't read a source, it simply tells you, instead of guessing. And it's respectful: it looks only at the words you choose, and never keeps them. |
 | 7 | 2:00–2:25 | The four Bob clips (T1) → a pull request with PASS | Behind the scenes, this was built with IBM Bob. Each of us worked alongside our own Bob, handing it one careful task at a time. Bob wrote the code and tested it, and every change was reviewed before it joined the product. A team of four, working like a much larger one. |
 | 8 | 2:25–2:48 | Simple drawings: a news article, a newsletter, video captions, a family chat, a classroom | And this is only the beginning. Imagine the same quiet check on news articles, newsletters and video captions, in any language. For a teacher preparing a lesson, a reporter on deadline, a clinic answering patients' questions, or a parent about to forward a message to the family chat. One click, and the source speaks for itself. |
-| 9 | 2:48–3:00 | `video-end.png` | Sourcemark. See what the source really says, before you share. |
+| 9 | 2:48–3:00 | `video-end.png` | SourceMark. See what the source really says, before you share. |
 
 If it runs long, cut "A team of four, working like a much larger one." first, then "Often not on purpose".

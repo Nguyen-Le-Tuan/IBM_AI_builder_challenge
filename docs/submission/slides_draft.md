@@ -1,5 +1,7 @@
 # Presentation slides: draft v2 (2026-11-30)
 
+> **Superseded on 2026-12-11** by the slides of T5 in `prompts/agent_workflow/claude_submission_v1.md`. The product is now named SourceMark (D-045). This draft is kept as a record; its figures are as of Nov 29–30.
+
 > **Internal header: delete before building the deck.**
 > - **Who wrote it.** Le Tuan's Claude session wrote this draft from the same sources as `project_page_draft.md`. Like the page, v2 fixes what the fact-check of v1 found.
 > - **What each slide has:** the text that goes on the slide, and speaker notes.

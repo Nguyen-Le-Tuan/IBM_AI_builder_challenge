@@ -1,5 +1,7 @@
 # Project page: draft v2 (2026-11-30)
 
+> **Superseded on 2026-12-11** by `docs/submission/project_page_final.md`. The product is now named SourceMark (D-045). This draft is kept as a record; its figures are as of Nov 29–30.
+
 > **Internal header: delete before publishing.**
 > - **Who wrote it.** Le Tuan's Claude session wrote this draft from `Journal.md`, the code on `dev`, `bob_log/`, GitHub, and `docs/demo/e2e_report_2026-11-29.md`. A separate Claude session then fact-checked v1 against those sources, and v2 fixes what it found.
 > - **Pinned numbers.** Every number is pinned to **`dev` at `6603a68` (Nov 29)**. Refresh them, or keep the pin, when you publish.

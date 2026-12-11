@@ -11,7 +11,7 @@ These are the texts for the BeMyApp project page, one section of this file for e
 ---
 
 ## Project name
-Sourcemark
+SourceMark
 
 *(D-045. It was "Inline Evidence Highlights" until 2026-12-11.)*
 
