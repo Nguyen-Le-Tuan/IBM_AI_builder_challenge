@@ -84,9 +84,9 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | Deployment | `OPEN` | Single small backend container. Host not chosen. |
 | Eligibility (F-1) | `OPEN` | Le Tuan is emailing BeMyApp (drafted 2026-10-31). Each member must confirm their own eligibility. |
 | Product code before Bob access | `RECOMMENDED` | Do not write any (see §3). |
-| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze is reopened** (D-035, 2026-12-02); the new freeze date is `OPEN`. The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
+| Build progress | `VERIFIED` 2026-12-01 (`dev` frozen at 3f6084a; `main` at dd258ba) | Backend, extension and fixture are built. IBM Bob wrote them in the worker loops; `bob_log/` holds one record per run. Since the reopened freeze (D-032 to D-034), `dev` also has T69 (result line), T70 (post p12, missing source), T71 (optional Ollama provider), T72 (post p13, 70 vs 7 percent) and T75 (backend Dockerfile). Granite Guardian (T73, T74) was not built. PR #158 brings `dev` into `main`. The held-out set and the §11 evaluation have not run, as far as this Journal records. **The feature freeze was reached at 13:54 ET on 2026-12-10**, when #184 was merged and source search was turned on (`dev` at 4a2e055; D-042 (b)). Since then only `fix` issues and PRs are allowed. **From 00:00 ET on Dec 11 all agent loops are stopped (D-043).** Claude Code on Truyen Anh's laptop does the remaining fixes and the UI polish on `night/claude-2026-12-11`, and Le Tuan tests the result at 07:30 ET. Earlier latest times: 12:00 ET Dec 10 (D-041), 23:59 ET Dec 9 (D-040) and 12:00 ET Dec 9 (D-038). **The deadline is Friday, Dec 11, 3:00 PM ET** (D-042 (a)). The deadline is Dec 10, 5:00 PM ET. A night branch written by Claude, `night/claude-2026-12-01` (PR #160), is not merged. |
 | Scope re-assessment | `RECOMMENDED` 2026-11-12 (Claude) | Keep the direction. Commit to an IBM stack, move the "lost at which hop" scene and an evidence note into the demo's critical path, and slim the evaluation. **Not agreed by the team.** Full proposal in §15 (2026-11-12). |
-| Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. |
+| Bob trial allowance | Reported 2026-11-15 (Le Tuan) | **50 Bobcoins per member**, as Le Tuan listed the team's accounts. First measurement (Le Tuan, Bob Shell 2.1.0): the prompt "Can you read all the current project now?" used 53.1k of 270k context tokens and cost **0.306 Bobcoin**. The cost of a real coding task is not measured yet. On 2026-12-09 Le Tuan reported that his trial has expired, so he has no Bobcoins left. |
 | Agent workflow | `DECIDED` in outline (D-012); details `RECOMMENDED` | IBM Bob is the coding worker only; Claude (Truyen Anh's Max plan) reviews and coordinates. Rules in `AGENTS.md`, humans' checklist in `HUMAN.md`, loops in `tools/agents/`. All four members signed `HUMAN.md` section 10 on 2026-11-15 (typed in Le Tuan's copy). Issues are designed and approved by the B2 planner (D-014). Nothing has run live yet. |
 | Repo visibility | `DECIDED` 2026-11-15 (D-015) | The GitHub repo is **private** again (`VERIFIED` with `gh` after the change). It was public until 2026-11-15 with the frozen Reddit pilot files under `data/r1/` tracked, which did not meet D-006 (a). History was not rewritten. |
 
@@ -131,7 +131,14 @@ On 2026-10-31, Le Tuan endorsed the overall plan in §5–§12 as the working di
 | D-035 | 2026-12-02 | **The deadline is December 10, 2026, 5:00 PM ET, and the feature freeze is reopened.**<br>**(a) The deadline** is `VERIFIED` (2026-12-01, Le Tuan's Claude session):<br>• the current Official Rules, §4 ("ends on December 10, 2026") and §5 ("All entries must be received by 5:00 PM Eastern Time (ET) on December 10");<br>• the Event Page ("December 10, 2026 at 5:00 PM EST").<br>The December 2 date in §3 came from an older rules PDF that the page still links in its body. §3 is updated.<br>**(b) The freeze is reopened.** Le Tuan decided it in his Claude session on 2026-12-02 ("Yes, reopen"), for a recorded session in which all four lanes run IBM Bob on issues written by Le Tuan's session, with Truyen Anh's reviewer loop.<br>• The planner, or Le Tuan's session in its place (as D-033 (c)), may approve issues without `fix` for rows a member names on #2 for D-035.<br>• The new freeze date is `OPEN`. Claude recommends the end of Dec 8 ET, which leaves two days for the video and the project page.<br>**(c) Not decided by this row:** whether any of the Claude-written night branch `night/claude-2026-12-01` (PR #160) is merged, or rebuilt by Bob from it. See §15, 2026-12-02. | Le Tuan | `DECIDED` |
 | D-036 | 2026-12-02 | **The Claude-written night branch is accepted, and the rules it broke are relaxed.** Le Tuan decided this in his Claude session, after reading the review of PR #160: "merge it, and I allow the rules that Truyen Anh's Claude broke; update and relax them so that what Claude did is legitimate". He also set a principle: rules must not limit the project's chance to win.<br>**(a) PR #160 is merged into `dev`** (03c671e, by Le Tuan's account at his request). Its product decisions are accepted:<br>• the backend may say `supported`, which brings Mint;<br>• an unverified quote is repaired where the words exist;<br>• "Checking…" names its stage, which supersedes D-028 (a);<br>• Coral needs a confirmed different number;<br>• Lavender follows the source's date;<br>• background checks are allowed, off by default.<br>**(b) Claude may write product code when a team member asks.** Every such change is recorded in `BOB_LOG.md` the same day and labelled in its commits. IBM Bob stays the main author, because the competition requires "developed primarily using IBM Bob". The project page says which parts Claude wrote.<br>**(c) A Claude session may open public web pages, social platforms included, when a team member asks**, to test or demo the product.<br>• Not allowed: bulk scraping, platform APIs, logging in with a member's personal account, and posting.<br>• A CAPTCHA or bot check is never solved or worked around.<br>• D-006 (a), the frozen Reddit pilot data, stays.<br>• IBM Bob workers keep the old rule (`AGENTS.md` §2.9).<br>**(d) Public pages that a member selects** may be checked through the configured provider for tests and demos. This supersedes D-016 (d).<br>**(e) A team member may merge into `dev` by hand.** Then they close the PR's issue at once, so that no worker resumes it.<br>**(f) Principle: the rules serve the project.** When a rule would block something that clearly helps the project win, an agent does not just refuse. It names the rule and asks Le Tuan to review it. Le Tuan decides, and the Journal records the change.<br>**(g) Still binding, because they are not the team's to relax:**<br>• the competition rules: "developed primarily using IBM Bob", English, the deadline, and §10 (only materials clear of third-party rights). Showing a real person's post in the submission therefore needs Le Tuan's review first;<br>• the terms of Groq and of the platforms;<br>• no secrets in the repo. | Le Tuan | `DECIDED` |
 | D-037 | 2026-12-05 | **Real posts: the product is tested on X and Reddit, and a real Reddit post may be shown in the submission video.** Le Tuan decided this in his Claude session.<br>• Asked whether a real person's Reddit post may be shown in the video, after the §10 point of D-036 (g), he answered "Có" (yes).<br>• He then said that testing on X and Reddit is mandatory, and that the fictional fixture alone is not enough.<br>**(a)** Before the video, the extension is tested on real posts on X and on Reddit, in real Google Chrome, by members signed in with their own accounts. An agent never signs in with a member's account (D-036 (c)).<br>**(b)** A real Reddit post may appear in the video and on the project page. Le Tuan accepted the rules §10 risk.<br>• Keep the poster's name and avatar out of the frame.<br>• Say on screen that the result is an automated comparison with one source, not a verdict on the post or its author.<br>• Showing an X post is treated the same way unless Le Tuan says otherwise.<br>**(c)** Real posts and their linked pages may go through the configured provider (D-036 (d)). The backend still stores no post text (D-006 (e)). | Le Tuan | `DECIDED` |
-| D-038 | 2026-12-08 | **Source search for posts without a link goes into the Dec 10 build as a narrow slice. The feature freeze is 12:00 ET on Wednesday, Dec 9.**<br><br>**How it was decided.** Le Tuan decided it in his Claude session on 2026-12-08, after all four members reported their Bobcoins from Bob Shell `/status`: Le Tuan 7.82, Lok Sang 31, Truyen Anh 7, Brian 15. That makes about 61 in all, above the ~36 the plan needs. His words were "Bắt đầu chia việc đi" ("start dividing the work") and, for the freeze, "Yes, noon Dec 9". This accepts the plan his session proposed on 2026-12-06. The design is `docs/research/source_discovery_2026-12-06.md` (PR #163): §3, and the must-haves of §5.<br><br>**(a) Scope.**<br>• Only the must-haves: the contract H0 (PR #165, merged into `dev` on 2026-12-08) and fifteen lane issues: #170 to #176 and #178 in A1, #179 to #184 in B1, and #177 in D1. The rows are named on #2.<br>• All of it sits behind a start-up flag that only the last B1 issue turns on.<br>• The four fixes from the real-page test (D-037), #166 to #169, run first.<br>• If the last A1, B1 and D1 issues are not on `dev` by the freeze, the build ships without the feature, and the paste prompt stays as today.<br>• This sets the freeze date that D-035 (b) left `OPEN`.<br>• Le Tuan waived the planner's limits for these nineteen issues (`prompts/agent_workflow/planner_b2.md` §6: at most 3 approved issues waiting per lane, at most 12 open approved issues in total), so they could all be approved on Dec 8. His words were "Duyệt nốt 12" ("approve the remaining 12"). The `Blocked by:` lines keep the order.<br><br>**(b) A source the reader picks may be compared and shown,** although the post never linked it. It is a distinct kind of evidence:<br>• an origin line instead of a chain;<br>• never `post_link`;<br>• never picked automatically.<br>The contract edge is `{"from": "reader", "basis": "search_pick"}`. This extends:<br>• Journal §0 ("only along links we can actually observe");<br>• D-018 (d). That rule said: no link → the paste prompt. Now: no link → search and pick, with the paste prompt as the fallback.<br><br>**(c) Query words go to OpenAlex,** a new third party: 3 to 8 words derived from the selected text, never the full post. We log and store none of them. The README's privacy line names OpenAlex. This relaxes D-006 for this purpose only.<br><br>**(d) The search API is OpenAlex,** for both search and the DOI lookup. §1 "Search API" was `OPEN`. The content class widens to "posts that cite a study, with or without a link".<br><br>**(e) The contract** was drafted by Le Tuan's Claude session (D-036 (b)) and approved and merged by Le Tuan.<br><br>**(f) The OpenAlex key** is optional. Le Tuan registers a free key himself and keeps it only in `backend/.env`.<br><br>**(g) The search starts automatically** when Check finds no link. There is no extra button.<br><br>**(h) Not in this slice:**<br>• the report's two-sentence quote cap, because it would leave findings with an empty quote, which the card cannot show;<br>• PubMed and PMC full text;<br>• the news-article hop;<br>• libkey.io links;<br>• library logins. | Le Tuan | `DECIDED` |
+| D-038 | 2026-12-08 | **Source search for posts without a link goes into the Dec 10 build as a narrow slice. The feature freeze is 12:00 ET on Wednesday, Dec 9.**<br><br>**How it was decided.** Le Tuan decided it in his Claude session on 2026-12-08, after all four members reported their Bobcoins from Bob Shell `/status`: Le Tuan 7.82, Lok Sang 31, Truyen Anh 7, Brian 15. That makes about 61 in all, above the ~36 the plan needs. His words were "Bắt đầu chia việc đi" ("start dividing the work") and, for the freeze, "Yes, noon Dec 9". This accepts the plan his session proposed on 2026-12-06. The design is `docs/research/source_discovery_2026-12-06.md` (PR #163): §3, and the must-haves of §5.<br><br>**(a) Scope.**<br>• Only the must-haves: the contract H0 (PR #165, merged into `dev` on 2026-12-08) and fifteen lane issues: #170 to #176 and #178 in A1, #179 to #184 in B1, and #177 in D1. The rows are named on #2.<br>• All of it sits behind a start-up flag that only the last B1 issue turns on.<br>• The four fixes from the real-page test (D-037), #166 to #169, run first.<br>• If the last A1, B1 and D1 issues are not on `dev` by the freeze, the build ships without the feature, and the paste prompt stays as today.<br>• This sets the freeze date that D-035 (b) left `OPEN`.<br>• Le Tuan waived the planner's limits for these nineteen issues (`prompts/agent_workflow/planner_b2.md` §6: at most 3 approved issues waiting per lane, at most 12 open approved issues in total), so they could all be approved on Dec 8. His words were "Duyệt nốt 12" ("approve the remaining 12"). The `Blocked by:` lines keep the order.<br><br>**(b) A source the reader picks may be compared and shown,** although the post never linked it. It is a distinct kind of evidence:<br>• an origin line instead of a chain;<br>• never `post_link`;<br>• never picked automatically.<br>The contract edge is `{"from": "reader", "basis": "search_pick"}`. This extends:<br>• Journal §0 ("only along links we can actually observe");<br>• D-018 (d). That rule said: no link → the paste prompt. Now: no link → search and pick, with the paste prompt as the fallback.<br><br>**(c) Query words go to OpenAlex,** a new third party: 3 to 8 words derived from the selected text, never the full post. We log and store none of them. The README's privacy line names OpenAlex. This relaxes D-006 for this purpose only.<br><br>**(d) The search API is OpenAlex,** for both search and the DOI lookup. §1 "Search API" was `OPEN`. The content class widens to "posts that cite a study, with or without a link".<br><br>**(e) The contract** was drafted by Le Tuan's Claude session (D-036 (b)) and approved and merged by Le Tuan.<br><br>**(f) The OpenAlex key** is optional. Le Tuan registers a free key himself and keeps it only in `backend/.env`.<br><br>**(g) The search starts automatically** when Check finds no link. There is no extra button.<br><br>**(h) Not in this slice:**<br>• the report's two-sentence quote cap, because it would leave findings with an empty quote, which the card cannot show;<br>• PubMed and PMC full text;<br>• the news-article hop;<br>• libkey.io links;<br>• library logins. | Le Tuan | `DECIDED`; its freeze date `SUPERSEDED by D-040` |
+| D-039 | 2026-12-09 | **The run limit per issue is `MAX_ATTEMPTS` (four), and a run number alone never blocks a passing PR. Three PRs that only the old three-run rule held back are merged into `dev` by hand.** Le Tuan decided this in his Claude session after its night workflow check ("Gộp + sửa luật", "merge and fix the rule"). It answers the run-limit question in the 2026-12-08 entry (D-036 (f)).<br>**(a) The rule,** `AGENTS.md` §4 on `dev` (PR #199):<br>• three failed review rounds on one PR still end in `needs-human`;<br>• the worker loop parks an issue after `MAX_ATTEMPTS` Bob runs (four, `tools/agents/config.sh`) that did not get it through review;<br>• a run number alone is never a reason for `NEEDS-HUMAN`.<br>`config.sh` is unchanged, since every laptop has local edits in it. `HUMAN.md` §11 records the change. It reaches `main` with the next `dev` → `main` PR.<br>**(b) Hand merges into `dev` (D-036 (e)),** from Le Tuan's account through his session, at 09:56 ET: #197 (T80, issue #170), #198 (T81, #171) and #192 (T86a, #180). Their issues were closed at once. The reviewer had marked each `NEEDS-HUMAN` for its run number alone.<br>**(c) An accepted gap in #198.** Its two failing-searcher tests do not assert the logger name `app.sources`; the code does log there. It was not fixed.<br>**Why:** lane A1 held two open PRs (`MAX_OPEN_PRS=2`), so it could start none of its six remaining issues, and B1's #181 waited for #180. The freeze is 12:00 ET on Dec 9 (D-038). | Le Tuan | `DECIDED` |
+| D-040 | 2026-12-09 | **The feature freeze moves from 12:00 ET to the end of the source-search slice, and at the latest 23:59 ET on Dec 9.** Le Tuan decided this in his Claude session at about 11:15 ET: "dời freeze cho tới khi xong hết, miễn trong ngày hôm nay" ("move the freeze until everything is done, as long as it is within today").<br>**(a)** The freeze comes when #184 (T91, which turns the feature on) is merged into `dev`, or at 23:59 ET on 2026-12-09 (2026-12-10T04:59Z), whichever comes first. Until then, the issues that D-038 (a) named run as approved. This decision adds no row.<br>**(b)** If #184 is not on `dev` by 23:59 ET, the build ships without the feature, and the paste prompt stays (D-038 (a), unchanged).<br>**(c) Why:** at 10:07 ET the A1 loop had claimed nothing since the merges of D-039 (b). Six A1 issues were left (#172 to #176, #178), then #184; they could not be done by noon.<br>**(d) Unchanged:** the deadline, Dec 10, 5:00 PM ET (D-035). The video and the project page get the time between the freeze and the deadline. | Le Tuan | `DECIDED`; its latest time `SUPERSEDED by D-041` |
+| D-041 | 2026-12-09 | **The feature freeze may wait until 12:00 ET on Thursday, Dec 10, after the IBM Bob outage.** Le Tuan decided this in his Claude session at about 11:40 ET ("hãy dời freeze cho tới 12h trưa mai", "move the freeze to noon tomorrow"), after he received an organizers' message.<br>**(a) The freeze** comes when #184 (T91) is merged into `dev`, or at 12:00 ET on 2026-12-10 (17:00Z), whichever comes first. The rest of D-040 stands.<br>**(b) The message, as Le Tuan pasted it:**<br>• IBM Bob's US instance is restored after an outage;<br>• Bob Shell needs new API keys, since keys issued before the disruption no longer work;<br>• the submission deadline is extended to Friday, Dec 11, 12 PM PT / 3 PM ET.<br>**(c) The extension is not `VERIFIED`.** The event page, read at about 11:40 ET, shows no December deadline: it describes a July to September 2026 challenge. The rules PDF it links could not be read as text. Until the extension is confirmed in writing (the official rules or an organizer email), the deadline of record stays Dec 10, 5:00 PM ET (D-035). A freeze at noon on Dec 10 would then leave five hours for the video and the project page.<br>**(d) The outage explains lane A1.** Its loop on Lok Sang's laptop claimed #172 at 11:23 ET, and Bob stopped at once with a quota or sign-in error. Each member who runs Bob Shell creates a new key and puts it where the loop reads it. Key setup is human-only (`CLAUDE.md`). | Le Tuan | `DECIDED`; its latest time `SUPERSEDED by D-042` |
+| D-042 | 2026-12-10 | **The deadline is Friday, Dec 11, 3:00 PM ET, and the feature freeze moves to tonight.** Le Tuan decided this in his Claude session at about 10:15 ET on Dec 10. He answered "Đã xác nhận" ("confirmed") when the session asked whether the extension had been confirmed in writing.<br>**(a) The deadline:** Friday 2026-12-11, 12 PM PT / 3:00 PM ET, as in the organizers' message of D-041 (b). Le Tuan confirmed it in writing; the document is not linked here, and Claude has not seen it. It replaces D-035's Dec 10, 5:00 PM ET for planning.<br>**(b) The freeze** comes when #184 (T91) is merged into `dev`, or at 23:59 ET on 2026-12-10, whichever comes first. The session had proposed "tonight"; the exact 23:59 ET is its reading, which Le Tuan may change. If #184 is not on `dev` by then, the build ships without the feature (D-038 (a)).<br>**(c) Who writes the code.** IBM Bob first: Lok Sang's A1 loop ran #174 at 20:16 ET on Dec 9.<br>• #172 is still parked. Lok Sang sets its attempt count on his laptop to 0 before anyone removes `needs-human`; otherwise his loop parks it again at once.<br>• The Claude backup (`prompts/agent_workflow/claude_backup_worker_v1.md`, PR #203) starts only with its own row.<br>• `RECOMMENDED` (Claude): if #172 is not merged by 16:00 ET, Le Tuan decides then whether to start it.<br>**(d) Why:** #172 has been parked since 12:56 ET on Dec 9, so the five issues behind it waited all night. At 10:11 ET six issues were left, five of them in a chain: about 1.5 to 2.5 hours of work, which cannot finish by noon. | Le Tuan | `DECIDED`; (c)'s 16:00 ET `RECOMMENDED` |
+| D-043 | 2026-12-11 | **All agent loops stop. Tonight Claude Code on Truyen Anh's laptop makes the remaining fixes and the UI polish on one night branch, and tests the extension itself. Le Tuan tests the result on that laptop at 07:30 ET.** Le Tuan decided this in his Claude session at about 00:00 ET on Dec 11, after his real-page test found that a check against a picked study gave 0 claims (§15).<br>**(a) The loops.**<br>• The IBM Bob worker loops (A1 Lok Sang, B1 Brian, C1 and D1 Le Tuan) and Truyen Anh's reviewer loop stop.<br>• Lok Sang and Brian were asleep, so their loops may still poll GitHub. To make sure they find no work, Le Tuan's session removed `approved` from #148 and #150, the only issues a loop could still take.<br>• `approved` is added again only on Le Tuan's word.<br>**(b) The night branch.** Truyen Anh's Claude Code works on `night/claude-2026-12-11` by `prompts/agent_workflow/claude_overnight_v1.md`, which Le Tuan's session wrote. The work:<br>• the fix for claims when the reader picked the source;<br>• a full self-test;<br>• the UI polish to the prompt's design language "Ink & Marker": the icon, the Check toolbar, the source panel and highlights on dark pages.<br>It never merges. Le Tuan merges after his test (D-036 (e)).<br>**(c) The live-test exception, for this night only.** It is an exception to D-006 (d) and D-037 (a). The session may test the extension through computer use on the five posts Le Tuan listed, and only those, in Truyen Anh's Brave.<br>• Truyen Anh signed in beforehand with two secondary accounts that he allowed for this. Le Tuan accepted the risk that X or Reddit flags them.<br>• The test is read-only. The session never signs in, posts, likes, follows or messages.<br>• It stops at any CAPTCHA, bot check or login wall, and never works around one.<br>• Screenshots and post text stay on the laptop, outside the repo.<br>**(d) Honesty.**<br>• `BOB_LOG.md` records Claude's share (D-036 (b)).<br>• No co-author trailers are added, and nothing implies that IBM Bob wrote the night's changes.<br>• The competition rule "developed primarily using IBM Bob" stays binding (D-036 (g)). | Le Tuan | `DECIDED` |
+| D-044 | 2026-12-11 | **The submission morning: the page is published by 10:45 ET, and Claude Code on Truyen Anh's laptop makes the assets, the slides and the video.** Le Tuan decided this in his Claude session at about 01:30 ET on Dec 11. He has a final exam at 11:00 ET.<br>**(a) The plan.** `prompts/agent_workflow/claude_submission_v1.md`, on branch `prompts/submission-2026-12-11`. Claude makes:<br>• the asset set in the banner's style, with the new logo and Brian Chin added;<br>• the README;<br>• the slides;<br>• a terminal teleprompter that records the voice-over;<br>• the cut Bob clips;<br>• the video and the page texts.<br>Le Tuan merges, uploads and publishes.<br>**(b) The voice-over is Le Tuan's own voice,** never a synthetic one.<br>**(c) Browser control** (corrected at about 02:00 ET; the night report shows that desktop computer use does not exist on Linux). Last night Truyen Anh chose Claude in Chrome in his Brave, and the morning follows that choice. It is read-only and may be used for the X posts only, because the tool refuses reddit.com. The Reddit footage comes from Le Tuan's own test, which is screen-recorded. The whole morning, Le Tuan's test included, uses at most 8 live checks and 3 live searches.<br>**(d) The pitch.** The video and slides follow Le Tuan's pitch style: warm, plain words, no numbers in the video, and the vision worded as the future. Nothing unbuilt is shown as built. | Le Tuan | `DECIDED` |
+| D-045 | 2026-12-11 | **The product is renamed SourceMark** (capital M, as Le Tuan wrote it at about 02:25 ET). Le Tuan decided this in his Claude session at about 02:10 ET on Dec 11, before the new assets were made.<br>**(a) What changes.** Everything a reader sees:<br>• the extension's display strings: the manifest name and tooltip, the context menu, the copied note's footer and the API title (task T2b of `claude_submission_v1.md` v1.2, with its tests);<br>• the README, the banner, the logo caption, the slides and the video;<br>• the project page's name.<br>**(b) What keeps the old name.** Records: this Journal, `BOB_LOG.md`, `bob_log/`, `docs/demo/` and `docs/handoff/`. The repository and folder names do not change either.<br>**(c) Not checked.** Whether another product already uses the name was not checked. | Le Tuan | `DECIDED` |
 
 ---
 
@@ -141,7 +148,7 @@ Source: [Official Rules PDF](https://res.cloudinary.com/ideation/image/upload/q_
 
 ### Dates and registration (`VERIFIED`)
 
-- **Contest Period:** 2026-11-02 to **2026-12-10**. Entries are due by **5:00 PM ET on December 10** (current rules §4–5, `VERIFIED` 2026-12-01; see D-035). An older rules PDF, read on 2026-10-30, said December 2. That PDF is still linked from the Event Page's body; the footer's "Official Rules" link and the page's own text say December 10.
+- **Contest Period:** 2026-11-02 to **2026-12-10**. Entries are due by **5:00 PM ET on December 10** (current rules §4–5, `VERIFIED` 2026-12-01; see D-035). On 2026-12-09 Le Tuan received an organizers' message that extends the deadline to **Friday, December 11, 12 PM PT / 3 PM ET**, after an IBM Bob outage. On 2026-12-10 Le Tuan confirmed it in writing (D-042 (a)); the document is not linked here. The team plans for Friday, December 11, 3:00 PM ET. An older rules PDF, read on 2026-10-30, said December 2. That PDF is still linked from the Event Page's body; the footer's "Official Rules" link and the page's own text say December 10.
 - **Registration:** "Individuals must complete registration on the Event Platform during the Contest Period. You must register individually." So each member registers from Nov 2 onward.
 - **Team rules:** teams have 1–5 participants, and nobody can be on more than one team. One submission per individual. The submission must be in English.
 
@@ -2027,12 +2034,19 @@ The rest (mobile, images and video, posts without links) should be stated as pos
 - **Session trouble.** The five-hour usage limit stopped all four drafting agents at once. When the session resumed, its scratchpad had been cleared, so it rebuilt every draft from its own transcript before it went on.
 - **Loop trouble in the evening.**
   - Bob's API key was invalid or expired on Lok Sang's laptop: `Error: Request Failed. Invalid or expired API key.`, exit 1 after 8 s (his loop log, posted on Discord at 17:06 ET). The loop did not know the error and counted each run as an attempt, so it parked #166 at 16:51 ET after four runs in two minutes.
-  - The same error took three of the four D1 runs on #169 on Le Tuan's laptop, from 16:14 to 16:22 ET. The fourth run, at 16:27, did the work (58 s, 0.99 Bobcoins). Le Tuan merged its PR #185 at 19:43 ET; #169 is still open.
+  - The same error took three of the four D1 runs on #169 on Le Tuan's laptop, from 16:14 to 16:22 ET. The fourth run, at 16:27, did the work (58 s, 0.99 Bobcoins). Le Tuan merged its PR #185 at 19:43 ET.
   - After the park, the run logs the loop wrote stayed in the A1 worktree, so #167 failed at "preparing the worktree". Each failed preparation still counted as an attempt, and #167 was parked at 18:55 ET as "4 Bob runs did not get this issue through review", although Bob never ran on it. #170 was next.
   - Le Tuan asked his session to fix the loop ("Sửa ngay"). PR #186, into `dev`, makes three changes. An invalid key gives its attempt back and stops the loop with the fix. A pass that cannot prepare the worktree gives its attempt back. A park stashes the parked issue's leftovers. A sandbox test fails 9 of its 18 checks on `dev` and passes all 18 on the branch. The PR waits for Le Tuan's review (`needs-human`, because `tools/` is protected).
   - Truyen Anh ran out of Bobcoins (reported by Le Tuan), so C1 (#168) needs another laptop. Her reviewer loop still runs.
+  - Le Tuan merged PR #186 into `dev` at 20:08 ET, and Truyen Anh merged the Journal PR #187 into `main` at 20:10 ET.
+  - Le Tuan asked his session to check the loop again. It found three more problems:
+    - The loop looked only for open PRs when it chose an issue to resume, and the reviewer closes an issue only after its own merges. 12 seconds after Le Tuan merged PR #185 by hand, the D1 loop resumed #169 and parked it as "4 Bob runs did not get this issue through review". #169 stayed open, so #177 was blocked.
+    - The quota check also read `bob.log`, which holds the prompt and Bob's tool output. Its words matched there in 34 of the 58 runs kept on Le Tuan's laptop, mostly `429` inside timestamps and line numbers. A timeout or a failure of Bob's service in such a run would have been taken for a quota error and counted as an attempt. This had not happened yet.
+    - A run that failed before Bob did anything, with a message the loop does not know, still counted as an attempt. Running out of Bobcoins may look like this; nobody has seen that message yet.
+  - At Le Tuan's request ("Sửa ngay"), the session closed #169 at 20:30 ET, because its PR #185 was merged, and opened PR #188 into `dev`. The loop now closes an issue whose PR was merged after its claim, reads quota errors only from `bob.err`, and stops after two runs in a row in which Bob did nothing; neither run counts as an attempt. The sandbox test, now 38 checks, passes 25 of them on `dev` and all 38 on the branch. The PR waits for Le Tuan's review (`needs-human`).
+  - At 20:16 ET no worker loop was producing work: A1 waited for Lok Sang's cleanup, B1 had claimed nothing, C1 had no laptop, and D1's #177 was blocked by #169 until 20:30 ET.
 - **Still open.**
-  - Le Tuan merges this pull request (#163), which now carries D-038 and the README's privacy line.
+  - Done: Le Tuan merged #163 at 16:23 ET. Its last Journal commit reached `main` through #187.
   - The free OpenAlex key (D-038 (f)): Le Tuan registers it and puts it in `backend/.env`. Without it, OpenAlex allows about 100 searches a day per IP (2026-12-06 entry).
   - How often the right study is found for real X and Reddit posts is still unmeasured.
   - A1 needs four steps before it can go on:
@@ -2041,10 +2055,204 @@ The rest (mobile, images and video, posts without links) should be stated as pos
     - He resets the attempt counts of #166, #167 and #170 (his call).
     - #166 and #167 lose `needs-human`.
     #174 waits for #166, and #176, #178 and #184 wait for #174.
-  - Which run limit holds: `tools/agents/config.sh` allows four Bob runs per issue (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three (D-036 (f)). PR #185 was flagged for its fourth run, although three of its runs were the key error.
+  - Which run limit holds: `tools/agents/config.sh` allows four Bob runs per issue (`MAX_ATTEMPTS=4`), while AGENTS.md §4 says three (D-036 (f)). PR #185 was flagged for its fourth run, although three of its runs were the key error. If the team picks four, change AGENTS.md §4, not `config.sh`: every laptop has local edits in `config.sh`, so a change to it would make `git pull` refuse.
+  - Le Tuan reviews PR #188. After the merge, every laptop pulls `dev` and restarts its loop.
+  - B1 had not claimed an issue by 20:16 ET, although #179, #180 and #182 were ready. Whether Brian's loop runs is not known.
 
 **Plan updates.**
 - §1: the Content class and Search API rows are `DECIDED` (D-038).
 - §2: D-038 added.
 - §14: the question on posts without a link is closed by D-038.
 - `README.md`: the privacy line names OpenAlex.
+
+### 2026-12-09 — Le Tuan (+ Claude) — Night workflow check; three PRs merged by hand; the run limit is four (D-039)
+
+- **The check, at 01:00 ET.** Le Tuan asked his session to check the workflow before he slept.
+  - On his laptop, the C1 and D1 loops ran, started at about 21:09 and 20:39 ET on Dec 8. Both were idle: their lanes had no approved issue left, since #168 and #177 were merged. An idle loop calls no model.
+  - Three PRs waited for a human: #192 (B1), #197 and #198 (A1). In each, the reviewer's only blocking finding was "three Bob runs on one issue" from `AGENTS.md` §4, while `config.sh` allows four. #198 also had one test gap (D-039 (c)).
+  - With two PRs open, lane A1 could start none of its six ready issues (#172 to #176, #178). B1's #181 waited for #180.
+  - In a scratch worktree, `dev` at 0ec8b52 with all three PRs merged passed every test: backend 817, extension 735.
+- **Estimates, from `bob_log/` only; nothing was seen on the other laptops.**
+  - A1 on Lok Sang's laptop: five runs cost about 6.9 Bobcoins from 21:05 ET.
+  - B1 on Brian's laptop: seven runs cost about 8.75 Bobcoins.
+  - If each loop was started once, each had one or two runs left before its cap per start (8 runs, 10 Bobcoins).
+  - Le Tuan's laptop has about 2.3 Bobcoins left: 7.82 minus about 5.56 for tonight's D1 and C1 runs. `/status` was not read.
+- **The decision.** Le Tuan answered at about 09:55 ET (D-039). Overnight nothing had moved: the three PRs still had the heads that were tested.
+  - At 09:56 ET the session merged #197, #198 and #192, each pinned to its tested head, and closed #170, #171 and #180.
+  - At 09:57 ET it merged PR #199, the rule change in `AGENTS.md` §4 and `HUMAN.md` §11.
+- **At 09:58 ET** no PR was open and no A1 or B1 issue was claimed. Ready: A1 #150, #172 to #176, #178; B1 #181, #183, #184.
+- **Still open.**
+  - The freeze is 12:00 ET today (D-038). What is left of the feature is a chain:
+    - A1: #172, then #175, #176 and #178, with #173 and #174 alongside;
+    - B1: #181, then #183;
+    - #184 turns the feature on, and it waits for all of them.
+    If #184 is not on `dev` by the freeze, the build ships without the feature (D-038 (a)).
+  - Whether the A1 and B1 loops and Truyen Anh's reviewer loop are running cannot be seen from Le Tuan's laptop.
+  - The test gap in #198 (D-039 (c)).
+
+**Plan updates.**
+- §2: D-039 added.
+
+### 2026-12-09 — Le Tuan (+ Claude) — The freeze moves to the end of the slice, at the latest 23:59 ET (D-040)
+
+- **After the merges of D-039 (b), at 09:56 ET.**
+  - Lane B1 (Brian's laptop) went on at once. It claimed #181 at 10:01 ET. The reviewer loop merged PR #201 (#181) at 10:13 and PR #202 (#183) at 10:25 ET.
+  - B1 has only #184 left, which waits for the A1 issues.
+  - Lane A1 had claimed nothing by 10:07 or by 11:19 ET. Its loop on Lok Sang's laptop has most likely stopped. Le Tuan's laptop cannot see why.
+- **The decision (D-040).** Le Tuan moved the freeze: it comes when #184 is on `dev`, and at the latest at 23:59 ET today.
+- **Still open.**
+  - Someone restarts A1. Lok Sang's laptop has the Bobcoins for it; by the `bob_log/` arithmetic of the entry above, Brian's and Le Tuan's do not.
+  - Left: six A1 issues, then #184.
+    - A1: #172, then #175, #176 and #178, with #173 and #174 alongside.
+    - On Dec 9, B1 took about 12 minutes per issue from claim to merge when the review passed at once (#181, #183).
+
+**Plan updates.**
+- §1: the Build progress row names the freeze of D-040.
+- §2: D-040 added; D-038's freeze date marked `SUPERSEDED by D-040`.
+
+### 2026-12-09 — Le Tuan (+ Claude) — IBM Bob outage; the freeze may wait until noon on Dec 10 (D-041)
+
+- **The message.** Le Tuan pasted an organizers' message. Its three points are in D-041 (b).
+  - It also listed the steps to create a key on IBM's Bob site. Each member creates their own key; no agent does it.
+- **What it explains.** A1's loop on Lok Sang's laptop came back at 11:23 ET. It claimed #172 and posted "IBM Bob stopped with a quota or sign-in error (exit 1)". The loop pauses 30 minutes and retries. Since PR #188 it stops after two runs in a row in which Bob did nothing.
+- **B1 had done #181 and #183 by 10:25 ET**, so Bob worked for Brian until then.
+- **The deadline was checked and could not be confirmed** (D-041 (c)). Only Le Tuan's report supports the extension, so §3 marks it a `HYPOTHESIS`.
+- **The decision (D-041).** Le Tuan moved the latest freeze to 12:00 ET on Dec 10.
+- **Still open.**
+  - New Bob keys:
+    - Lok Sang, for A1: six issues (#172 to #176, #178);
+    - Brian, for B1: #184;
+    - Le Tuan, only if his laptop runs Bob again. C1 and D1 have no issue left.
+  - Confirm the extension in writing.
+  - Le Tuan merges #189, then this PR (#200).
+
+**Plan updates.**
+- §1: the Build progress row names the freeze of D-041 and the unverified extension.
+- §2: D-041 added; D-040's latest time marked `SUPERSEDED by D-041`.
+- §3: the deadline bullet notes the reported extension as a `HYPOTHESIS`.
+
+### 2026-12-09 — Le Tuan (+ Claude) — Le Tuan's Bob trial has expired; A1 parked #172 on quota errors
+
+- **Le Tuan's Bob trial has expired** (he reported it at about 13:50 ET). He has no Bobcoins left, so his laptop can run no lane. Its C1 and D1 loops still poll, with no issue to take.
+- **Bobcoins left, estimated** from the run costs in `bob_log/` on `dev` against the counts of D-038. Neither member read `/status`.
+  - Brian reported 15 on Dec 8. Ten B1 runs since then cost about 14.4, which leaves about 0.6. That may be too little for #184; a run usually cost 1.2 to 2.1.
+  - Lok Sang reported 31. Logged A1 runs cost about 6.9. More runs on #170 before 01:23 ET Dec 9 were not kept in `bob_log/`.
+  - Truyen Anh has none (2026-12-08 entry).
+- **A1 parked #172 on quota errors.**
+  - The A1 loop on Lok Sang's laptop claimed #172 at 11:20 ET. Bob then stopped four times with "a quota or sign-in error (exit 1)": at 11:20, 11:23, 11:54 and 12:25 ET.
+  - At 12:56 ET the loop parked #172 as "4 Bob runs did not get this issue through review", and at 12:57 it claimed #174.
+  - On `dev` (PR #188), a quota error in a run where Bob did nothing gives its attempt back, and the loop stops after two such runs in a row. So the loop on Lok Sang's laptop runs scripts from before #188. This is an inference; his laptop was not seen.
+  - #174 will most likely end the same way. After that no A1 issue is ready, because #173, #175, #176 and #178 wait for #172 or #174.
+- **The cause of the quota error is not known.** It may be a key issued before the outage (D-041 (b)), or an expired trial like Le Tuan's. Lok Sang's `/status` would tell.
+- **Still open.** Before A1 can go on, on Lok Sang's laptop:
+  - stop the loop;
+  - check Bob Shell `/status`;
+  - make a new key if needed;
+  - `git pull` on `dev`;
+  - set `attempts-issue-172` and `attempts-issue-174` in `~/.local/state/iehl-agents/counters/` to 0;
+  - restart the loop.
+  Then a member removes `needs-human` from #172, and from #174 if it is parked. If Brian's Bobcoins do not cover #184, someone else's laptop has to run it.
+
+**Plan updates.**
+- §1: the Bob trial allowance row notes that Le Tuan's trial has expired.
+
+### 2026-12-10 — Le Tuan (+ Claude) — Overnight: #174 merged, #172 still parked; deadline confirmed; freeze tonight (D-042)
+
+- **Overnight.**
+  - Lok Sang's Bob worked again in the evening. The A1 loop's run on #174 at 20:16 ET on Dec 9 ended `STATUS: DONE`, and the reviewer merged PR #204 at 20:24 ET.
+  - #172 kept the `needs-human` of its park at 12:56 ET. #173, #175, #176, #178 and #184 all wait for it, so nothing else moved overnight.
+  - The 22:00 ET reminder to message Lok Sang was a scheduled task on Le Tuan's laptop. What came of it is not recorded here.
+- **The backup prompt is on `dev`.** On Dec 9 Le Tuan asked his session for a prompt that lets Truyen Anh's Claude Code write the remaining issues if Bob cannot ("Viết prompt").
+  - The prompt is `prompts/agent_workflow/claude_backup_worker_v1.md`, merged by hand at 10:11 ET (PR #203, D-036 (e)). The reviewer's `NEEDS-HUMAN` on it was mechanical: not a lane branch, and no `Issue:` line.
+  - Every PR the backup opens says that Claude Code wrote it, and `BOB_LOG.md` records it (D-036 (b)).
+  - Only the `Co-Authored-By` trailer is turned off, by the `attribution` setting and a `commit-msg` hook. The hook was tested in a throwaway repo: it removes the Claude trailer and keeps every other line, a human co-author included.
+  - On GitHub's contributors list (API, 2026-12-09) only the four members appear. 84 commits on `main` carry a Claude co-author trailer from before; history is not rewritten.
+- **The decision (D-042).** At 10:11 ET six issues were left, five in a chain, so the noon freeze could not hold for the feature. The session asked whether the extension was confirmed in writing; Le Tuan answered that it was. The freeze moves to 23:59 ET tonight at the latest.
+- **Still open.**
+  - Lok Sang sets `~/.local/state/iehl-agents/counters/attempts-issue-172` to 0, runs `git pull` on `dev`, and checks that his A1 loop runs. Then he, or another member, removes `needs-human` from #172.
+  - If #172 is not merged by 16:00 ET, Le Tuan decides whether to start the Claude backup (D-042 (c)).
+  - Le Tuan merges #189 and then this PR (#200).
+
+**Plan updates.**
+- §1: the Build progress row names the freeze and the deadline of D-042.
+- §2: D-042 added; D-041's latest time marked `SUPERSEDED by D-042`.
+- §3: the deadline bullet records Le Tuan's written confirmation.
+
+### 2026-12-10 — Le Tuan (+ Claude) — The source-search slice is on `dev`; the freeze is reached
+
+- **Lane A1 (Lok Sang's laptop)** finished its six issues. Each PR passed its first review:
+
+  | Issue | PR | Merged (ET) |
+  |---|---|---|
+  | #174 | #204 | 20:24 on Dec 9 |
+  | #172 | #205 | 11:00 |
+  | #173 | #206 | 11:06 |
+  | #175 | #207 | 12:19 |
+  | #176 | #208 | 12:30 |
+  | #178 | #209 | 12:42 |
+
+  Lok Sang reset #172's attempt count and removed its `needs-human` at 10:52 ET. At 13:29 ET his loop was at 7 of 8 runs and 6.569 of 10 Bobcoins, with no work ready: only #150 is left, and it waits for #148.
+- **Lane B1 (Brian's laptop) wrote #184 (PR #210).**
+  - The review met all ten criteria, and 774 extension tests passed.
+  - The review still said `NEEDS-HUMAN`: the brief kept the noon cutoff of Dec 9, and D-040 to D-042 are not yet on `main`, so the reviewer did not know them.
+  - The loop also parked #184 as "Bob produced no change in 4 runs", after the PR was open.
+- **The merge.** The session merged `dev` at ed69ad8 with PR #210 in a scratch worktree. Extension: 774 passed. Backend: 919 passed. The real start-up passes `true` for `searchWhenNoLink`. Le Tuan approved ("Gộp #210"). The session merged PR #210 by hand at 13:54 ET (D-036 (e)) and closed #184. **This is the freeze of D-042 (b).**
+- **Corrections and loose ends.**
+  - The estimate that Brian had about 0.6 Bobcoins left (2026-12-09 entries) was wrong. His three runs on #184 cost 2.12, 1.08 and 0.47.
+  - The B1 loop first ran Bob on #184 at 10:49 ET, while five of its blockers were still open (#172, #173, #175, #176 and #178). The current `worker_loop.sh` skips such an issue. The cause is unknown; Brian's laptop may run older scripts. The merged code was written at 12:44 and 12:47 ET, after #178. It changes only the extension.
+- **Still open.**
+  - The browser test of source search on real X and Reddit posts (D-037), before the video.
+  - The free OpenAlex key (D-038 (f)), in Le Tuan's `backend/.env`.
+  - The video and the project page, before Friday Dec 11, 3:00 PM ET (D-042 (a)).
+  - Le Tuan merges #189 and then this PR (#200).
+
+**Plan updates.**
+- §1: the Build progress row records the freeze at 13:54 ET.
+
+### 2026-12-11 — Le Tuan (+ Claude) — The real-page test of source search, the loops stopped, the overnight plan (D-043)
+
+- **The real-page test, 23:42 ET on Dec 10** (Le Tuan, Brave, his own `-test` worktree at 4a2e055, real backend). The backend log shows no post text.
+  - **Reddit:** three r/science posts with links worked.
+  - **X, AFP Fact Check, with a link:** worked (3 claims).
+  - **X, a post without a link:** the search found five studies. Each pick gave **0 claims**, so the extension said "No checkable claim found in the selection".
+- **The cause, reproduced by the session** on Le Tuan's backend, with two test sentences against one picked study. "Breakfast is the most important meal of the day." gave 0 claims, and "A new study shows breakfast is the most important meal of the day." gave 1.
+  - The claim prompt `extract-claims-v2` lists only claims that report a finding of a source.
+  - Posts without links state findings as plain facts.
+- **The loops.** The session removed `approved` from #148 and #150 (D-043 (a)). It then checked that the issue list returns no open `approved` issue and no lane PR, so no loop can start a Bob run.
+- **The prompt.** `prompts/agent_workflow/claude_overnight_v1.md` is on `night/claude-2026-12-11`. It sets:
+  - the setup Truyen Anh does before sleeping: tools, the worktree, the backend `.env`, a laptop kept awake, and loading the extension in Brave for the first time;
+  - the night's phases, with hard end times;
+  - the rules and a cap on live checks, so that the quota is left for the morning test and the video;
+  - the F1 fix;
+  - the live test on the five posts;
+  - the design language;
+  - the hand-over at 07:15 ET.
+- **A likely defect found while writing the design language, not yet confirmed.** The highlight colors are light pastels that keep the page's text color, so on a dark page (X in dark mode) the highlighted phrase may be hard to read. The prompt has the night session confirm it on a dark test page and fix it (U4).
+
+**Plan updates.**
+- §1: the Build progress row records D-043.
+
+### 2026-12-11 — Le Tuan (+ Claude) — The submission morning is planned; the product is renamed SourceMark (D-044, D-045)
+
+**The night run.** Truyen Anh's Claude finished at 01:35 ET (draft PR #211, report `docs/handoff/night_2026-12-11.md`):
+- the claim fix for picked studies, verified live;
+- the Ink & Marker UI and the new icon;
+- the suites passing.
+
+Desktop computer use does not exist on Linux. Truyen Anh chose Claude in Chrome for the live test. It refuses reddit.com, so the three Reddit posts are left to Le Tuan's morning test.
+
+**The submission plan.** `prompts/agent_workflow/claude_submission_v1.md` v1.3 is on branch `prompts/submission-2026-12-11` (D-044, D-045):
+- Le Tuan works alone, moving between his laptop and Truyen Anh's.
+- The page is published by 10:45 ET, because Le Tuan has a final exam at 11:00.
+- An optional night head-start (§2.0) does the assets, the rename, the teleprompter, the Bob clips, and the slide and video drafts.
+- The morning holds only the recorded test, the voice-over in Le Tuan's own voice, the review and the uploads.
+
+**The page texts.** `docs/submission/project_page_final.md` fits BeMyApp's limits: About 100 characters, step titles 45, step descriptions 200. Le Tuan pasted them on the night of Dec 10–11.
+
+**The figures.** The Bob figures on the page come from `origin/dev` at 01:50 ET on Dec 11: 166 `bob_log/` runs and 86 merged lane pull requests.
+
+**The product's name.** It is SourceMark (D-045).
+
+**Open:**
+- **Lok Sang's SkillsBuild certificate is not in the Drive yet.** Without it the project cannot be judged.
+- **The GitHub repository is private.** The page does not link it unless Le Tuan makes it public.
