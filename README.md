@@ -87,18 +87,6 @@ flowchart LR
 
 **Private by design.** The extension sends only the text you select, and only when you press Check. The backend keeps no post text. It stores only fingerprints, evidence links and its own results.
 
-## What is real, what is MOCK
-| Real | MOCK (fictional, labelled) |
-|---|---|
-| The extension and the backend, which run on any website | The posts and sources on our demo pages (`fixture/`) |
-| Source search through OpenAlex, and the studies' abstracts: the source panel above is a real search | The demo backend's recorded answers (`uvicorn app.main:app`) |
-| The language model's claims and comparisons, checked word for word by code | The post and card in the banner |
-| The terminals in the IBM Bob animation below, recorded on our four laptops | The "words shift" drawing (an illustration) |
-
-## What we have tested, and what we have not
-- **Tested.** The backend, the extension and the demo pages each have their own test suite. An end-to-end check drives the built extension in Chromium on the demo pages. We also checked real posts on Reddit and X by hand in Brave.
-- **Not measured yet.** Accuracy on a held-out set of posts. It is first on our list, together with a public deployment.
-
 ## What's next
 - **More kinds of text.** The same quiet check on news articles, newsletters and video captions, in more languages.
 - **Easy to get.** One-click install from the Chrome Web Store, then other browsers.
