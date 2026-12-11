@@ -215,7 +215,7 @@ export function initContentScript(
           sendCheck(root, text, url, pressId);
         },
         onCancel: () => {},
-      }, options);
+      }, { ...(options ?? {}), theme: themeOf(root) });
     } catch {
       // If prompt.open throws, nothing is sent and no exception leaves openPrompt.
     }
@@ -298,7 +298,7 @@ export function initContentScript(
         onNone: () => { openPrompt(root, text, pressId); },
         onPasteInstead: () => { openPrompt(root, text, pressId); },
         onCancel: () => {},
-      });
+      }, themeOf(root));
     } catch {
       openPrompt(root, text, pressId);
       return;

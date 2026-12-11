@@ -63,6 +63,17 @@ function makeHandlers() {
   return { handlers, picked, get noneCount() { return noneCount; }, get pasteCount() { return pasteCount; }, get cancelCount() { return cancelCount; } };
 }
 
+/** The data-part values of an element's children, in order. */
+function parts(el: Element): (string | null)[] {
+  return Array.from(el.children).map((c) => c.getAttribute("data-part"));
+}
+
+// D-043 (U3, Ink & Marker): the panel is docked top right with a header (brand mark, title, close),
+// the status, a scrolling list and a sticky footer. The close button keeps data-part="cancel" and does
+// what Cancel did; it shows an icon and is named "Close". These layout tests were changed on purpose.
+const SEARCHING_PARTS = ["header", "status", "scroller", "footer"];
+const RESULTS_PARTS = ["header", "status", "query", "hint", "scroller", "footer"];
+
 function getPasteBtn(picker: ReturnType<typeof createSourcePicker>) {
   return picker.element.shadowRoot!.querySelector('[data-part="paste"]') as HTMLButtonElement;
 }
@@ -94,8 +105,11 @@ test("createSourcePicker: built closed - style properties", () => {
   const picker = createSourcePicker(doc);
 
   assert.equal(picker.element.style.position, "fixed");
+  // U3: docked at the top right, 380 px wide (the window is wider than 720 px)
+  assert.equal(picker.element.style.top, "72px");
   assert.equal(picker.element.style.right, "16px");
-  assert.equal(picker.element.style.bottom, "16px");
+  assert.equal(picker.element.style.width, "380px");
+  assert.equal(picker.element.style.bottom, "auto");
   assert.equal(picker.element.style.zIndex, "2147483647");
 });
 
@@ -124,7 +138,7 @@ test("createSourcePicker: openSearching - host has no hidden, isOpen true", () =
   assert.equal(picker.isOpen(), true);
 });
 
-test("createSourcePicker: openSearching - panel children in order: status, paste, cancel", () => {
+test("createSourcePicker: openSearching - panel: header, status, three skeleton rows, footer with paste", () => {
   const { doc } = makeWindow();
   const picker = createSourcePicker(doc);
   const { handlers } = makeHandlers();
@@ -132,21 +146,23 @@ test("createSourcePicker: openSearching - panel children in order: status, paste
   picker.openSearching(handlers);
 
   const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
-  const children = panel.children;
-  assert.equal(children.length, 3);
+  assert.deepEqual(parts(panel), SEARCHING_PARTS);
 
-  const status = children[0] as HTMLElement;
-  assert.equal(status.getAttribute("data-part"), "status");
+  const status = panel.children[1] as HTMLElement;
   assert.equal(status.getAttribute("role"), "status");
   assert.equal(status.textContent, SEARCHING_TEXT);
+  assert.equal(status.getAttribute("data-state"), "searching");
 
-  const paste = children[1] as HTMLElement;
-  assert.equal(paste.getAttribute("data-part"), "paste");
+  const scroller = panel.children[2] as HTMLElement;
+  assert.deepEqual(parts(scroller), ["skeleton", "skeleton", "skeleton"]);
+  assert.equal(scroller.getAttribute("aria-hidden"), "true");
+
+  const paste = getPasteBtn(picker);
   assert.equal(paste.textContent, "Paste a link instead");
 
-  const cancel = children[2] as HTMLElement;
-  assert.equal(cancel.getAttribute("data-part"), "cancel");
-  assert.equal(cancel.textContent, "Cancel");
+  const cancel = getCancelBtn(picker);
+  assert.equal(cancel.parentElement!.getAttribute("data-part"), "header");
+  assert.equal(cancel.getAttribute("aria-label"), "Close");
 });
 
 test("createSourcePicker: openSearching - activeElement is paste button", () => {
@@ -332,23 +348,12 @@ test("createSourcePicker: showResults with empty candidates on open panel - sear
   assert.ok(!picker.element.hasAttribute("hidden"), "host should still not have hidden");
   assert.equal(picker.isOpen(), true);
 
-  // Panel should still show the full searching state: status, paste, cancel — in order
+  // Panel should still show the full searching state
   const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
-  const children = panel.children;
-  assert.equal(children.length, 3, "panel should still have exactly 3 children");
-
-  const status = children[0] as HTMLElement;
-  assert.equal(status.getAttribute("data-part"), "status");
-  assert.equal(status.getAttribute("role"), "status");
-  assert.equal(status.textContent, SEARCHING_TEXT);
-
-  const paste = children[1] as HTMLElement;
-  assert.equal(paste.getAttribute("data-part"), "paste");
-  assert.equal(paste.textContent, "Paste a link instead");
-
-  const cancel = children[2] as HTMLElement;
-  assert.equal(cancel.getAttribute("data-part"), "cancel");
-  assert.equal(cancel.textContent, "Cancel");
+  assert.deepEqual(parts(panel), SEARCHING_PARTS);
+  assert.equal(getStatus(picker).textContent, SEARCHING_TEXT);
+  assert.equal(getPasteBtn(picker).textContent, "Paste a link instead");
+  assert.equal(getCancelBtn(picker).getAttribute("aria-label"), "Close");
 });
 
 // ── The constants ─────────────────────────────────────────────────────────────
@@ -476,11 +481,12 @@ test("foundText: 4 gives '4 possible sources found'", () => {
   assert.equal(foundText(4), "4 possible sources found");
 });
 
+// U3: the text availability moved from the meta line to its own chip (textChip).
 test("candidateMeta: three contract strings", () => {
   // MOCK — from contracts/source_search_response.example.json
-  assert.equal(candidateMeta(mockCandidates[0]), "Journal Example \u00b7 2026 \u00b7 Abstract only");
-  assert.equal(candidateMeta(mockCandidates[1]), "Review Example \u00b7 2025 \u00b7 Abstract only");
-  assert.equal(candidateMeta(mockCandidates[2]), "Preprint \u00b7 No text available");
+  assert.equal(candidateMeta(mockCandidates[0]), "Journal Example \u00b7 2026");
+  assert.equal(candidateMeta(mockCandidates[1]), "Review Example \u00b7 2025");
+  assert.equal(candidateMeta(mockCandidates[2]), "Preprint");
 });
 
 test("candidateMeta: conference abstract with venue, year, text=abstract", () => {
@@ -493,7 +499,7 @@ test("candidateMeta: conference abstract with venue, year, text=abstract", () =>
     source_url: "https://doi.org/10.5555/mock.ca1",
     text: "abstract",
   };
-  assert.equal(candidateMeta(c), "Meeting Example \u00b7 2024 \u00b7 Conference abstract \u00b7 Abstract only");
+  assert.equal(candidateMeta(c), "Meeting Example \u00b7 2024 \u00b7 Conference abstract");
 });
 
 test("candidateMeta: article with null venue/year and text=open_access gives empty string", () => {
@@ -517,7 +523,7 @@ test("createSourcePicker: showResults — status text is foundText(3)", () => {
   assert.equal(status.textContent, "3 possible sources found");
 });
 
-test("createSourcePicker: showResults — panel children in order: status, list, hint, query, error, pick, none, cancel", () => {
+test("createSourcePicker: showResults — panel: header, status, query, hint, scrolling list, footer", () => {
   const { doc } = makeWindow();
   const picker = createSourcePicker(doc);
   const h = makeHandlers();
@@ -526,17 +532,14 @@ test("createSourcePicker: showResults — panel children in order: status, list,
   // MOCK
   picker.showResults("coffee consumption Alzheimer disease incidence", mockCandidates);
 
-  const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
-  const children = panel.children;
-  assert.equal(children.length, 8);
-  assert.equal(children[0].getAttribute("data-part"), "status");
-  assert.equal(children[1].getAttribute("data-part"), "list");
-  assert.equal(children[2].getAttribute("data-part"), "hint");
-  assert.equal(children[3].getAttribute("data-part"), "query");
-  assert.equal(children[4].getAttribute("data-part"), "error");
-  assert.equal(children[5].getAttribute("data-part"), "pick");
-  assert.equal(children[6].getAttribute("data-part"), "none");
-  assert.equal(children[7].getAttribute("data-part"), "cancel");
+  const shadow = picker.element.shadowRoot!;
+  const panel = shadow.querySelector('[data-part="panel"]')!;
+  assert.deepEqual(parts(panel), RESULTS_PARTS);
+  assert.deepEqual(parts(panel.children[4]!), ["list"]);
+  const footer = shadow.querySelector('[data-part="footer"]')!;
+  assert.deepEqual(parts(footer), ["error", "pick", "actions", "footnote"]);
+  assert.deepEqual(parts(shadow.querySelector('[data-part="actions"]')!), ["none", "paste"]);
+  assert.deepEqual(parts(shadow.querySelector('[data-part="header"]')!), [null, "heading", "cancel"]);
 });
 
 test("createSourcePicker: showResults — legend is PICK_LEGEND", () => {
@@ -589,9 +592,13 @@ test("createSourcePicker: showResults — titles and three meta lines are correc
   assert.equal(titles[2].textContent, mockCandidates[2].title);
 
   const metas = shadow.querySelectorAll('[data-part="meta"]');
-  assert.equal(metas[0].textContent, "Journal Example \u00b7 2026 \u00b7 Abstract only");
-  assert.equal(metas[1].textContent, "Review Example \u00b7 2025 \u00b7 Abstract only");
-  assert.equal(metas[2].textContent, "Preprint \u00b7 No text available");
+  assert.equal(metas[0].textContent, "Journal Example \u00b7 2026");
+  assert.equal(metas[1].textContent, "Review Example \u00b7 2025");
+  assert.equal(metas[2].textContent, "Preprint");
+  const chips = shadow.querySelectorAll('[data-part="chip"]');
+  assert.equal(chips[0].textContent, "Abstract available");
+  assert.equal(chips[1].textContent, "Abstract available");
+  assert.equal(chips[2].textContent, "No text available");
 });
 
 test("createSourcePicker: showResults — view links have correct href, target, rel", () => {
@@ -641,7 +648,8 @@ test("createSourcePicker: showResults — hint, query, error hidden, button text
   assert.equal(none.textContent, "None of these");
 
   const cancel = shadow.querySelector('[data-part="cancel"]')!;
-  assert.equal(cancel.textContent, "Cancel");
+  assert.equal(cancel.getAttribute("aria-label"), "Close");
+  assert.equal(cancel.textContent, "", "an icon only");
 });
 
 test("createSourcePicker: showResults — activeElement is the first radio", () => {
@@ -822,7 +830,7 @@ test("createSourcePicker: showResults with empty candidates keeps searching stat
 
   // Still in searching state
   const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
-  assert.equal(panel.children.length, 3, "should still have searching state children");
+  assert.deepEqual(parts(panel), SEARCHING_PARTS, "should still have searching state children");
   assert.equal(getStatus(picker).textContent, SEARCHING_TEXT);
   assert.equal(picker.isOpen(), true);
 });
@@ -889,12 +897,9 @@ test("createSourcePicker: openSearching after results state shows searching stat
   picker.openSearching(h.handlers);
 
   const panel = picker.element.shadowRoot!.querySelector('[data-part="panel"]')!;
-  const children = panel.children;
-  assert.equal(children.length, 3, "should have exactly status + paste + cancel");
-  assert.equal(children[0].getAttribute("data-part"), "status");
-  assert.equal(children[1].getAttribute("data-part"), "paste");
-  assert.equal(children[2].getAttribute("data-part"), "cancel");
+  assert.deepEqual(parts(panel), SEARCHING_PARTS);
   assert.equal(getStatus(picker).textContent, SEARCHING_TEXT);
+  assert.equal(getStatus(picker).getAttribute("data-state"), "searching");
 
   const shadow = picker.element.shadowRoot!;
   assert.equal(shadow.querySelectorAll('[data-part="candidate"]').length, 0);
