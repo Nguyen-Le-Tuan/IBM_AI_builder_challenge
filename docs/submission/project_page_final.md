@@ -16,8 +16,10 @@ Inline Evidence Highlights
 ## Tagline (short description)
 See exactly where a post drifts from the source it cites, with the evidence one hover away.
 
-## About
-Inline Evidence Highlights is a browser extension that reads the source for you. Highlight the words of any post and press Check. The exact phrases that drift from the study or article behind it light up in gentle colours. Rest your mouse on one, and the evidence opens right there: what the post says, next to what the source really says. Built by a team of four with IBM Bob.
+## About (100 characters at most)
+Highlights where a post drifts from its source, with the evidence one hover away.
+
+*(81 characters. It names no product, so it survives a rename.)*
 
 *(Image: the new hero banner, `assets/hero-banner.png`.)*
 
@@ -32,7 +34,7 @@ Every day, people share posts that begin "a new study shows…". Somewhere betwe
 Usually nobody means harm, but the change shapes what people believe and what they pass on. Checking takes real work: you have to find the study, read it, and compare it line by line. Almost nobody has time for that, least of all the parents, teachers and grandparents who forward these posts to the people they love.
 
 ### Our Magic Solution
-Inline Evidence Highlights does that comparison in a moment, right where you read.
+Our browser extension does that comparison in a moment, right where you read.
 
 **It finds the source.** It follows the source the post cites. When the post shares no link, it searches published research and lets you choose the study.
 
@@ -42,19 +44,18 @@ Inline Evidence Highlights does that comparison in a moment, right where you rea
 
 It never tells you what to think. It shows you both sides, says honestly when it cannot read a source, and reads only the words you select, without keeping them.
 
-## How it works
+## How it works (each step: an image, 600×600 recommended, at most 10 MB; a title of at most 45 characters; a description of at most 200)
 
-**1. Select and Check**
-Highlight the words of a post, on any website, and press **Check** in the small toolbar that appears. Nothing else on the page is read.
-*(Image: the toolbar over a selected post.)*
+| Step | Title | Description | Image |
+|---|---|---|---|
+| 1 | Select the words, press Check (29) | Highlight the words of a post on any website and press Check in the small toolbar that appears. Nothing else on the page is read. (129) | `final/step1-select.png`: the toolbar over a selected post |
+| 2 | It finds the source for you (27) | If the post links its source, we follow the link. If not, we search published research and show you the studies that fit, so you pick the right one. (148) | `final/step2-source.png`: the source panel with its studies |
+| 3 | See the evidence on hover (25) | The words that differ light up in colour. Hover one to see the post's words next to the source's words, then open the source at that exact passage. (147) | `final/step3-card.png`: the evidence card over a highlight |
 
-**2. It finds the source**
-If the post links to its source, the extension follows the link. If it does not, the extension searches published research and shows you the studies that fit, so you choose the right one.
-*(Image: the source panel with its list of studies.)*
-
-**3. See the evidence**
-The phrases that differ light up in colour. Hover one to see the post's words next to the source's words. One more click opens the source at that passage.
-*(Image: the evidence card over a highlight.)*
+## Issue and solution: optional files
+Each text has an "Upload file" box (images, pdf, ppt or pptx, at most 20 MB). It is optional:
+- **The issue:** slide 2's drawing (`final/issue.png`);
+- **The solution:** a real highlight with its card (`final/solution.png`).
 
 ## Optional: More Info
 

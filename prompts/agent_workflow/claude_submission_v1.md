@@ -239,7 +239,17 @@ Slide 8 together with the page's More Info covers the checklist item "IBM Bob Us
 #### T6. The page pictures
 Export these for Le Tuan to upload:
 - the banner (`assets/hero-banner.png`);
-- three step stills, 1600 px wide: `final/step1-select.png`, `final/step2-source.png` and `final/step3-card.png`.
+- **three step images, square 600×600 PNG, each under 10 MB** (the page's limit): `final/step1-select.png`, `final/step2-source.png` and `final/step3-card.png`. Crop each around the UI element, so that it reads at 600 px. Blur names and avatars, and add the D-037 line;
+- two optional images for the Issue and Solution boxes, under 20 MB each:
+  - `final/issue.png`: slide 2's drawing;
+  - `final/solution.png`: a highlight with its card.
+
+The page's limits:
+- About: 100 characters;
+- step titles: 45 characters;
+- step descriptions: 200 characters.
+
+The texts in `project_page_final.md` fit these limits.
 
 `docs/submission/project_page_final.md` is already pasted. Change it only if a fact changed, and tell Le Tuan exactly which field to update.
 
