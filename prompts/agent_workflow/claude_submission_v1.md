@@ -1,6 +1,6 @@
-# Submission morning, 2026-12-11: assets, slides, video and project page (v1.3)
+# Submission morning, 2026-12-11: assets, slides, video and project page (v1.4)
 
-Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at about 02:00 ET, v1.2 (the rename) at about 02:10 ET, and v1.3 (SourceMark with a capital M; the two-laptop run sheet; the night head-start) at about 02:30 ET. It is for a new Claude Code session on Truyen Anh's laptop. The decision is D-044 (Le Tuan, 2026-12-11), on journal pull request #200. It holds for this morning only.
+Written by Le Tuan's Claude session on 2026-12-11, v1 at about 01:30 ET, v1.1 at about 02:00 ET, v1.2 (the rename) at about 02:10 ET, v1.3 (SourceMark with a capital M; the two-laptop run sheet; the night head-start) at about 02:30 ET, and v1.4 (the README is written for you, in the style of Le Tuan's Penumbra README) at about 03:10 ET. It is for a new Claude Code session on Truyen Anh's laptop. The decision is D-044 (Le Tuan, 2026-12-11), on journal pull request #200. It holds for this morning only.
 
 **The hard end.** Le Tuan publishes the project page by **10:45 ET**, and leaves for a final exam at 11:00. The official deadline is 3:00 PM ET, but nobody will be free after 11:00.
 - Every task below has an end time. At that time, ship what is good; never let one task eat the next.
@@ -69,7 +69,7 @@ Truyen Anh has lent his laptop and is not there. Le Tuan works alone, moving bet
 | 08:30–09:40 | LT | **Free while Claude cuts and edits:**<ul><li>the Drive folder "SkillsBuild certificates" holds **4** PDFs, Lok Sang's included, shared as *Anyone with the link: Viewer*; copy its link;</li><li>check the name "SourceMark" on the Chrome Web Store;</li><li>on BeMyApp, set Project name = **SourceMark**.</li></ul> |
 | 09:40–10:00 | TA | **Review.** Watch the video and page through the slides. Tell Claude exactly what to fix. |
 | 10:00–10:30 | TA, Brave private window | **Upload and publish:**<ol><li>YouTube: upload `~/iehl-video/final/sourcemark.mp4` as **Public**, with the title and description from `final/youtube.txt`; check the link in another private window.</li><li>BeMyApp: the three step images, the two optional images (Issue, Solution), `slides.pdf` under Presentation, the video link and the certificates link; check that all four members are on the team.</li><li>**Publish project.**</li><li>Sign out of Google and BeMyApp, and close the window.</li></ol> |
-| 10:30–10:45 | LT | **Check as a visitor.** Open the page as a visitor. Tell your Claude "Gộp PR submission" (the README, the assets and the rename into `dev`). Done. |
+| 10:30–10:45 | LT | **Check as a visitor.** Open the page as a visitor. Tell your Claude: "Gộp PR submission và đưa lên main. YouTube: <link>. BeMyApp: <link>". It fills `YOUTUBE_URL` and `BEMYAPP_URL` in the README, merges into `dev`, then `dev` → `main`, so the public repo shows the new README. Done. |
 
 ### 1.3 Morning kick-off, only if no night run happened
 ```
@@ -157,7 +157,7 @@ Any task that 2.0 already finished is skipped. Without a night run, do T2b first
 | When | Claude | Le Tuan (where) | Done when |
 |---|---|---|---|
 | **0.** 07:30–07:40 | Status; backend check; explain the recorder (T4 step 0); start it if this is X11 | reads the status, reloads the extension (TA) | the recording runs |
-| 07:40–08:05 | Whatever 2.0 left; else wait quietly (no live calls of your own) | the recorded test (TA) | "test done", and go or no-go on #211 |
+| 07:40–08:05 | Whatever 2.0 left, then the README (T2 v1.4) and its MOCK media; no live calls of your own | the recorded test (TA) | "test done", and go or no-go on #211 |
 | 08:05–08:10 | Stop the recorder; give the teleprompter command | merges #211 (LT) | — |
 | 08:10–08:30 | **T4:** find the takes in the recording | the voice-over (TA) | the takes in `voice/` |
 | 08:30–09:40 | `--finish` on the takes. **T4** cuts and stills, **T6** pictures, **T5** final stills swapped in (subagent), **T7** the edit with the real voice | free (LT) | `final/sourcemark.mp4`, `final/slides.pdf`, the page pictures |
@@ -202,14 +202,33 @@ Scale the icon exactly; do not redraw it.
 - Run the script, keeping the file names: `assets/logo.svg`, `assets/logo-1024.png`, `assets/discord-icon-512.png` and `assets/hero-banner.png`, plus the two new frames.
 - Open each PNG and look at it. Check that no text is clipped and that the logo is sharp at 512 px.
 
-**The README.** Replace the part above the first technical section:
-- the banner;
-- the title "# SourceMark" and the tagline;
-- one warm paragraph (adapt "About" from `docs/submission/project_page_final.md`);
-- "Try it": load `extension/dist` unpacked, then run the backend;
-- "Built with IBM Bob": two sentences and links to `BOB_LOG.md` and `bob_log/`.
+**The README (v1.4).** Le Tuan's Claude has written it, modelled on the README of Le Tuan's UB Hacking project Penumbra (github.com/Anh-08/penumbra):
+- a centred banner, then a row of link badges, a row of tech badges and a row of section links;
+- two paragraphs of story, then a hero GIF;
+- "Try it", "How it works" with a diagram, a 2×2 screenshot table, "Built with IBM Bob", "Real vs MOCK", "Repository" and "Team".
 
-Keep the rest. Commit, push, and open the draft pull request.
+**Install it:**
+1. Copy `docs/submission/README_final.md` (on `origin/prompts/submission-2026-12-11`; run `git fetch` first) to `README.md`, word for word. If 2.0 already wrote another README, replace it.
+2. Keep the placeholders `YOUTUBE_URL` and `BEMYAPP_URL` as they are. Le Tuan's Claude fills them in when it merges.
+3. The old README's long sections (the 4-week plan, the open questions) are history. Do not carry them over; they stay in git history and in the Journal.
+
+**Make the media it needs.** Use MOCK only: the demo pages in `fixture/` with the MOCK backend `uvicorn app.main:app`, or the replay backend in `tools/demo/`. Never a real post: real posts never go into the repo. Each image must show no platform's name or logo.
+
+| File | What | How |
+|---|---|---|
+| `assets/hero-banner.png` | the banner | T2 above |
+| `docs/media/check-flow.gif` | select → Check → highlights → hover → card, 8–12 s, 1280 px wide, under 8 MB | Playwright in Chromium with `extension/dist` loaded, on the fixture's coffee post (p7), as `tools/demo/record_demo.py` does. Then `ffmpeg` with a palette for the GIF |
+| `docs/media/source-panel.png` | the panel with its studies | the MOCK `/sources/search`, or the night's `docs/handoff/night_2026-12-11/u3-results-x-light.png` cropped to the panel |
+| `docs/media/how-it-works.svg` | the flow diagram of the README's alt text, in Ink & Marker | hand-written SVG; check it in Chromium at 100% and 50% |
+| `docs/media/toolbar.png`, `card.png`, `dark-page.png`, `source-unavailable.png` | the 2×2 table | the night's MOCK screenshots, cropped, or new MOCK captures |
+| `docs/media/bob-loop.png` | a Bob worker loop in a terminal | one still from T1's clips; blur any path, token or email address |
+
+**Check the README:**
+- Run the "Try it" steps on a fresh clone in `/tmp`. If a step does not work as written, fix the README's words, not the code.
+- Check every relative link and image path with a small script.
+- Look at the rendered page with `gh markdown-preview`, or by pushing the branch and opening it on GitHub.
+
+The README is the one place where the work week shows. Keep it within these facts.
 
 #### T2b. The rename to SourceMark in the product (D-045; about 10 minutes, with tests)
 This is the one product-code change of the morning that is allowed besides a named P0. Change only these display strings:
