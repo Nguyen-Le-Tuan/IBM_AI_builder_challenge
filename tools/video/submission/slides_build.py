@@ -1,7 +1,7 @@
 """Build the SourceMark slides: slides.html -> final/slides.pdf (16:9) and preview PNGs.
 
 Run with a Python that has Playwright:
-    /home/truyen-anh-thach/iehl-demo/.venv-demo/bin/python ~/iehl-video/build/slides/build.py
+    ~/iehl-demo/.venv-demo/bin/python ~/iehl-video/build/slides/build.py
 
 Images live in img/; slots.json says which are placeholders (kind "mock": a "Demo page (MOCK)" pill)
 and which show real posts (kind "real": the D-037 line under the picture). Ink & Marker tokens.

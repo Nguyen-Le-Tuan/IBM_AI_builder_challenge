@@ -1,6 +1,6 @@
 """Render the SourceMark video's own scene clips (1920x1080, 30 fps) into ~/iehl-video/clips/.
 
-    /home/truyen-anh-thach/iehl-demo/.venv-demo/bin/python ~/iehl-video/build/scenes.py [names...]
+    ~/iehl-demo/.venv-demo/bin/python ~/iehl-video/build/scenes.py [names...]
 
 Scenes: b1_feed (a MOCK feed illustration), b2_words (block 2's animated words), b3_title (the title
 frame, then the banner), b8_future (block 8's drawings), b9_end (the end frame), and placeholders

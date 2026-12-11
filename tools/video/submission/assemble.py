@@ -12,6 +12,7 @@ Blocks marked "real" show the D-037 line at the top. Subtitles are burned in, wh
 translucent Ink bar. 1080p, H.264 and AAC; no music.
 """
 import argparse
+import difflib
 import json
 import os
 import re
@@ -19,6 +20,8 @@ import subprocess
 import sys
 import wave
 from pathlib import Path
+
+import numpy as np
 
 VID = Path.home() / "iehl-video"
 REPO = Path.home() / "IBM-night"
@@ -105,6 +108,59 @@ def ass_escape(s):
     return s.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
 
 
+def norm(w):
+    return re.sub(r"[^a-z0-9']", "", w.lower().replace("’", "'"))
+
+
+def timed_cues(n, dur):
+    """Cues from voice/NN_text.txt (what Le Tuan said, cleaned), timed by voice/NN_words.json (Whisper word
+    timings on NN_final.wav). Returns [(text, start, end)] in seconds from the start of the take, or None."""
+    tp, wp = VID / "voice" / f"{n:02d}_text.txt", VID / "voice" / f"{n:02d}_words.json"
+    if not (tp.exists() and wp.exists()):
+        return None
+    words = json.loads(wp.read_text())
+    cs = cues(tp.read_text(encoding="utf-8").strip())
+    clean = [(ci, norm(w)) for ci, c in enumerate(cs) for w in c.split()]
+    heard = [norm(w["w"]) for w in words]
+    m = {}
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [c for _, c in clean], heard, autojunk=False).get_opcodes():
+        if tag in ("equal", "replace"):
+            for k in range(i1, i2):
+                m[k] = min(j2 - 1, j1 + (k - i1) * max(1, j2 - j1) // max(1, i2 - i1))
+        elif tag == "insert":
+            pass
+        else:  # delete: words in the text that Whisper did not hear
+            for k in range(i1, i2):
+                m[k] = min(len(heard) - 1, j1)
+    out, k = [], 0
+    for ci, c in enumerate(cs):
+        idx = [m[j] for j in range(k, k + len(c.split())) if j in m]
+        k += len(c.split())
+        a = words[min(idx)]["s"] if idx else (out[-1][2] if out else 0.0)
+        b = words[max(idx)]["e"] if idx else a + 1.5
+        out.append([c, a, max(b, a + 0.8)])
+    for i in range(len(out) - 1):          # no gaps that flicker, no overlaps
+        nxt = out[i + 1][1]
+        out[i][2] = nxt - 0.05 if nxt - out[i][2] < 0.7 else min(out[i][2] + 0.3, nxt - 0.05)
+    out[-1][2] = min(dur, out[-1][2] + 0.4)
+    return [tuple(x) for x in out]
+
+
+def click_sound(sr=48000):
+    """A soft mouse click, made here (press, then release): a short noise tick over a quick tone."""
+    rng = np.random.default_rng(7)
+
+    def tick(freq, n=int(0.014 * sr)):
+        t = np.arange(n) / sr
+        return 0.6 * rng.standard_normal(n) * np.exp(-t / 0.0011) + 0.5 * np.sin(2 * np.pi * freq * t) * np.exp(-t / 0.0035)
+    out = np.zeros(int(0.1 * sr))
+    a, b = tick(2300), tick(2900)
+    out[:len(a)] += a
+    r = int(0.065 * sr)
+    out[r:r + len(b)] += 0.6 * b
+    return 0.28 * out / np.abs(out).max()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(VID / "final/sourcemark.mp4"))
@@ -188,6 +244,32 @@ def main():
     run([FF, "-hide_banner", "-loglevel", "error", "-y", *ins, "-filter_complex", fc, "-map", "[a]",
          "-c:a", "pcm_s16le", str(audio_all)])
 
+    # 3b. mouse clicks: clips/<name>.clicks.json holds click times in clip seconds (trim_hold blocks only)
+    sr = 48000
+    track = np.zeros(int((start + 1) * sr))
+    snd = click_sound(sr)
+    nclicks = 0
+    for p in plan:
+        cj = (VID / p["parts"][0]["src"]).with_suffix(".clicks.json")
+        if p["fit"] == "trim_hold" and cj.exists():
+            for t in json.loads(cj.read_text()):
+                if 0 <= t < p["d"]:
+                    i = int((p["start"] + t) * sr)
+                    track[i:i + len(snd)] += snd[:len(track) - i]
+                    nclicks += 1
+    if nclicks:
+        clicks_wav = work / "clicks.wav"
+        with wave.open(str(clicks_wav), "wb") as wv:
+            wv.setnchannels(1)
+            wv.setsampwidth(2)
+            wv.setframerate(sr)
+            wv.writeframes((np.clip(track, -1, 1) * 32767).astype("<i2").tobytes())
+        mixed = work / "audio_mix.wav"
+        run([FF, "-hide_banner", "-loglevel", "error", "-y", "-i", str(audio_all), "-i", str(clicks_wav),
+             "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=first[a]", "-map", "[a]",
+             "-c:a", "pcm_s16le", str(mixed)])
+        audio_all = mixed
+
     # 4. subtitles (and the D-037 line, and a DRAFT mark when anything is a placeholder)
     ass = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "",
            "[V4+ Styles]",
@@ -199,15 +281,21 @@ def main():
            "Style: Draft,Noto Sans,24,&H00FFFFFF,&H000000FF,&H602020B4,&H602020B4,1,0,0,0,100,100,0,0,3,8,0,9,30,30,22,1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for p in plan:
-        text = lines[p["n"]]["text"]
-        cs = cues(text)
-        total = sum(len(c) for c in cs)
-        t0 = p["start"] + lead
-        for c in cs:
-            dt = p["a"] * len(c) / total
-            body = "\\N".join(ass_escape(x) for x in wrap(c))
-            ass.append(f"Dialogue: 0,{ts(t0)},{ts(t0 + dt - 0.05)},Sub,,0,0,0,,{body}")
-            t0 += dt
+        timed = timed_cues(p["n"], p["a"]) if p["voice"].name.endswith("_final.wav") else None
+        if timed:
+            for c, a, b in timed:
+                body = "\\N".join(ass_escape(x) for x in wrap(c))
+                ass.append(f"Dialogue: 0,{ts(p['start'] + lead + a)},{ts(p['start'] + lead + b)},Sub,,0,0,0,,{body}")
+        else:
+            text = lines[p["n"]]["text"]
+            cs = cues(text)
+            total = sum(len(c) for c in cs)
+            t0 = p["start"] + lead
+            for c in cs:
+                dt = p["a"] * len(c) / total
+                body = "\\N".join(ass_escape(x) for x in wrap(c))
+                ass.append(f"Dialogue: 0,{ts(t0)},{ts(t0 + dt - 0.05)},Sub,,0,0,0,,{body}")
+                t0 += dt
         if p.get("real"):
             ass.append(f"Dialogue: 0,{ts(p['start'])},{ts(p['start'] + p['d'])},D037,,0,0,0,,{ass_escape(D037)}")
     if draft:
@@ -224,7 +312,7 @@ def main():
     length = media_seconds(out)
     rows = [f"{p['n']}  {ts(p['start'])[2:]}–{ts(p['start'] + p['d'])[2:]}  ({p['d']:.1f} s; voice {p['a']:.1f} s)"
             f"  {', '.join(x['src'] for x in p['parts'])}" for p in plan]
-    report = [f"{out}: {length:.2f} s ({int(length // 60)}:{length % 60:05.2f})"]
+    report = [f"{out}: {length:.2f} s ({int(length // 60)}:{length % 60:05.2f}); {nclicks} click sounds"]
     if length > 180:
         report.append(f"OVER 3:00 by {length - 180:.1f} s: cut a line (the plan's order: 'A team of four…', then 'Often not on purpose').")
     elif length < 160:
