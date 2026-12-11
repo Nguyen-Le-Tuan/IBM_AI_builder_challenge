@@ -236,9 +236,57 @@ function upFrom(node: Node): Element | null {
 }
 
 /**
+ * Parses a `color-scheme` value as Chrome does: "normal", or "light" and/or "dark" with an optional "only".
+ * Returns null for a value Chrome would reject (a comma, "normal" with other words, an unknown keyword).
+ */
+function parseScheme(value: string): "light" | "dark" | "both" | null {
+  const words = value.trim().toLowerCase().split(/\s+/).filter((w) => w !== "");
+  if (words.length === 0) return null;
+  if (words.length === 1 && words[0] === "normal") return "light";
+  if (words.some((w) => w !== "light" && w !== "dark" && w !== "only")) return null;
+  const dark = words.includes("dark");
+  const light = words.includes("light");
+  if (dark && light) return "both";
+  if (dark) return "dark";
+  if (light) return "light";
+  return null;
+}
+
+/**
+ * Which colour schemes the page declares, from the root's computed `color-scheme` or, when that is
+ * "normal" (or not given), from the first valid <meta name="color-scheme">: "dark" (dark only),
+ * "both" (light and dark: the system chooses), or "light" (nothing about dark, so the browser paints
+ * the canvas white).
+ */
+export function declaredScheme(doc: Document): "light" | "dark" | "both" {
+  let rootValue = "";
+  try {
+    const win = doc.defaultView;
+    if (win != null && typeof win.getComputedStyle === "function" && doc.documentElement) {
+      rootValue = String(win.getComputedStyle(doc.documentElement).colorScheme ?? "").trim().toLowerCase();
+    }
+  } catch {
+    rootValue = "";
+  }
+  if (rootValue !== "" && rootValue !== "normal") return parseScheme(rootValue) ?? "light";
+  try {
+    for (const meta of Array.from(doc.querySelectorAll("meta[name]"))) {
+      if ((meta.getAttribute("name") ?? "").trim().toLowerCase() !== "color-scheme") continue;
+      const parsed = parseScheme(meta.getAttribute("content") ?? "");
+      if (parsed !== null) return parsed;
+    }
+  } catch {
+    // no meta
+  }
+  return "light";
+}
+
+/**
  * The page's theme where *node* sits: the first ancestor whose background is more than half opaque,
- * then body, then html, then prefers-color-scheme. Chosen by the page, not by the operating system,
- * because X and Reddit have their own dark modes. Never throws; the default is light.
+ * then body, then html. Chosen by the page, not by the operating system, because X and Reddit have
+ * their own dark modes. When no background is set anywhere, the browser paints the canvas white unless
+ * the page declares a dark colour scheme, so the page's declared colour scheme decides next, and
+ * prefers-color-scheme only when the page declares both. Never throws; the default is light.
  */
 export function pageTheme(node: Node | null, doc: Document): Theme {
   try {
@@ -267,7 +315,11 @@ export function pageTheme(node: Node | null, doc: Document): Theme {
         return relativeLuminance(bg) < DARK_LUMINANCE ? "dark" : "light";
       }
     }
-    if (win != null && typeof win.matchMedia === "function" && win.matchMedia("(prefers-color-scheme: dark)").matches) {
+    // No background anywhere: the canvas shows. It is dark only when the page asks for it.
+    const scheme = declaredScheme(doc);
+    if (scheme === "dark") return "dark";
+    if (scheme === "both" && win != null && typeof win.matchMedia === "function" &&
+        win.matchMedia("(prefers-color-scheme: dark)").matches) {
       return "dark";
     }
   } catch {

@@ -14,6 +14,7 @@ import {
   markGlyph,
   markTile,
   pageTheme,
+  declaredScheme,
   parseColor,
   relativeLuminance,
   surfaceCss,
@@ -192,13 +193,87 @@ test("pageTheme: the walk crosses a shadow root to its host", () => {
   assert.equal(pageTheme(root as unknown as Node, doc), "dark");
 });
 
-test("pageTheme: a dark-preferring system decides only when the page has no background", () => {
+// Changed on purpose (after the hand-over, seen in Brave): a page with no background on a dark-mode
+// system is painted white by the browser, so the system's preference alone no longer makes it dark.
+test("pageTheme: no background and no declared colour scheme gives light, even on a dark-preferring system", () => {
   const doc = page(`<span id="t">MOCK</span>`);
   const win = doc.defaultView as unknown as { matchMedia: (q: string) => { matches: boolean } };
   win.matchMedia = (q: string) => ({ matches: q.includes("dark") });
-  assert.equal(pageTheme(doc.getElementById("t"), doc), "dark");
-  doc.body.style.backgroundColor = "#FFFFFF";
   assert.equal(pageTheme(doc.getElementById("t"), doc), "light");
+});
+
+test("pageTheme: a page that declares both colour schemes follows the system when it has no background", () => {
+  for (const how of ["css", "meta"] as const) {
+    const doc = page(`<span id="t">MOCK</span>`);
+    if (how === "css") doc.documentElement.style.setProperty("color-scheme", "light dark");
+    else {
+      const meta = doc.createElement("meta");
+      meta.setAttribute("name", "color-scheme");
+      meta.setAttribute("content", "light dark");
+      doc.head.appendChild(meta);
+    }
+    const win = doc.defaultView as unknown as { matchMedia: (q: string) => { matches: boolean } };
+    win.matchMedia = (q: string) => ({ matches: q.includes("dark") });
+    assert.equal(pageTheme(doc.getElementById("t"), doc), "dark", how);
+    win.matchMedia = () => ({ matches: false });
+    assert.equal(pageTheme(doc.getElementById("t"), doc), "light", how);
+  }
+});
+
+test("pageTheme: a page that declares only dark is dark when it has no background", () => {
+  const doc = page(`<span id="t">MOCK</span>`);
+  const meta = doc.createElement("meta");
+  meta.setAttribute("name", "color-scheme");
+  meta.setAttribute("content", "dark");
+  doc.head.appendChild(meta);
+  assert.equal(pageTheme(doc.getElementById("t"), doc), "dark");
+});
+
+test("pageTheme: a background still wins over a declared colour scheme", () => {
+  const doc = page(`<div style="background-color: #FFFFFF"><span id="t">MOCK</span></div>`);
+  const meta = doc.createElement("meta");
+  meta.setAttribute("name", "color-scheme");
+  meta.setAttribute("content", "dark");
+  doc.head.appendChild(meta);
+  assert.equal(pageTheme(doc.getElementById("t"), doc), "light");
+});
+
+test("declaredScheme: light, dark, both, and words it ignores", () => {
+  const mk = (content: string | null) => {
+    const doc = page("");
+    if (content !== null) {
+      const meta = doc.createElement("meta");
+      meta.setAttribute("name", "color-scheme");
+      meta.setAttribute("content", content);
+      doc.head.appendChild(meta);
+    }
+    return declaredScheme(doc);
+  };
+  assert.equal(mk(null), "light");
+  assert.equal(mk("normal"), "light");
+  assert.equal(mk("only light"), "light");
+  assert.equal(mk("dark"), "dark");
+  assert.equal(mk("only dark"), "dark");
+  assert.equal(mk("light dark"), "both");
+  assert.equal(mk("dark light"), "both");
+  assert.equal(mk("DARK"), "dark");
+  assert.equal(mk("light, dark"), "light", "a comma is invalid; Chrome ignores the value");
+  assert.equal(mk("normal dark"), "light", "normal with other words is invalid");
+  assert.equal(declaredScheme({} as Document), "light");
+});
+
+test("declaredScheme: Chrome's computed 'normal' on the root defers to the meta tag; a root value wins over it", () => {
+  const withMeta = (rootValue: string) => {
+    const doc = page("");
+    doc.documentElement.style.setProperty("color-scheme", rootValue);
+    const meta = doc.createElement("meta");
+    meta.setAttribute("name", "Color-Scheme");
+    meta.setAttribute("content", "dark");
+    doc.head.appendChild(meta);
+    return declaredScheme(doc);
+  };
+  assert.equal(withMeta("normal"), "dark");
+  assert.equal(withMeta("only light"), "light");
 });
 
 test("surfaceCss: the type sits on the root class, with color-scheme per theme", () => {
