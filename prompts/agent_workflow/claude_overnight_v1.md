@@ -23,7 +23,7 @@ Written by Le Tuan's Claude session at about 00:10 ET on 2026-12-11, for the Cla
 
 ## Part 1: Truyen Anh, before you sleep (about 30 minutes)
 
-Do these in order. While you are awake, the Claude session can help if a step fails.
+Do these in order, except step 3 of 1.6: it waits for the session of 1.8 to say "dist is ready". While you are awake, the Claude session can help if a step fails.
 
 ### 1.1 Nothing else runs
 - Your reviewer loop stays stopped. Do not start any script from `tools/agents/`.
@@ -34,7 +34,7 @@ Check each one, and install only what is missing:
 ```
 node -v                     # v20 or newer
 python3 --version           # 3.11 or newer
-python3 -m venv --help >/dev/null && echo venv-ok
+python3 -c 'import ensurepip' && echo venv-ok
 gh auth status              # logged in as Anh-08
 git config user.name && git config user.email
 ```
@@ -93,7 +93,7 @@ If your Claude app has an option that keeps the computer awake while Claude work
 ### 1.8 Start
 Paste this message into the session:
 ```
-Run git pull --ff-only, then read prompts/agent_workflow/claude_overnight_v1.md in this folder and follow Part 2, starting at 2.3. Truyen Anh has done Part 1 and stays until you say "Phase 0 done". After that nobody answers until 07:30 ET.
+Run git pull --ff-only, then read prompts/agent_workflow/claude_overnight_v1.md in this folder in full. Its rules (2.1 and 2.2) apply all night; start the work at 2.3; Part 3 is the UI spec. I confirm Le Tuan's decision D-043 (on origin/journal/dec9-run-limit): tonight Claude writes the product code on this branch, and may run the read-only live test of the five posts in 2.8 through computer use in my Brave. I have done Part 1 and I stay until you say "Phase 0 done". After that nobody answers until 07:30 ET.
 ```
 Stay until the session says **"Phase 0 done, you can sleep"**, about 20 minutes.
 
@@ -103,11 +103,12 @@ Stay until the session says **"Phase 0 done, you can sleep"**, about 20 minutes.
 
 ### 2.1 Your role
 - You are the overnight worker for the Inline Evidence Highlights repository (IBM AI Builders Challenge, a team of four). Le Tuan, the team lead, decided tonight's plan in D-043. Truyen Anh started you on his laptop.
+- D-043 is not yet in this branch's `Journal.md`: it is on the journal pull request. Read it with `git show origin/journal/dec9-run-limit:Journal.md | grep -n '^| D-043'`. It overrides two lines of `CLAUDE.md` for tonight only: Claude writes the product code on this branch, and you may run the live test of 2.8.
 - You write product code, tests, assets and documents, and you test them.
 - You commit and push to one branch, `night/claude-2026-12-11`, and you open one pull request into `dev`. You never merge.
 - After Phase 0 nobody answers you. Never stop to ask.
   - When something is unclear, choose what keeps the product working and honest.
-  - Write the choice in the report (2.10) and go on.
+  - Write the choice in the report (2.9.6) and go on.
 - All times are US Eastern. Check the time at the start of each phase with `TZ=America/New_York date`.
 - The phases have hard end times. When a phase runs out of time, keep what is finished and green, revert what is not, and list it in the report.
 - Keep the report (2.9.6) up to date at the end of each phase, and push it. If your conversation is compacted or restarted, read this file and the report again before you go on.
@@ -160,7 +161,7 @@ These rules win over everything else in this file.
 1. **Check the branch.**
    - `git status` is clean, the branch is `night/claude-2026-12-11`, and `git log -1` shows the commit that added this file.
    - Run `git fetch origin`. `origin/dev` should be `4a2e055`. If it is later, note it, and do not merge it.
-2. **A second guard against trailers.** Find the hooks folder with `git rev-parse --git-common-dir`; the hook goes in its `hooks/commit-msg`.
+2. **A second guard against trailers.** Find the hooks folder with `git rev-parse --git-path hooks` (it follows `core.hooksPath`); the hook is the file `commit-msg` in it, made executable with `chmod +x`.
    - If no `commit-msg` hook exists there, install this one:
 
      ```
@@ -170,55 +171,63 @@ These rules win over everything else in this file.
      mv "$tmp" "$1"
      ```
    - If a hook exists, read it and keep it.
-   - Prove that it works with a commit in a scratch repository under `/tmp`, not on this branch.
+   - Prove that it works: copy this exact file into a scratch repository under `/tmp`, commit a message with such a trailer there, and check that the trailer is gone. Not on this branch.
 3. **Dependencies and the baseline.** Write down both test counts as the baseline.
+   Your shell keeps its folder between commands, so always start from the worktree's root:
    ```
-   cd extension && npm ci && npm test
-   cd ../backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m pytest -q
+   cd "$(git rev-parse --show-toplevel)/extension" && npm ci && npm test
+   cd "$(git rev-parse --show-toplevel)/backend" && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m pytest -q
    ```
-4. **Build.** Run `cd extension && npm run build`. Then tell Truyen Anh: **"dist is ready: load IBM-night/extension/dist in Brave (Part 1.6)."**
-5. **Folders.** Create `~/iehl-night/logs`, `~/iehl-night/live` and `~/iehl-night/shots`.
+4. **Build.** Run `cd "$(git rev-parse --show-toplevel)/extension" && npm run build`. (`npm test` also builds, so `dist` is rewritten on every test run.) Then tell Truyen Anh: **"dist is ready: load IBM-night/extension/dist in Brave (Part 1.6)."**
+5. **Folders.** Create `~/iehl-night/logs`, `~/iehl-night/live`, `~/iehl-night/shots` and `~/iehl-night/pages`.
 6. **Backends.** You need two modes and switch between them. Only one runs on port 8000 at a time. The extension talks only to `127.0.0.1:8000`.
    - **MOCK backend, free.** For UI work and smoke tests. `POST /sources/search` and the checks answer with the frozen contract examples (header `X-Mock-Data: true`) and call no model:
 
      ```
-     cd backend && .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ~/iehl-night/logs/backend-mock.log 2>&1 &
+     cd "$(git rev-parse --show-toplevel)/backend" && .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ~/iehl-night/logs/backend-mock.log 2>&1 &
      ```
    - **Real backend.** For live checks only (2.4):
 
      ```
-     cd backend && set -a && . ./.env && set +a && .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --host 127.0.0.1 --port 8000 > ~/iehl-night/logs/backend.log 2>&1 &
+     cd "$(git rev-parse --show-toplevel)/backend" && set -a && . ./.env && set +a && CHECKS_IN_BACKGROUND=1 .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --host 127.0.0.1 --port 8000 > ~/iehl-night/logs/backend.log 2>&1 &
      ```
+     - Always with `CHECKS_IN_BACKGROUND=1`: without it the stage texts do not appear, and the browser can cut off a check that takes longer than about 30 seconds.
+     - `POST /checks` then answers at once with the status `running`. Poll `GET /checks/{check_id}` until the status is `complete` or `failed`.
      - Add `FETCH_ALLOW_LOOPBACK=1` before `.venv/bin/python` only while you check posts of the local fixture, whose sources are on `127.0.0.1:8200`.
      - Never use it for the live test (2.8) or at hand-over.
    - **The fixture**, when you need it, from the worktree's root folder: `sh fixture/serve.sh > ~/iehl-night/logs/fixture.log 2>&1 &` (feed on 8100, sources on 8200).
-   - **Your own test pages** go in `~/iehl-night/pages/`, served by `python3 -m http.server 8300 --bind 127.0.0.1 --directory ~/iehl-night/pages`. Serve them over http: the extension does not run on `file://` pages.
-   - **Stopping a server.** Note the PID of the process that listens, with `ss -ltnp | grep -E ':(8000|8100|8200)\b'`, not `$!`. Stop only the processes you started.
+   - **Your own test pages** go in `~/iehl-night/pages/`, served by `python3 -m http.server 8300 --bind 127.0.0.1 --directory ~/iehl-night/pages > ~/iehl-night/logs/pages.log 2>&1 &`. Serve them over http: the extension does not run on `file://` pages.
+   - **A stub backend**, for the panel states that MOCK cannot show. MOCK always returns the same three candidates, and `contracts/` stays untouched. Write a throwaway stub in `~/iehl-night/` and run it on 8000 instead of MOCK, only while you need it. It answers `POST /sources/search` with:
+     - `{"query":"","candidates":[],"apis":[{"name":"openalex","status":"ok"}]}` for "no results";
+     - the same with `"status":"error"` for "search fails".
+
+     See `searchOutcome` in `extension/src/content/content-script.ts`.
+   - **Stopping a server.** Note the PID of the process that listens, with `ss -ltnp | grep -E ':(8000|8100|8200|8300)\b'`, not `$!`. Stop only the processes you started.
 7. **Browser control.** Check this while Truyen Anh is here. Do not open X or Reddit yet; 2.8 does that.
    1. **Computer use** (Le Tuan asked for it). Take a screenshot and find Brave. Truyen Anh approves your access to Brave. Open `brave://extensions` and confirm that the extension's card is on.
-   2. **Claude in Chrome.** Use it only if you have no computer use, or it cannot see or click Brave, and Claude in Chrome reaches Truyen Anh's Brave.
-   3. **Neither works.** Tell Truyen Anh now. The live test is then left to Le Tuan at 07:30, and you test on the fixture only.
+   2. **If computer use is missing, or it cannot see or click Brave:** tell Truyen Anh now. D-043 allows the live test through computer use only, so the live test is then left to Le Tuan at 07:30, and you test on the fixture and your own pages only.
 
-   Write which one you use in the report.
-8. **Budget.** Set it as in 2.4.
-9. **A draft pull request.**
+   Write the outcome in the report.
+8. **Playwright and a rasterizer.** Phases 2 and 3 need them, and nobody can type a sudo password after Phase 0.
+   - Set up `~/iehl-demo/.venv-demo` as in `tools/demo/README.md`, and launch `iehl.Session` once, headless, with `extension/dist`.
+   - If Chromium misses system libraries, Truyen Anh runs `sudo ~/iehl-demo/.venv-demo/bin/python -m playwright install-deps chromium` now.
+   - For U1, check for an SVG rasterizer: `command -v rsvg-convert inkscape convert`. The fallback is a Playwright screenshot of the SVG.
+9. **Budget.** Set it as in 2.4.
+10. **A draft pull request.**
    ```
    gh pr create --draft --base dev --head night/claude-2026-12-11 --title "Night 2026-12-11: claim fix for picked sources, UI polish (Claude Code, D-043)" --body "<a short, honest body; you update it at the end>"
    ```
-10. Tell Truyen Anh **"Phase 0 done, you can sleep."** From here on, ask nothing.
+11. Tell Truyen Anh **"Phase 0 done, you can sleep."** From here on, ask nothing.
 
 ### 2.4 Budget for live calls
 - **What counts.**
   - A **live check** is one `POST /checks` to the real backend.
   - A **live search** is one `POST /sources/search` to the real backend.
   - Anything that answers with `X-Mock-Data: true` costs nothing.
-- **Find the limits.**
-  - Find the model with the `grep` of rule 2.2.6.
-  - Read its free-tier limits (requests per day, tokens per day) on <https://console.groq.com/docs/rate-limits>, a public page.
-  - Assume about 8,000 tokens for one live check, unless you measure a better number.
-- **Tonight's cap.**
-  - Spend at most a quarter of the model's daily token limit and of its daily request limit, and never more than 12 live checks and 8 live searches in all, Phase 4 included.
-  - If you cannot learn the limits, the cap is 8 live checks and 6 live searches.
+- **The limits.** Find the model with the `grep` of rule 2.2.6. On 2026-12-01 the team's key used `openai/gpt-oss-120b`, with 8,000 tokens a minute, 200,000 tokens a day and 1,000 requests a day (`docs/demo/night_report_2026-12-01.md`). That night used up the whole day's tokens by 03:35 ET. Do not repeat it.
+- **Tonight's cap: 8 live checks and 3 live searches in all,** Phase 4 included: 2 for F1, 5 for the posts, and 1 re-check. That is about a third of the day's tokens, at about 8,000 tokens a check.
+  - If the model is a different one, read its limits on <https://console.groq.com/docs/rate-limits> and keep to a third of its daily limits, never above this cap.
+  - Leave at least 2 minutes between live calls. The per-minute limit allows about one check a minute.
 - **Spend in this order.**
   1. The F1 check (2 checks).
   2. The live test of the five posts (2.8).
@@ -226,7 +235,9 @@ These rules win over everything else in this file.
 
   Everything else uses the fake provider of the unit tests or the MOCK backend.
 - **Keep a ledger.** Write one line per live call to `~/iehl-night/live_ledger.tsv`, with the time, the kind and the purpose. Read the count before each call.
-- **Stop at a rate limit.** The first answer that says "rate limit", or an HTTP 429 from the provider in the backend log, ends all live calls for the night. Write it in the report.
+- **A rate limit.** The backend already retries a 429 for about 46 seconds, then logs `check failed: ProviderError status=429`.
+  - When a live check fails that way, wait 10 minutes and repeat it once. The repeat counts against the cap.
+  - A second 429 ends all live calls for the night. Write it in the report.
 
 ### 2.5 Phase 1: fix F1, claims for a source the reader picked (until 02:30 ET)
 **The bug.** Le Tuan found it on 2026-12-10 at about 23:42 ET, testing a real X post. His session reproduced it on the backend at `4a2e055`:
@@ -251,7 +262,8 @@ These rules win over everything else in this file.
   - the pick path sends the new prompt;
   - the link path sends v2 unchanged;
   - every existing test stays green.
-- **Live verification: 2 live checks.** Use the real backend, the same study and `"source_origin": "search_pick"`, and use only test sentences, never a real post's text.
+- **Keep the task name.** The pick prompt's request keeps the task name `extract_claims`. The fake provider answers by task name, and several tests assert `tasks == ["extract_claims", "compare"]`.
+- **Live verification: 2 live checks.** Use the real backend, the same study and `"source_origin": "search_pick"`, and use only test sentences, never a real post's text. `POST /checks`, then poll `GET /checks/{check_id}` (2.3.6).
   - The bare sentence above now gives at least 1 claim.
   - `I love pancakes on Sundays.` gives 0 claims.
 - **Optional: a clearer message.** After a pick with 0 claims, the extension can say in plain words what happened. Its message is in `extension/src/content/result-line.ts`. Keep the link path's message. Do this only if it is small and tested.
@@ -275,6 +287,12 @@ These rules win over everything else in this file.
 2. **Keep the behaviour.** Every `data-part`, role, `aria-label`, handler, focus rule and exported text constant that the tests use keeps working.
    - The exception: you change a test on purpose and say why in the commit message.
    - Run `npm test` after each component.
+   - **U3 changes some pinned tests on purpose.** Update them in the U3 commit, and keep every `data-part` value. The pinned points:
+     - the host's place at right/bottom 16 px (`source-picker.test.ts`, `source-prompt.test.ts`);
+     - the exact count and order of the panel's children while searching and with results;
+     - `candidateMeta` strings with "Abstract only".
+
+     Do not bend the new layout to keep old child counts.
 3. **Use the MOCK backend.**
    - For screenshots of the panel, make a test page in `~/iehl-night/pages/` (served on 8300, see 2.3) with a post that has no link. The MOCK search then fills the panel.
    - For highlights, use the MOCK annotation's post text (`contracts/annotation.example.json`), so its quotes match the page.
@@ -282,7 +300,7 @@ These rules win over everything else in this file.
    - Use Playwright's Chromium with `extension/dist` loaded. The setup and helpers are in `tools/demo/README.md` and `tools/demo/iehl.py`.
    - Take screenshots on a light page and on a dark page (give the test page a dark background):
      - the toolbar;
-     - the panel while searching, with results, with one study picked, with no results, and when search fails;
+     - the panel while searching, with results, with one study picked, with no results and when search fails (these two from the stub of 2.3.6);
      - the paste prompt;
      - a painted highlight.
    - Check every **must** of Part 3 against the screenshots.
@@ -291,7 +309,10 @@ These rules win over everything else in this file.
 
 ### 2.7 Phase 3: a full evaluation on MOCK, and fixes (until 05:45 ET)
 For each item, record pass or fail in the report, with the evidence.
-1. **Suites.** `pytest -q`, `npm test` and `sh fixture/check.sh` are all green.
+1. **Suites.** All green:
+   - `cd "$(git rev-parse --show-toplevel)/backend" && .venv/bin/python -m pytest -q` (a bare `pytest` cannot import `app`);
+   - `npm test` in `extension`;
+   - `sh fixture/check.sh` from the root.
 2. **Smoke test against the MOCK backend.** Write a short Playwright script and keep it in `~/iehl-night/`. Commit it under `tools/demo/` only if it is clean and generally useful. It covers:
    - **The checking flow:** select text → the toolbar appears near the selection → Check → "Checking…" → highlights → hover → card.
    - **The source flow:** a post without a link → the panel's searching state → results → pick → check. Then "None of these" → paste prompt, and "Other source…" → paste prompt.
@@ -305,7 +326,7 @@ For each item, record pass or fail in the report, with the evidence.
    - the backend is stopped: the extension says so;
    - the search fails: "Search is not available right now…";
    - the search finds nothing: the paste prompt;
-   - the reader picks a study with no text.
+   - a study with no text cannot be picked, and its row says why (3.4).
 5. **Contrast.** Compute the contrast of text and of the focus ring from the tokens, light and dark: at least 4.5:1 for text and 3:1 for the focus ring.
 6. **`tools/demo/e2e_check.py`.** It was last run on Dec 1, and it spends live checks.
    - Run only tests that need no live check, or none.
@@ -318,7 +339,7 @@ For each item, record pass or fail in the report, with the evidence.
 
 ### 2.8 Phase 4: the live test of the five posts (until 06:45 ET)
 **Get ready.**
-1. Restart the **real** backend from the final code, without `FETCH_ALLOW_LOOPBACK`.
+1. Restart the **real** backend from the final code, with `CHECKS_IN_BACKGROUND=1` and without `FETCH_ALLOW_LOOPBACK`.
 2. Rebuild the extension, and reload it on its card in `brave://extensions` (the circular arrow).
 3. Check that Brave shows the new icon.
 
@@ -354,12 +375,12 @@ For each item, record pass or fail in the report, with the evidence.
 
 ### 2.9 Phase 5: hand-over (until 07:15 ET)
 1. **No code change after 07:00 ET,** except reverting a broken change.
-2. **Final test runs.** Run `pytest -q` and `npm test` once more, and record the counts.
+2. **Final test runs.** Run the backend tests (`.venv/bin/python -m pytest -q` in `backend`) and `npm test` once more, and record the counts.
 3. **Final build.** Run `npm run build`, reload the extension in Brave, and leave Brave open on a new tab.
 4. **Servers.**
-   - The **real** backend runs from the final code on `127.0.0.1:8000`, without `FETCH_ALLOW_LOOPBACK`.
+   - The **real** backend runs from the final code on `127.0.0.1:8000`, with `CHECKS_IN_BACKGROUND=1` and without `FETCH_ALLOW_LOOPBACK`.
    - Its log goes to `~/iehl-night/logs/backend.log`.
-   - Stop the MOCK backend and the fixture servers that you started.
+   - Stop the MOCK or stub backend, the fixture servers and the test-page server on 8300, if you started them.
 5. **`BOB_LOG.md`.** Add a section in the form of the 2026-12-01 section:
    - who asked (Le Tuan, D-043) and where it is (the branch and the pull request);
    - the size, from `git diff --numstat origin/dev...HEAD`, split into product code, tests, assets and documents;
@@ -375,7 +396,7 @@ For each item, record pass or fail in the report, with the evidence.
    7. The open problems, P0 to P3, each with where it is in the code.
    8. The decisions you made alone.
    9. **Le Tuan's 15-minute test script for 07:30,** step by step on this laptop:
-      - check that the backend is up (`curl -s http://127.0.0.1:8000/` or the health route);
+      - check that the backend is up: `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/openapi.json` prints `200` (there is no `/` or health route). Never use `POST /checks` or `POST /sources/search` as a health check: each spends quota;
       - restart it if needed, with the exact command;
       - reload the extension;
       - the five posts, and what to look at on each.
@@ -385,7 +406,7 @@ For each item, record pass or fail in the report, with the evidence.
    - the honesty line: written by Claude Code in Truyen Anh's session under D-043, not by IBM Bob;
    - "Do not merge before Le Tuan's test."
 
-   Then mark it ready: `gh pr ready`. Do not merge it.
+   Leave it a **draft**. Do not run `gh pr ready`: a reviewer loop that is still running reviews every non-draft PR into `dev` and would label this one `needs-human`. Do not merge it.
 8. **Last checks.**
    - The trailer check prints `0`.
    - `git status` is clean, and everything is pushed.
@@ -440,6 +461,8 @@ Put all tokens in one shared module, so that every surface uses the same values.
   2. A relative luminance below 0.4 means dark.
 - **Isolation.** Every surface stays in its own shadow root, as it does now. Keep `z-index: 2147483647`.
 - **Contrast.** Text at least 4.5:1, and the focus ring and the selected border at least 3:1, light and dark. The tokens above meet this; recheck anything you add.
+  - Disabled controls are exempt, as in WCAG 1.4.3.
+  - The line that says why a study cannot be picked is not exempt: never dim it.
 - **Focus.** `:focus-visible` shows a 2 px `ink` outline with a 2 px offset. Never remove the outline without replacing it.
 
 ### 3.2 U1: the icon
@@ -489,6 +512,7 @@ Put all tokens in one shared module, so that every surface uses the same values.
   - A ghost button: transparent, `text` color, 13 px, weight 500.
   - Its hover fills it with `surface-2`.
   - Keep the label "Other source…" and its `data-part="choose"`.
+- **Check stays the first `button`** in the shadow root, and its text stays exactly "Check": tests read the first button. The 14 px mark is an SVG with `aria-hidden="true"` and no `<title>`.
 - **States, for both buttons.**
   - Hover: `ink-hover`, or `surface-2` for the ghost button.
   - Active: `ink-pressed`, and scale 0.98.
@@ -537,14 +561,17 @@ Put all tokens in one shared module, so that every surface uses the same values.
 - **Status.** Keep the `role="status"` element. Its states:
   - **Searching:** a spinner plus the existing searching text, and **three skeleton rows** with a shimmer, which stops under reduced motion.
   - **Results:** what was found, then the muted line "Searched for: …".
-- **Rows.** Keep `role="radiogroup"` semantics with native radio inputs. Hide the inputs visually, not from assistive tech, so the arrow keys keep working.
+- **Rows.** Keep the `<fieldset data-part="list">`, its `<legend>` with `PICK_LEGEND`, and the native radio inputs. The legend may be styled or visually hidden, but it stays. Hide the inputs visually, not from assistive tech, so the arrow keys keep working.
   - **A row is a card:** radius 8, padding 10 × 12, a 1 px `border`; the whole row is clickable.
   - **Title:** 14 px, weight 600, `text`, clamped to two lines.
   - **Meta line:** 12 px, `text-muted`: venue · year, plus "Preprint" when it is one.
   - **Text chips:**
     - "Abstract available": `ink-tint` background, `ink` text.
     - "No text available": `surface-2` background, `text-muted` text, and an info icon whose tooltip says the study's text cannot be read, so it cannot be compared.
-  - **No-text rows look clearly weaker** (opacity 0.7). If picking one can only end in "no text", disable it with `aria-disabled` and sort it last.
+  - **No-text rows cannot be picked.** Picking one can only end in "Source unavailable".
+    - Set `disabled` on its radio input: `aria-disabled` alone does not stop the arrow keys.
+    - Sort no-text candidates last **in the candidate array, before rendering**. The pick handler maps a radio's index to `shownCandidates[i]`, so sorting only the DOM would check the wrong study.
+    - Dim the row through its border and chip, but keep its reason line at full contrast.
   - **"View ↗":** a small link button that opens the study in a new tab (`target="_blank" rel="noopener noreferrer"`) and never changes the selection.
   - **Hover:** `surface-2`.
   - **Selected:** a 1.5 px `ink` border, `ink-tint` background, and a check icon at the right.
@@ -575,4 +602,6 @@ Put all tokens in one shared module, so that every surface uses the same values.
 
   - Check that the page's text keeps at least 4.5:1 on each tint, on the page's dark background.
   - Light pages keep today's colors exactly.
+  - **How:** the highlight rules live in one `<style data-ieh-highlights>` in the page's `<head>`, not in a shadow root. Tests require exactly one such element, the same element on a second call, and today's light values. At paint time, rewrite that one style's text with the tints for the theme of the checked range.
+  - Never move the `::highlight` rules into a shadow root: they would no longer reach the page's text.
 - **The card is out of scope.** It keeps its layout and its five color themes. It may take the shared font stack, radius and shadow tokens, if its tests stay green.
