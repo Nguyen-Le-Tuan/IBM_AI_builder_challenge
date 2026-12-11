@@ -1,168 +1,155 @@
-<p align="center"><img src="assets/hero-banner.png" width="100%" alt="SourceMark: a social post with an amber highlight on the word 'prevents' and a hover card comparing the post's wording with the source's wording"></p>
+<p align="center"><img src="assets/hero-banner.png" alt="SourceMark: see exactly where a post drifts from its source, with the evidence one hover away." width="100%"></p>
 
-# SourceMark
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE"><img src="https://img.shields.io/badge/Watch_the_demo-3_min-1B2559?style=for-the-badge&logo=youtube&logoColor=F2B93B" alt="Watch the demo on YouTube"></a>
+  <a href="https://aibuilderschallenge-na-platform.bemyapp.com/#/projects/6b1b925171f5a4d68c39cb19"><img src="https://img.shields.io/badge/Project_page-BeMyApp-1B2559?style=for-the-badge" alt="Read the project page on BeMyApp"></a>
+  <a href="#try-it"><img src="https://img.shields.io/badge/Try_it-in_5_minutes-F2B93B?style=for-the-badge&labelColor=1B2559" alt="Try it in five minutes"></a>
+</p>
 
-**See exactly where a post drifts from its source, with the evidence one hover away.**
+<p align="center">
+  <img src="https://img.shields.io/badge/Built_with-IBM_Bob-1B2559?logo=ibm&logoColor=white" alt="Built with IBM Bob">
+  <img src="https://img.shields.io/badge/Search-OpenAlex-1B2559" alt="Search: OpenAlex">
+  <img src="https://img.shields.io/badge/Model-gpt--oss--120b_(open_weights)-1B2559" alt="Model: gpt-oss-120b, open weights">
+  <img src="https://img.shields.io/badge/Extension-TypeScript_·_MV3-1B2559?logo=typescript&logoColor=white" alt="Extension: TypeScript, Manifest V3">
+  <img src="https://img.shields.io/badge/Backend-Python_·_FastAPI-1B2559?logo=fastapi&logoColor=white" alt="Backend: Python and FastAPI">
+  <img src="https://img.shields.io/badge/IBM_AI_Builders_Challenge-North_America_2026-F2B93B?labelColor=1B2559" alt="IBM AI Builders Challenge, North America 2026">
+</p>
 
-Every day, people share posts that begin "a new study shows…". Somewhere between the lab and the feed, the words shift: "linked to" becomes "causes", "in mice" quietly disappears, and an old finding comes back as news. Usually nobody means harm, but checking takes real work, and almost nobody has the time. SourceMark does that comparison for you, right where you read. Select the words of a post and press **Check**: it finds the source the post relies on (or, when there is no link, helps you pick the study), marks the exact phrases that differ, and opens the evidence when you rest your mouse on one, with the post's words and the source's words side by side. It never tells you what to think. It shows you both sides, says honestly when it cannot read a source, and reads only the words you select, without keeping them.
+<p align="center"><b>
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE">Demo video</a> ·
+  <a href="https://aibuilderschallenge-na-platform.bemyapp.com/#/projects/6b1b925171f5a4d68c39cb19">Project page</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#built-with-ibm-bob">Built with IBM Bob</a> ·
+  <a href="#team">Team</a>
+</b></p>
 
-Tuan Nguyen · Truyen Anh Thach · Lok Sang Cheung · Brian Chin — IBM AI Builders Challenge, North America 2026
+Someone you trust shares a post: *"A new study shows…"* It sounds convincing, and it even links to the study. But somewhere between the lab and the feed the words often shift. "Linked to" becomes "causes". "In mice" quietly disappears. An old finding comes back as news. Checking means finding the study, reading it, and comparing it line by line. Almost nobody has time for that.
+
+<p align="center"><img src="docs/media/words-shift.png" alt="What the study says: drinking coffee was linked to a lower risk in mice. What the post says: drinking coffee causes a lower risk, with 'in mice' struck out." width="88%"></p>
+
+**SourceMark reads the source for you.** Highlight the words of any post and press **Check**. The exact phrases that drift from the source light up in gentle colours. Rest your mouse on one, and the evidence opens right there: what the post says, next to what the source really says. It never tells you what to think. It shows you both sides, says honestly when it cannot read a source, and reads only the words you select.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=M-yxsig3hoE"><img src="assets/video-title.png" alt="SourceMark demo video. See what the source really says, before you share." width="72%"></a><br>
+  <sub><b>▶ Watch the 3-minute demo</b>: SourceMark on real posts, end to end.</sub>
+</p>
 
 ## Try it
+You need no account and no key: the demo backend answers with a recorded example.
 
-You need Node.js and Python 3, and a key for a language-model provider.
-
-1. **Build and load the extension.**
-
+1. **Build the extension, and start the demo backend.**
+   ```bash
+   git clone https://github.com/Nguyen-Le-Tuan/IBM_AI_builder_challenge.git && cd IBM_AI_builder_challenge
+   npm --prefix extension ci && npm --prefix extension run build
+   python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt
+   cd backend && .venv/bin/python -m uvicorn app.main:app --port 8000
    ```
-   cd extension && npm install && npm run build
-   ```
+2. **Load it in Chrome or Brave.**
+   - Open `chrome://extensions` (or `brave://extensions`).
+   - Turn on **Developer mode**, choose **Load unpacked**, and pick `extension/dist`.
+   - Pin SourceMark.
+3. **Check a post on our demo page.**
+   - In a second terminal, run `bash fixture/serve.sh`, then open http://127.0.0.1:8100/.
+   - Select the text of the coffee post ("Coffee prevents Alzheimer's…"), and press **Check** in the small toolbar that appears.
+   - The demo backend answers with a recorded example, labelled MOCK.
 
-   In Chrome or Brave, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and pick the folder `extension/dist`. Pin SourceMark from the puzzle icon.
-2. **Run the backend** on `127.0.0.1:8000`, where the extension looks for it.
+   To check real posts on any website, [run it with a real model](#run-it-with-a-real-model).
 
-   ```
-   cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-   cp .env.example .env   # then fill in LLM_PROVIDER, LLM_API_KEY and LLM_MODEL; never commit it
-   set -a && . ./.env && set +a && CHECKS_IN_BACKGROUND=1 .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --host 127.0.0.1 --port 8000
-   ```
+## No link? It finds the study
+Many posts say "scientists found" and link nothing. For those, SourceMark searches [OpenAlex](https://openalex.org), the open index of scholarly research.
+- It shows you the studies that fit, and **you** choose the right one, or paste a link of your own.
+- Studies with no readable text sit at the bottom, and cannot be picked.
+- SourceMark then compares the post with the chosen study's own abstract. The card says plainly that you chose the source, and that only the abstract was read.
 
-3. Select the words of a post that cites a study, on any page, and press **Check**.
+<p align="center"><img src="docs/media/source-panel.png" alt="The source panel: five possible sources found for 'breakfast consumption health outcomes', each with its title, journal, year and whether an abstract is available." width="46%"></p>
 
-## Built with IBM Bob
+## How it works
+```mermaid
+flowchart LR
+    A["Your selection<br/>(only the words you chose)"] --> B{"Does the post<br/>link a source?"}
+    B -- yes --> C["Follow the link,<br/>and on to the study it cites"]
+    B -- no --> D["Search OpenAlex;<br/>you pick the study"]
+    C --> E["Read the source's text"]
+    D --> E
+    E --> F["Language model:<br/>find the claims, compare each one"]
+    F --> G["Code: check every quote<br/>word for word"]
+    G --> H["Highlights and<br/>evidence cards"]
+    classDef ink fill:#1B2559,stroke:#1B2559,color:#ffffff
+    classDef marker fill:#F2B93B,stroke:#B8861B,color:#1B2559
+    class A,C,D,E,F,G ink
+    class B,H marker
+```
 
-IBM Bob wrote most of this product: each of us ran our own Bob on one small, clearly written task at a time, and every change was tested and reviewed before it joined the product, with one log record per Bob run in [`bob_log/`](bob_log/). Claude Code (Anthropic) helped us plan and review, built our demo and test tools, and wrote two overnight fix-and-polish passes and the SourceMark rename of the display strings; [`BOB_LOG.md`](BOB_LOG.md) lists each of its changes to the product code.
+- **Find.** If the post links to its source, SourceMark follows the link, and follows a news article on to the study it cites. If the post links nothing, it searches OpenAlex, and the reader picks the study.
+- **Compare.** A language model finds the post's checkable claims and compares each one with the source. Each claim gets one of five labels, each with its own colour, icon and words: **matches**, **changed**, **contradicts**, **outdated**, **not found**.
+- **Prove.** Code checks every source quote word for word against the text it fetched. It drops or downgrades anything it cannot find, so a card only quotes what is really there. One click opens the source at that passage.
 
----
+**Private by design.** The extension sends only the text you select, and only when you press Check. The backend keeps no post text. It stores only fingerprints, evidence links and its own results.
 
-> **Planning notes.** The sections below are the team's working notes from the planning weeks, under the project's earlier name "Inline Evidence Highlights". They are kept as written. [`Journal.md`](Journal.md) holds the current state, the decisions and their history; [`HUMAN_TODO.md`](HUMAN_TODO.md) holds tasks and owners.
-
-## Inspiration
-
-Health and science posts often keep the headline and drop what matters:
-
-- "in mice";
-- "may";
-- "compared with inactive people";
-- "published in 2019".
-
-Fact-check tools usually deliver a verdict *about* a post. We want readers to **see the gap themselves**: the post's words next to the source's words, at the moment they are reading.
-
-## What it does
-
-*Spec as of 2026-11-09. Nothing is built yet.*
-
-1. The user **selects** a post's text on any page and clicks **Check**.
-2. The extension reads the link in that post (or asks the user to paste one) and compares the post with that page.
-3. Phrases that differ are **highlighted inline**. Hovering opens a card with:
-   - the post quote and the source quote side by side;
-   - the type of difference;
-   - the source and its date;
-   - an "open evidence" link.
-4. A small strip shows **post → article → study** when the links can actually be observed, as metadata only.
-
-**Highlight colours** describe the relation to the source, not universal truth:
-
-| Colour | Meaning | Example |
-|---|---|---|
-| Mint | Matches source | faithful paraphrase |
-| Amber | Changed from source | "may reduce" → "prevents" |
-| Coral | Contradicts source | "50%" when the source says 15% |
-| Lavender | Time mismatch | a 2019 study called "new" |
-| Slate | Not found / not judged | paywalled or missing |
-
-Every highlight colour comes with an icon and a text label. We show no "% true" scores. Full rules: [`docs/labeling_guideline_v0.md`](docs/labeling_guideline_v0.md).
-
-## How we built this
-
-*Planned. Details in Journal §9.*
-
-- **IBM Bob** is the primary development tool for all product code, as the rules require. We log its use in `BOB_LOG.md`.
-- **Extension:** Chrome MV3 + TypeScript.
-  - We anchor highlights to the exact text the user selected and draw them with the CSS Custom Highlight API.
-  - The hover card lives in a Shadow DOM.
-- **Backend:** Python, FastAPI and Pydantic. The pipeline:
-  1. resolve sources;
-  2. extract claims;
-  3. select evidence;
-  4. compare;
-  5. **validate quotes mechanically**;
-  6. assemble the result.
-- **Models and tools:**
-  - one LLM with structured output; the provider is open, and an IBM Granite model will be in the comparison;
-  - Docling or trafilatura for page text;
-  - Crossref or OpenAlex for study metadata.
-- **Privacy:** we process only the text the user selects, and only transiently. We store no post text.
-- **Agents for non-product work:** Claude and Codex handle research and data tasks from versioned prompts in [`prompts/`](prompts/). Humans keep what must stay human: sampling decisions, audits, held-out posts and gold labels.
-
-## Challenges we ran into
-
-| Challenge | What we did |
+## What is real, what is MOCK
+| Real | MOCK (fictional, labelled) |
 |---|---|
-| "AI fact-check + coloured highlights" already exists. | We focus on **typed, phrase-level differences against the cited source**, with verifiable quote pairs. |
-| Social platforms restrict automated data collection. | The extension is selection-first and needs no platform adapters. Our evaluation posts are written by us on public-domain and CC-BY sources (D-006). |
-| Many publisher pages block server-side fetching, and studies are often paywalled. | We compare the post with the page it links to first. The original study is shown when it is reachable. *Where to fetch pages is still open (D-008).* |
-| An agent grading its own data looks better than it is. | A different model audits the work, and humans settle the disagreements. |
-| Measuring an LLM detector on LLM-written posts would inflate the score. | Held-out posts are human-written, labeled blind, and adjudicated. |
-| Demo content must be free of third-party rights. | Our own feed page, our own posts, and only public-domain or CC-BY source text (D-009). |
+| The extension and the backend, which run on any website | The posts and sources on our demo pages (`fixture/`) |
+| Source search through OpenAlex, and the studies' abstracts: the source panel above is a real search | The demo backend's recorded answers (`uvicorn app.main:app`) |
+| The language model's claims and comparisons, checked word for word by code | The post and card in the banner |
+| The terminals in the IBM Bob animation below, recorded on our four laptops | The "words shift" drawing (an illustration) |
 
----
+## What we have tested, and what we have not
+- **Tested.** The backend, the extension and the demo pages each have their own test suite. An end-to-end check drives the built extension in Chromium on the demo pages. We also checked real posts on Reddit and X by hand in Brave.
+- **Not measured yet.** Accuracy on a held-out set of posts. It is first on our list, together with a public deployment.
 
-## Scope (MVP)
+## What's next
+- **More kinds of text.** The same quiet check on news articles, newsletters and video captions, in more languages.
+- **Easy to get.** One-click install from the Chrome Web Store, then other browsers.
+- **IBM Granite.** The model layer is swappable, and running fully on IBM Granite is next on our list.
+- **Tools for people who teach and inform.** Classrooms, newsrooms and clinics.
 
-| In | Out (for now) |
-|---|---|
-| English text posts that cite a science or health finding | Images, OCR, video |
-| User-selected text, one post at a time | Automatic feed scanning |
-| Comparing the post with its linked page, plus study metadata | Platform-specific adapters |
-| Our own demo feed page, plus a "works anywhere" moment on a real page | Model training or fine-tuning |
+## Run it with a real model
+```bash
+cp backend/.env.example backend/.env   # set LLM_PROVIDER, LLM_API_KEY, LLM_MODEL; OPENALEX_API_KEY is optional
+cd backend && set -a && . ./.env && set +a
+CHECKS_IN_BACKGROUND=1 .venv/bin/python -m uvicorn --factory app.main:create_app_from_env --port 8000
+```
+- **Keys.** They stay in `backend/.env`, which git ignores. They never go into the extension.
+- **Tests.** Run `.venv/bin/python -m pytest -q` in `backend/`, and `npm --prefix extension test` from the root.
 
-## Where things are
-
+## Repository
 | Path | What |
 |---|---|
-| [`Journal.md`](Journal.md) | Source of truth: current state (§1), decisions D-001…D-010 (§2), plan, session log |
-| [`HUMAN_TODO.md`](HUMAN_TODO.md) | Tasks, owners, status |
-| [`CLAUDE.md`](CLAUDE.md), [`AGENTS.md`](AGENTS.md) | Rules for every AI agent working in this repo |
-| [`docs/labeling_guideline_v0.md`](docs/labeling_guideline_v0.md) | Difference types, verdicts, span rules (needs team review, §11) |
-| [`docs/research/`](docs/research/) | Verified notes on rules, platform policies, services, datasets, IBM Bob |
-| [`data/sources/`](data/sources/) | 55 vetted source pages (20 held-out, 32 dev, 3 reject) |
-| [`data/heldout/`](data/heldout/) | **Held-out writing guide, assignments and templates — start here if you are writing posts** |
-| [`prompts/`](prompts/) | Agent prompts (versioned) |
-| [`assets/`](assets/) | Logo (`logo.svg`), Discord icon (`discord-icon-512.png`), hero banner. Regenerate with `python3 tools/assets/render_assets.py` |
-| `data/r1/` | Closed pilot, frozen. Do not reuse (D-006) |
+| `extension/` | The browser extension: content script, toolbar, source panel, highlights and evidence card (TypeScript, Manifest V3) |
+| `backend/app/` | The FastAPI backend: finding sources, claims, comparison, quote checks, OpenAlex search |
+| `contracts/` | Request and response examples shared by the extension and the backend |
+| `fixture/` | Demo pages with fictional posts and sources (MOCK) |
+| `tools/agents/` | The IBM Bob worker loops and the reviewer loop |
+| `bob_log/`, `BOB_LOG.md` | A log of every Bob run, and the story of how we built SourceMark |
+| `Journal.md` | Our decision log and session notes |
 
----
+## Built with IBM Bob
+IBM Bob wrote most of SourceMark. Each of the four of us ran our own Bob in a small loop on our own laptop. An AI reviewer checked every pull request against its task, and nothing reached the main branch without a teammate's approval.
 
-## 4-week plan (Nov 5 → Dec 2)
+<p align="center"><img src="docs/media/bob-workflow-grid.gif" alt="Four terminals in a 2 by 2 grid. Top left, Brian's laptop: the worker loop hands Bob the next task. Top right, Tuan's laptop: Bob runs the tests and they pass. Bottom left, Lok Sang's laptop: a check passes and a pull request opens. Bottom right, Truyen Anh's laptop: the reviewer loop marks the pull request PASS, and it is merged." width="100%"></p>
 
-Hard deadline: **Wed Dec 2, 5:00 PM ET**. Internal target: **Dec 1**. Feature freeze **Nov 24** (Thanksgiving is Nov 26).
+| | One task, four laptops |
+|---|---|
+| ① top left | **The loop hands Bob the next task.** Brian Chin's laptop, IBM Bob worker loop. |
+| ② top right | **Bob runs the tests, and they pass.** Tuan Nguyen's laptop, IBM Bob worker loop. |
+| ③ bottom left | **A check passes, and a pull request opens.** Lok Sang Cheung's laptop, IBM Bob worker loop. |
+| ④ bottom right | **Every change is reviewed before it is merged.** The reviewer loop on Truyen Anh Thach's laptop. |
 
-| Week | Dates | Goal | Done when |
-|---|---|---|---|
-| Prep | Oct 30 – Nov 4 | Rules, scope, research, sources | ✅ Decisions D-001…D-010; 55 sources vetted; guide and templates ready |
-| **W1 ← we are here** | Nov 5 – 11 | Bob set up; **pipeline vertical slice**; held-out writing starts | A CLI turns a post + URL into verified JSON on ~20 dev posts; R2 numbers logged; D-008 decided |
-| W2 | Nov 12 – 18 | **Extension**: selection, highlight, hover card, fixture feed, backend wiring | Highlights are correct on fixture posts after scrolling; the card shows real pipeline output |
-| W3 | Nov 19 – 24 | **Evaluation**: blind labels, adjudication, held-out + SPICED runs, baseline, latency and cost | Numbers with n and kappa; **freeze Nov 24** |
-| W4 | Nov 25 – Dec 2 | **Pitch**: mini user test, 3-min video, slides, project page | Project page published by Dec 1 |
+<sub>Real terminal recordings, sped up where marked. Private paths are blurred.</sub>
 
-**Week-1 checklist** (details in `HUMAN_TODO.md`):
+- **Every Bob run is logged** in [`bob_log/`](bob_log/).
+- [`BOB_LOG.md`](BOB_LOG.md) tells the whole story, Claude Code's share included: planning, reviews, demo tooling, and two overnight fix-and-polish passes.
+- **The loops** are in [`tools/agents/`](tools/agents/), and the rules every agent follows are in [`AGENTS.md`](AGENTS.md).
 
-- [ ] Everyone registered on the Event Platform, and SkillsBuild certificates downloaded.
-- [ ] Bob trial active; `BOB_LOG.md` started.
-- [ ] Held-out posts: LT 14, LS 14, TA 12. **Write them by hand, without AI.**
-- [ ] D-008: where hop-1 pages are fetched.
-- [ ] Team review of guideline §11 open questions.
+## Team
+Built for the IBM AI Builders Challenge, North America 2026, by:
+- Tuan Nguyen ([Nguyen-Le-Tuan](https://github.com/Nguyen-Le-Tuan))
+- Truyen Anh Thach ([Anh-08](https://github.com/Anh-08))
+- Lok Sang Cheung ([thehonoured1](https://github.com/thehonoured1))
+- Brian Chin ([brian-chin22](https://github.com/brian-chin22))
 
-## Open questions to research next
+<p align="center"><img src="assets/logo-1024.png" alt="SourceMark logo" width="72"></p>
 
-- **D-008:** fetch the linked page in the backend, in the user's browser, or from the article tab the user opens? Weigh blocking, privacy, terms and paywalls.
-- **LLM provider** under an unknown API budget. Does a watsonx.ai Granite model hold up on the dev set?
-- **Guideline v0 §11:** merge `population_omitted` into `scope_broadened`? Is 12 months the right threshold for "old"? What counts as a material change in numbers?
-- **Fair baseline:** a search-enabled chatbot given the same post + URL and the same rubric.
-
-## Working together
-
-1. `git pull`, then read Journal §0–§2 and `HUMAN_TODO.md`.
-2. **Product code is written with IBM Bob.** Use Claude and Codex for research, data, docs and review (see `CLAUDE.md`).
-3. Record decisions in Journal §2 and discussions in §15. Small commits. Never commit secrets.
+<sub>SourceMark compares a post with one source. It is not a verdict on the post or its author, and it is not medical advice.</sub>
