@@ -1,5 +1,5 @@
 import * as esbuild from "esbuild";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,6 +42,16 @@ for (const entry of entryPoints) {
 }
 
 copyFileSync(resolve(root, "manifest.json"), resolve(distDir, "manifest.json"));
+
+// The icons (Ink & Marker U1, D-043): copy icons/ into dist/icons/.
+const iconsDir = resolve(root, "icons");
+const distIcons = resolve(distDir, "icons");
+rmSync(distIcons, { recursive: true, force: true });
+mkdirSync(distIcons, { recursive: true });
+for (const name of readdirSync(iconsDir)) {
+  const from = resolve(iconsDir, name);
+  if (statSync(from).isFile()) copyFileSync(from, resolve(distIcons, name));
+}
 
 const outputs = [
   resolve(distDir, "service-worker.js"),

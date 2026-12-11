@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- SourceMark: a highlighted line of text. Ink & Marker, 128 px master (D-043). -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#1B2559"/>
+  <rect x="16.5" y="16.5" width="95" height="95" rx="21.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>
+  <rect x="34" y="40" width="60" height="10" rx="5" fill="#FFFFFF"/>
+  <rect x="60" y="54" width="36" height="20" rx="4" fill="#F2B93B"/>
+  <rect x="34" y="59" width="31" height="10" rx="5" fill="#FFFFFF"/>
+  <rect x="60" y="59" width="34" height="10" rx="5" fill="#1B2559"/>
+  <rect x="60" y="59" width="10" height="10" fill="#1B2559"/>
+  <rect x="34" y="78" width="40" height="10" rx="5" fill="#FFFFFF"/>
+</svg>

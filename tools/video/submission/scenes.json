@@ -1,0 +1,105 @@
+{
+ "_how": "One entry per block of docs/submission/video_script_final.md. fit: stretch | trim_hold | share. real: true shows the D-037 line. placeholder: true marks footage that T4 replaces (the output then says DRAFT).",
+ "lead": 0.25,
+ "gap": 0.35,
+ "tail": 0.8,
+ "blocks": [
+  {
+   "n": 1,
+   "fit": "trim_hold",
+   "parts": [
+    {
+     "src": "clips/a1_post.mp4"
+    }
+   ],
+   "real": true
+  },
+  {
+   "n": 2,
+   "fit": "stretch",
+   "parts": [
+    {
+     "src": "clips/b2_words.mp4"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "fit": "stretch",
+   "min": 9.0,
+   "parts": [
+    {
+     "src": "clips/b3_title.mp4"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "fit": "trim_hold",
+   "parts": [
+    {
+     "src": "clips/a4_takeA.mp4"
+    }
+   ],
+   "real": true
+  },
+  {
+   "n": 5,
+   "fit": "trim_hold",
+   "parts": [
+    {
+     "src": "clips/b5_takeB.mp4"
+    }
+   ],
+   "real": true
+  },
+  {
+   "n": 6,
+   "fit": "trim_hold",
+   "parts": [
+    {
+     "src": "clips/c6_honest.mp4"
+    }
+   ],
+   "real": true
+  },
+  {
+   "n": 7,
+   "fit": "share",
+   "parts": [
+    {
+     "src": "clips/bob1_task.mp4"
+    },
+    {
+     "src": "clips/bob2_tests.mp4"
+    },
+    {
+     "src": "clips/bob3_pr.mp4"
+    },
+    {
+     "src": "clips/bob4_review.mp4"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "fit": "stretch",
+   "parts": [
+    {
+     "src": "clips/b8_future.mp4"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "fit": "trim_hold",
+   "min": 7.0,
+   "parts": [
+    {
+     "src": "clips/b9_end.mp4"
+    }
+   ]
+  }
+ ],
+ "_morning": "Blocks 1 and 4-6 are Le Tuan's real recording (2026-12-11 08:15-08:21): block 1 and 4 the r/science mosquito post (block 4 = his second check), block 5 X post 1, block 6 the panel's unpickable study and the selected words. scenes.night.json keeps the night's placeholders."
+}

@@ -137,7 +137,7 @@ def create_app(
     if results is None:
         results = ResultStore()
 
-    _app = FastAPI(title="Inline Evidence Highlights API")
+    _app = FastAPI(title="SourceMark API")
     stages: dict[str, str] = {}
     stages_lock = threading.Lock()
 

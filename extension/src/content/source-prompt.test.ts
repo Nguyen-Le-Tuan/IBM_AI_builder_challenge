@@ -203,8 +203,10 @@ test("createSourcePrompt: built closed - structure", () => {
 
   // style properties
   assert.equal(prompt.element.style.position, "fixed");
+  // D-043 (U3): the prompt sits where the source panel sits, docked top right, 380 px wide.
+  assert.equal(prompt.element.style.top, "72px");
   assert.equal(prompt.element.style.right, "16px");
-  assert.equal(prompt.element.style.bottom, "16px");
+  assert.equal(prompt.element.style.width, "380px");
 
   // shadow root has exactly one [data-part="panel"]
   const panels = prompt.element.shadowRoot!.querySelectorAll('[data-part="panel"]');

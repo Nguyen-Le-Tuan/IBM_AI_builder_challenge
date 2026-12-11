@@ -45,7 +45,7 @@ LOST_TEXT = {
     "d1→post": "Not in the post; the article has it.",
     "d2→d1": "In the study; not found word for word in the article.",
 }
-FOOTER = "Checked with Inline Evidence Highlights. Not medical advice."
+FOOTER = "Checked with SourceMark. Not medical advice."
 
 
 def post_sel(pid):

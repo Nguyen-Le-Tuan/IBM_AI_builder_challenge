@@ -674,16 +674,28 @@ test("a new press ends an earlier state", async () => {
 test("plain with no timing: check-status.ts contains no forbidden strings", () => {
   const src = readFileSync(resolve(process.cwd(), "src/content/check-status.ts"), "utf-8");
 
+  // D-043 (U2, Ink & Marker): the status is the toolbar's pill (with its shadow) and has a spinner, so
+  // "animation" and "box-shadow" are no longer forbidden. It still has no timer and no fake progress,
+  // and the spinner stops under prefers-reduced-motion (next test).
   const forbidden = [
     "setTimeout", "setInterval", "requestAnimationFrame",
-    "@keyframes", "animation", "transition",
-    "gradient", "box-shadow",
+    "@keyframes", "transition",
+    "gradient",
     "innerHTML", "console.", "localStorage", "sessionStorage", "indexedDB", "chrome.storage",
   ];
 
   for (const word of forbidden) {
     assert.ok(!src.includes(word), `check-status.ts must not contain "${word}"`);
   }
+});
+
+test("Ink & Marker: the status spinner stops under prefers-reduced-motion", () => {
+  const window = new Window({ url: "http://127.0.0.1:8100/feed.html", settings: { disableErrorCapturing: true } });
+  const doc = window.document as unknown as Document;
+  const cs = createCheckStatus(doc);
+  const css = cs.element.shadowRoot!.querySelector("style")!.textContent ?? "";
+  assert.ok(css.includes("span::before"), "spinner is the span's ::before");
+  assert.ok(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*:host, \*, \*::before, \*::after \{ animation: none !important;/.test(css));
 });
 
 test("plain with no timing: content-script.ts contains no timer strings", () => {

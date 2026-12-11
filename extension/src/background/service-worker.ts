@@ -11,7 +11,7 @@ import {
 import type { RelayDeps, SourceSearchDeps } from "./relay.js";
 
 export const MENU_ID = "ieh-check-selection";
-export const MENU_TITLE = "Check with Inline Evidence Highlights";
+export const MENU_TITLE = "Check with SourceMark";
 
 export interface MenuItem { id: string; title: string; contexts: ["selection"]; }
 export interface MenuClick { menuItemId: number | string; frameId?: number; }
