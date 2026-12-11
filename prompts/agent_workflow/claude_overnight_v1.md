@@ -1,6 +1,6 @@
 # Overnight run, 2026-12-11: fix, self-test and polish the extension (v1)
 
-Written by Le Tuan's Claude session at about 00:30 ET on 2026-12-11, for the Claude Code session on Truyen Anh's laptop. The decision is D-043 (Le Tuan, 2026-12-11), recorded in `Journal.md` §2 on the journal pull request #200. It holds for tonight only.
+Written by Le Tuan's Claude session at about 00:10 ET on 2026-12-11, for the Claude Code session on Truyen Anh's laptop. The decision is D-043 (Le Tuan, 2026-12-11), recorded in `Journal.md` §2 on the journal pull request #200. It holds for tonight only.
 
 **The goal.** At 07:30 ET Le Tuan sits at Truyen Anh's laptop (Ubuntu, Brave) and tests the extension on real X and Reddit posts. The video is recorded after that. The submission deadline is Friday Dec 11, 3:00 PM ET.
 
@@ -110,6 +110,7 @@ Stay until the session says **"Phase 0 done, you can sleep"**, about 20 minutes.
   - Write the choice in the report (2.10) and go on.
 - All times are US Eastern. Check the time at the start of each phase with `TZ=America/New_York date`.
 - The phases have hard end times. When a phase runs out of time, keep what is finished and green, revert what is not, and list it in the report.
+- Keep the report (2.9.6) up to date at the end of each phase, and push it. If your conversation is compacted or restarted, read this file and the report again before you go on.
 
 ### 2.2 Hard rules
 These rules win over everything else in this file.
