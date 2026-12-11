@@ -1,15 +1,17 @@
-import { isCheckSelectionMessage } from "../shared/messages.js";
-import type { CheckResult, CheckFromMenuMessage } from "../shared/messages.js";
+import { isCheckSelectionMessage, isFindSourcesMessage } from "../shared/messages.js";
+import type { CheckResult, CheckFromMenuMessage, SourceSearchResult } from "../shared/messages.js";
 import {
   runCheck,
+  runSourceSearch,
   BACKEND_BASE_URL,
   DEFAULT_POLL_INTERVAL_MS,
   CHECK_MAX_POLLS,
+  SOURCE_SEARCH_TIMEOUT_MS,
 } from "./relay.js";
-import type { RelayDeps } from "./relay.js";
+import type { RelayDeps, SourceSearchDeps } from "./relay.js";
 
 export const MENU_ID = "ieh-check-selection";
-export const MENU_TITLE = "Check with Inline Evidence Highlights";
+export const MENU_TITLE = "Check with SourceMark";
 
 export interface MenuItem { id: string; title: string; contexts: ["selection"]; }
 export interface MenuClick { menuItemId: number | string; frameId?: number; }
@@ -68,6 +70,24 @@ export function handleMessage(
   return true;
 }
 
+export function handleFindSourcesMessage(
+  message: unknown,
+  sendResponse: (result: SourceSearchResult) => void,
+  deps: SourceSearchDeps
+): boolean {
+  if (!isFindSourcesMessage(message)) {
+    return false;
+  }
+  runSourceSearch(message, deps).then((result) => {
+    try {
+      sendResponse(result);
+    } catch {
+      // a throw from sendResponse must not become an unhandled rejection
+    }
+  });
+  return true;
+}
+
 if (typeof chrome !== "undefined" && chrome.runtime?.id) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) =>
     handleMessage(message, sendResponse, {
@@ -85,6 +105,11 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
             // the page may be gone; the check itself goes on
           });
       },
+    }) || handleFindSourcesMessage(message, sendResponse, {
+      fetch: (input, init) => fetch(input, init),
+      baseUrl: BACKEND_BASE_URL,
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      timeoutMs: SOURCE_SEARCH_TIMEOUT_MS,
     })
   );
   chrome.runtime.onInstalled.addListener(() => {

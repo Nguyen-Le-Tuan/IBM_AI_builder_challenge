@@ -1,0 +1,11 @@
+TITLE
+SourceMark: see what the source really says before you share
+
+DESCRIPTION
+Ever seen a post that begins "a new study shows…"? SourceMark is a small browser helper that reads the source for you.
+Select the words of a post and press Check: the phrases that drift from the source light up, and the evidence opens right there, side by side.
+Built with IBM Bob for the IBM AI Builders Challenge, North America 2026, by Tuan Nguyen, Truyen Anh Thach, Lok Sang Cheung and Brian Chin.
+Automated comparison with one source — not a verdict on the post or its author.
+
+SETTINGS (for Le Tuan)
+Visibility: Public. Audience: not made for kids. Check the link in a second private window before pasting it on the page.

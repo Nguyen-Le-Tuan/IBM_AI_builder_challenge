@@ -16,8 +16,8 @@ check() {
   fi
 }
 
-# AC1: fixture/ holds exactly ten files and nothing else
-check '[ $(find fixture -type f | wc -l) -eq 10 ]' "AC1: exactly ten files in fixture/"
+# AC1: fixture/ holds exactly thirteen files and nothing else
+check '[ $(find fixture -type f | wc -l) -eq 13 ]' "AC1: exactly thirteen files in fixture/"
 check 'test -f fixture/rerender.html' "AC1: fixture/rerender.html exists"
 check 'test -f fixture/index.html' "AC1: fixture/index.html exists"
 check 'test -f fixture/styles.css' "AC1: fixture/styles.css exists"
@@ -25,6 +25,9 @@ check 'test -f fixture/sources/coffee-news.html' "AC1: fixture/sources/coffee-ne
 check 'test -f fixture/sources/coffee-abstract.html' "AC1: fixture/sources/coffee-abstract.html exists"
 check 'test -f fixture/sources/sleep-report.html' "AC1: fixture/sources/sleep-report.html exists"
 check 'test -f fixture/sources/walking-study.html' "AC1: fixture/sources/walking-study.html exists"
+check 'test -f fixture/sources/brain-cleaning-news.html' "AC1: fixture/sources/brain-cleaning-news.html exists"
+check 'test -f fixture/sources/brain-cleaning-mice.html' "AC1: fixture/sources/brain-cleaning-mice.html exists"
+check 'test -f fixture/sources/brain-cleaning-trial.html' "AC1: fixture/sources/brain-cleaning-trial.html exists"
 check 'test -f fixture/check.sh' "AC1: fixture/check.sh exists"
 check 'test -f fixture/serve.sh' "AC1: fixture/serve.sh exists"
 
@@ -38,11 +41,11 @@ check '! grep -q "0\.0\.0\.0" fixture/serve.sh' "AC2: serve.sh does not contain 
 # AC3: post links in index.html use 8200 URLs; no href="sources/ left
 check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/sleep-report.html">Health Agency Example: sleep and memory survey</a>'"'"' fixture/index.html) -eq 4 ]' "AC3: sleep-report link appears four times with 8200 URL"
 check '[ $(grep -cF '"'"'<a class="post-link" href="http://127.0.0.1:8200/coffee-news.html">News Example: coffee study</a>'"'"' fixture/index.html) -eq 2 ]' "AC3: coffee-news link appears twice with 8200 URL"
-check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 9 ]' "AC3: exactly nine post-link anchors"
+check '[ $(grep -c '"'"'<a class="post-link"'"'"' fixture/index.html) -eq 10 ]' "AC3: exactly ten post-link anchors"
 check '! grep -qF '"'"'href="sources/'"'"' fixture/index.html' "AC3: no href=\"sources/ in index.html"
 
 # AC4: source pages have 8100 stylesheet and back links; no ../ left
-for f in fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html; do
+for f in fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html fixture/sources/brain-cleaning-news.html fixture/sources/brain-cleaning-mice.html fixture/sources/brain-cleaning-trial.html; do
   check 'grep -qF '"'"'href="http://127.0.0.1:8100/styles.css"'"'"" $f" "AC4: $f has 8100 stylesheet href"
   check 'grep -qF '"'"'<a class="back-link" href="http://127.0.0.1:8100/index.html">Back to the feed</a>'"'"" $f" "AC4: $f has 8100 back link"
   check '! grep -q '"'"'\.\./'"'"" $f" "AC4: $f has no ../"
@@ -56,7 +59,7 @@ check '! grep -qF '"'"'href="coffee-abstract.html"'"'"' fixture/sources/coffee-n
 check '[ $(grep -c '"'"'10.5555/mock.coffee'"'"' fixture/sources/coffee-news.html) -eq 1 ]' "T46: the MOCK DOI appears on exactly one line of coffee-news.html"
 
 # AC6: http:// lines in HTML pages and styles.css are only 8100/8200; no https://; no <script, <img, gradient
-for f in fixture/index.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html fixture/styles.css; do
+for f in fixture/index.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html fixture/sources/brain-cleaning-news.html fixture/sources/brain-cleaning-mice.html fixture/sources/brain-cleaning-trial.html fixture/styles.css; do
   HTTP_LINES=$(grep -c 'http://' "$f" 2>/dev/null; true)
   KNOWN_LINES=$(grep -cE 'http://127\.0\.0\.1:(8100|8200)/' "$f" 2>/dev/null; true)
   check '[ '"$HTTP_LINES"' -eq '"$KNOWN_LINES"' ]' "AC6: all http:// lines in $f are 8100/8200"
@@ -72,8 +75,8 @@ check 'grep -qF '"'"'<p class="post-text">Sleeping seven hours guarantees a bett
 P7_TEXT='<p class="post-text">Coffee prevents Alzheimer'"'"'s, a new study shows.</p>'
 check 'grep -qF "$P7_TEXT" fixture/index.html' "AC7: p7 post text exact"
 
-# AC7: banner in all five HTML pages
-for f in fixture/index.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html; do
+# AC7: banner in all nine HTML pages
+for f in fixture/index.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html fixture/sources/brain-cleaning-news.html fixture/sources/brain-cleaning-mice.html fixture/sources/brain-cleaning-trial.html; do
   check 'grep -qF '"'"'<p class="mock-banner">MOCK test page. Every post, author, article and study here is fictional.</p>'"'"" $f" "AC7: banner in $f"
   check 'grep -q '"'"'lang="en"'"'"" $f" "AC7: lang=en in $f"
 done
@@ -83,13 +86,13 @@ check 'grep -qF '"'"'<title>MOCK Journal Example: abstract</title>'"'"' fixture/
 check 'grep -qF '"'"'<title>MOCK Health Agency Example: sleep survey</title>'"'"' fixture/sources/sleep-report.html' "AC7: title in sleep-report.html"
 
 # AC7 (from earlier): MOCK badges, article structure
-check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 9 ]' "AC7: exactly nine article.post elements"
+check '[ $(grep -c '"'"'<article class="post"'"'"' fixture/index.html) -eq 10 ]' "AC7: exactly ten article.post elements"
 check 'grep -qF '"'"'<article class="post" data-post-id="p1" data-mock="true">'"'"' fixture/index.html' "AC7: p1 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p2" data-mock="true">'"'"' fixture/index.html' "AC7: p2 article present"
 check 'grep -qF '"'"'<article class="post" data-post-id="p7" data-mock="true">'"'"' fixture/index.html' "AC7: p7 article present"
 check 'p1l=$(grep -n '"'"'data-post-id="p1"'"'"' fixture/index.html); p1l=${p1l%%:*}; p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; [ "$p1l" -lt "$p2l" ]' "AC7: p1 before p2"
 check 'p2l=$(grep -n '"'"'data-post-id="p2"'"'"' fixture/index.html); p2l=${p2l%%:*}; p7l=$(grep -n '"'"'data-post-id="p7"'"'"' fixture/index.html); p7l=${p7l%%:*}; [ "$p2l" -lt "$p7l" ]' "AC7: p2 before p7"
-check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 9 ]' "AC7: exactly nine mock-badge spans"
+check '[ $(grep -c '"'"'<span class="mock-badge">MOCK</span>'"'"' fixture/index.html) -eq 10 ]' "AC7: exactly ten mock-badge spans"
 
 # AC (T22): p8 and p9 article lines present exactly once each
 check '[ $(grep -cF '"'"'<article class="post" data-post-id="p8" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T22: p8 article line present once"
@@ -315,8 +318,8 @@ check '[ '"$HTTP_LINES_RR"' -eq '"$KNOWN_LINES_RR"' ]' "T35: all http:// lines i
 check '! grep -q '"'"'rerender\.html'"'"' fixture/index.html' "T35: index.html does not reference rerender.html"
 check '! grep -q '"'"'<script'"'"' fixture/index.html' "T35: index.html still has no <script"
 
-# T65: each of the six fixture pages declares an empty icon (no favicon.ico request)
-for f in fixture/index.html fixture/rerender.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html; do
+# T65: each of the ten fixture pages declares an empty icon (no favicon.ico request)
+for f in fixture/index.html fixture/rerender.html fixture/sources/coffee-news.html fixture/sources/coffee-abstract.html fixture/sources/sleep-report.html fixture/sources/walking-study.html fixture/sources/nap-study.html fixture/sources/brain-cleaning-news.html fixture/sources/brain-cleaning-mice.html fixture/sources/brain-cleaning-trial.html; do
   check '[ $(grep -cxF '"'"'<link rel="icon" href="data:,">'"'"' '"$f"') -eq 1 ]' "T65: $f has exactly one whole line <link rel=\"icon\" href=\"data:,\">"
   check '[ $(grep -cF '"'"'rel="icon"'"'"' '"$f"') -eq 1 ]' "T65: $f has exactly one line containing rel=\"icon\""
   check 'ssl=$(grep -nF '"'"'rel="stylesheet"'"'"' '"$f"'); ssl=${ssl%%:*}; il=$(grep -nxF '"'"'<link rel="icon" href="data:,">'"'"' '"$f"'); il=${il%%:*}; hl=$(grep -nxF '"'"'</head>'"'"' '"$f"'); hl=${hl%%:*}; [ "$ssl" -lt "$il" ] && [ "$il" -lt "$hl" ]' "T65: $f icon line is after stylesheet and before </head>"
@@ -329,6 +332,30 @@ check '[ $(grep -cF '"'"'  <a class="post-link" href="http://127.0.0.1:8200/nap-
 check 'test -f fixture/sources/nap-study.html' "p14: fixture/sources/nap-study.html exists"
 check '[ $(grep -cxF '"'"'<time datetime="2023-03-14">2023-03-14</time>'"'"' fixture/sources/nap-study.html) -eq 1 ]' "p14: nap-study.html is dated 2023-03-14"
 check '[ $(grep -cxF '"'"'<title>MOCK Journal Example: nap study</title>'"'"' fixture/sources/nap-study.html) -eq 1 ]' "p14: nap-study.html title exact"
+
+# T78: p15 and the brain-cleaning pages, for the hop-2 scene of the real-page test (D-037)
+check '[ $(grep -cF '"'"'<article class="post" data-post-id="p15" data-mock="true">'"'"' fixture/index.html) -eq 1 ]' "T78: p15 article line present once"
+check '[ $(grep -cF '"'"'<span class="post-author">Sample Account K</span>'"'"' fixture/index.html) -eq 1 ]' "T78: Sample Account K present once"
+check '[ $(grep -cF '"'"'  <p class="post-text">A nightly treatment boosts the cleaning system of your brain, and it works in people.</p>'"'"' fixture/index.html) -eq 1 ]' "T78: p15 post text exact"
+check '[ $(grep -cF '"'"'  <a class="post-link" href="http://127.0.0.1:8200/brain-cleaning-news.html">University Example: brain cleaning news</a>'"'"' fixture/index.html) -eq 1 ]' "T78: p15 news link exact"
+check 'p14l=$(grep -nF '"'"'data-post-id="p14"'"'"' fixture/index.html); p14l=${p14l%%:*}; p15l=$(grep -nF '"'"'data-post-id="p15"'"'"' fixture/index.html); p15l=${p15l%%:*}; [ "$p14l" -lt "$p15l" ]' "T78: p15 after p14"
+check '[ $(grep -cxF '"'"'<title>MOCK University Example: brain cleaning news</title>'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html title exact"
+check '[ $(grep -cxF '"'"'<p class="source-publisher">University Example</p>'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html publisher exact"
+check '[ $(grep -cxF '"'"'<h1>A nightly treatment speeds up the cleaning system of the brain in healthy adults</h1>'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html h1 exact"
+check '[ $(grep -cxF '"'"'<time datetime="2026-11-20">2026-11-20</time>'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html time exact"
+NEWS_MICE='<p class="source-text"><a href="brain-cleaning-mice.html?doi=10.5555/mock.cleaning.mice">Previous studies in mice</a> showed that the treatment sped up the cleaning system of the brain during sleep.</p>'
+NEWS_TRIAL='<p class="source-text"><a href="brain-cleaning-trial.html?doi=10.5555/mock.cleaning.trial">Research article in Journal Example</a></p>'
+check '[ $(grep -cxF "$NEWS_MICE" fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html mice link line exact"
+check '[ $(grep -cxF "$NEWS_TRIAL" fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: brain-cleaning-news.html trial link line exact"
+check 'ml=$(grep -nxF "$NEWS_MICE" fixture/sources/brain-cleaning-news.html); ml=${ml%%:*}; tl=$(grep -nxF "$NEWS_TRIAL" fixture/sources/brain-cleaning-news.html); tl=${tl%%:*}; [ "$ml" -lt "$tl" ]' "T78: the mice link comes before the trial link"
+check '[ $(grep -c '"'"'10.5555/mock.cleaning.mice'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: the mice DOI appears on exactly one line of brain-cleaning-news.html"
+check '[ $(grep -c '"'"'10.5555/mock.cleaning.trial'"'"' fixture/sources/brain-cleaning-news.html) -eq 1 ]' "T78: the trial DOI appears on exactly one line of brain-cleaning-news.html"
+check '[ $(grep -cxF '"'"'<title>MOCK Journal Example: brain cleaning in mice</title>'"'"' fixture/sources/brain-cleaning-mice.html) -eq 1 ]' "T78: brain-cleaning-mice.html title exact"
+check '[ $(grep -cxF '"'"'<time datetime="2024-02-06">2024-02-06</time>'"'"' fixture/sources/brain-cleaning-mice.html) -eq 1 ]' "T78: brain-cleaning-mice.html time exact"
+check '[ $(grep -cxF '"'"'<p class="source-text">In a study of 40 mice, the treatment sped up the flow of fluid that clears waste from the brain during sleep.</p>'"'"' fixture/sources/brain-cleaning-mice.html) -eq 1 ]' "T78: brain-cleaning-mice.html first source-text exact"
+check '[ $(grep -cxF '"'"'<title>MOCK Journal Example: brain cleaning trial</title>'"'"' fixture/sources/brain-cleaning-trial.html) -eq 1 ]' "T78: brain-cleaning-trial.html title exact"
+check '[ $(grep -cxF '"'"'<time datetime="2026-11-18">2026-11-18</time>'"'"' fixture/sources/brain-cleaning-trial.html) -eq 1 ]' "T78: brain-cleaning-trial.html time exact"
+check '[ $(grep -cxF '"'"'<p class="source-text">In a trial of 29 healthy adult volunteers, the fluid that clears waste from the brain moved faster during a night of sleep with the treatment than during a night without it.</p>'"'"' fixture/sources/brain-cleaning-trial.html) -eq 1 ]' "T78: brain-cleaning-trial.html first source-text exact"
 
 echo ""
 echo "Results: $PASS passed, $FAIL failed"

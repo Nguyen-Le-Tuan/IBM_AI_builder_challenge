@@ -1,8 +1,11 @@
 import { placeCheckButton } from "./button-position.js";
+import { ROOT_CLASS, applyTheme, markGlyph, surfaceCss, svgElement } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
 
 export interface CheckButton {
   element: HTMLElement;
-  show(rect: { left: number; bottom: number }): void;
+  /** Shows the toolbar below *rect*; *theme* is the page's theme where the selection sits (default light). */
+  show(rect: { left: number; bottom: number }, theme?: Theme): void;
   hide(): void;
 }
 
@@ -22,29 +25,78 @@ export function createCheckButton(doc: Document, onCheck: () => void, onChoose?:
   const shadow = host.attachShadow({ mode: "open" });
 
   const style = doc.createElement("style");
+  // U2 (Ink & Marker): one compact pill holding the primary Check and the ghost "Other source…".
   style.textContent = `
     :host([hidden]) { display: none !important; }
+    ${surfaceCss()}
+    [data-part="bar"] {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      max-width: 260px;
+      background: var(--ieh-surface);
+      border: 1px solid var(--ieh-border);
+      border-radius: 999px;
+      box-shadow: var(--ieh-shadow);
+      animation: ieh-rise 140ms ease-out;
+      white-space: nowrap;
+    }
     button {
-      background: #FFFFFF;
-      border: 1px solid #8A9099;
-      border-radius: 6px;
-      color: #1F2328;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 12px;
+      margin: 0;
+      border: 0;
+      border-radius: 999px;
+      font-family: inherit;
       font-size: 13px;
+      line-height: 1;
       cursor: pointer;
-      padding: 3px 8px;
+      transition: background-color 100ms ease-out, transform 100ms ease-out;
     }
+    button[data-part="check"] {
+      background: var(--ieh-ink);
+      color: var(--ieh-on-ink);
+      font-weight: 600;
+    }
+    button[data-part="check"]:hover:not(:disabled) { background: var(--ieh-ink-hover); }
+    button[data-part="check"]:active:not(:disabled) { background: var(--ieh-ink-pressed); transform: scale(0.98); }
     button[data-part="choose"] {
-      margin-left: 4px;
-      color: #57606A;
-      border-color: #C4C9D0;
+      background: transparent;
+      color: var(--ieh-text);
+      font-weight: 500;
     }
+    button[data-part="choose"]:hover:not(:disabled) { background: var(--ieh-surface-2); }
+    button[data-part="choose"]:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    [data-part="divider"] {
+      width: 1px;
+      height: 16px;
+      background: var(--ieh-border);
+      flex: none;
+    }
+    svg { flex: none; display: block; }
   `;
   shadow.appendChild(style);
 
+  const bar = doc.createElement("div");
+  bar.setAttribute("data-part", "bar");
+  bar.className = ROOT_CLASS;
+  shadow.appendChild(bar);
+
   const button = doc.createElement("button");
   button.type = "button";
-  button.textContent = "Check";
+  button.setAttribute("data-part", "check");
+  // The 14 px brand mark: bars in on-ink, the piece over the amber marker in --ieh-mark-piece.
+  try {
+    button.appendChild(svgElement(doc, markGlyph(14, "var(--ieh-on-ink)", "var(--ieh-mark-piece)")));
+  } catch {
+    // Without the glyph the button still works.
+  }
+  button.appendChild(doc.createTextNode("Check"));
   button.setAttribute("aria-label", "Check this selection against its source");
 
   button.addEventListener("mousedown", (e) => {
@@ -55,9 +107,14 @@ export function createCheckButton(doc: Document, onCheck: () => void, onChoose?:
     onCheck();
   });
 
-  shadow.appendChild(button);
+  bar.appendChild(button);
 
   if (typeof onChoose === "function") {
+    const divider = doc.createElement("span");
+    divider.setAttribute("data-part", "divider");
+    divider.setAttribute("aria-hidden", "true");
+    bar.appendChild(divider);
+
     const choose = doc.createElement("button");
     choose.type = "button";
     choose.setAttribute("data-part", "choose");
@@ -69,14 +126,15 @@ export function createCheckButton(doc: Document, onCheck: () => void, onChoose?:
     choose.addEventListener("click", () => {
       onChoose();
     });
-    shadow.appendChild(choose);
+    bar.appendChild(choose);
   }
 
   doc.body.appendChild(host);
 
   return {
     element: host,
-    show(rect: { left: number; bottom: number }) {
+    show(rect: { left: number; bottom: number }, theme: Theme = "light") {
+      applyTheme(host, theme);
       host.removeAttribute("hidden");
       host.style.display = "";
 

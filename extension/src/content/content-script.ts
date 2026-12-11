@@ -2,7 +2,7 @@ import { initHover } from "./hover.js";
 import { createCardController } from "../card/hover-card.js";
 import { isAnnotation } from "../shared/annotation.js";
 import type { Annotation } from "../shared/annotation.js";
-import { CheckSelectionMessage, isCheckFromMenuMessage, isCheckStageMessage } from "../shared/messages.js";
+import { CheckSelectionMessage, FindSourcesMessage, isCheckFromMenuMessage, isCheckStageMessage, isSourceSearchResponse, SourceCandidate } from "../shared/messages.js";
 import { createCheckButton } from "./check-button.js";
 import { createCheckStatus } from "./check-status.js";
 import { createResultLine, resultMessage, FAILED_MESSAGE } from "./result-line.js";
@@ -11,9 +11,13 @@ import type { HighlightDeps, HighlightLike, PaintedFinding } from "./highlights.
 import { textFromRange } from "./selection.js";
 import { findSourceUrl } from "./source-link.js";
 import { createSourcePrompt, CHOOSE_TEXT } from "./source-prompt.js";
-import type { SourcePrompt } from "./source-prompt.js";
+import type { SourcePrompt, SourcePromptOptions } from "./source-prompt.js";
+import { createSourcePicker, NO_SOURCES_TEXT, SEARCH_UNAVAILABLE_TEXT } from "./source-picker.js";
+import type { SourcePicker } from "./source-picker.js";
+import { pageTheme } from "../shared/theme.js";
+import type { Theme } from "../shared/theme.js";
 
-export type SendMessage = (message: CheckSelectionMessage) => Promise<unknown>;
+export type SendMessage = (message: CheckSelectionMessage | FindSourcesMessage) => Promise<unknown>;
 
 export interface ContentController {
   kept(): { range: Range; text: string } | null;
@@ -26,6 +30,33 @@ export interface ContentController {
 export interface HighlightScope {
   CSS?: { highlights?: HighlightDeps["registry"] };
   Highlight?: new (...ranges: Range[]) => HighlightLike;
+}
+
+export type SearchOutcome =
+  | { kind: "results"; query: string; candidates: SourceCandidate[] }
+  | { kind: "none" }
+  | { kind: "unavailable" };
+
+/**
+ * Classifies a raw search answer into a SearchOutcome.
+ * Never throws.
+ */
+export function searchOutcome(answer: unknown): SearchOutcome {
+  try {
+    if (answer === null || typeof answer !== "object") return { kind: "unavailable" };
+    const a = answer as Record<string, unknown>;
+    if (a["ok"] !== true) return { kind: "unavailable" };
+    const response = a["response"];
+    if (!isSourceSearchResponse(response)) return { kind: "unavailable" };
+    if (response.candidates.length > 0) {
+      return { kind: "results", query: response.query, candidates: response.candidates };
+    }
+    // Zero candidates: "none" if at least one API returned ok, otherwise "unavailable"
+    if (response.apis.some((api) => api.status === "ok")) return { kind: "none" };
+    return { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
 }
 
 /**
@@ -86,7 +117,8 @@ export function initContentScript(
   doc: Document,
   sendMessage: SendMessage,
   highlightDeps: HighlightDeps | null = null,
-  askForSource: boolean = false
+  askForSource: boolean = false,
+  searchWhenNoLink: boolean = false
 ): ContentController {
   // The second button ("Other source…") exists only where the reader can be asked for a link.
   const checkButton = askForSource
@@ -106,6 +138,18 @@ export function initContentScript(
   // Prompt is created once when askForSource is true.
   const prompt: SourcePrompt | null = askForSource ? createSourcePrompt(doc) : null;
 
+  // Picker is created once when both flags are on.
+  const picker: SourcePicker | null = askForSource && searchWhenNoLink ? createSourcePicker(doc) : null;
+
+  // The page's theme where a range sits (Ink & Marker, 3.1). Never throws.
+  function themeOf(range: Range | null): Theme {
+    try {
+      return pageTheme(range ? range.commonAncestorContainer : null, doc);
+    } catch {
+      return "light";
+    }
+  }
+
   // Show the "Checking…" state below the range that is checked.
   function showStatus(root: Range): void {
     let rect = { left: 0, bottom: 0 };
@@ -115,7 +159,7 @@ export function initContentScript(
     } catch {
       // keep the zero rectangle
     }
-    checkStatus.show(rect);
+    checkStatus.show(rect, themeOf(root));
   }
 
   // End the state, unless a later press has started since this one.
@@ -163,12 +207,24 @@ export function initContentScript(
     }
   }
 
-  function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number): void {
-    const message: CheckSelectionMessage = {
-      type: "CHECK_SELECTION",
-      post_text: text,
-      source_url: sourceUrl,
-    };
+  function openPrompt(root: Range, text: string, pressId: number, options?: SourcePromptOptions): void {
+    if (prompt === null) return;
+    try {
+      prompt.open({
+        onSubmit: (url: string) => {
+          sendCheck(root, text, url, pressId);
+        },
+        onCancel: () => {},
+      }, { ...(options ?? {}), theme: themeOf(root) });
+    } catch {
+      // If prompt.open throws, nothing is sent and no exception leaves openPrompt.
+    }
+  }
+
+  function sendCheck(root: Range, text: string, sourceUrl: string | null, pressId: number, sourceOrigin?: "search_pick"): void {
+    const message: CheckSelectionMessage = sourceOrigin === "search_pick"
+      ? { type: "CHECK_SELECTION", post_text: text, source_url: sourceUrl, source_origin: "search_pick" }
+      : { type: "CHECK_SELECTION", post_text: text, source_url: sourceUrl };
     showStatus(root);
     try {
       const result = sendMessage(message);
@@ -235,13 +291,64 @@ export function initContentScript(
     }
   }
 
+  function searchSources(root: Range, text: string, pressId: number): void {
+    try {
+      picker!.openSearching({
+        onPick: (c) => { sendCheck(root, text, c.source_url, pressId, "search_pick"); },
+        onNone: () => { openPrompt(root, text, pressId); },
+        onPasteInstead: () => { openPrompt(root, text, pressId); },
+        onCancel: () => {},
+      }, themeOf(root));
+    } catch {
+      openPrompt(root, text, pressId);
+      return;
+    }
+    function settle(answer: unknown): void {
+      try {
+        if (pressId !== pressCounter || !picker!.isOpen()) return;
+        const outcome = searchOutcome(answer);
+        switch (outcome.kind) {
+          case "results":
+            picker!.showResults(outcome.query, outcome.candidates);
+            break;
+          case "none":
+            picker!.close();
+            openPrompt(root, text, pressId, { text: NO_SOURCES_TEXT });
+            break;
+          case "unavailable":
+            picker!.close();
+            openPrompt(root, text, pressId, { text: SEARCH_UNAVAILABLE_TEXT });
+            break;
+        }
+      } catch {
+        // never throw
+      }
+    }
+    try {
+      const promise = sendMessage({ type: "FIND_SOURCES", post_text: text });
+      if (promise && typeof promise.then === "function") {
+        promise.then(
+          (answer: unknown) => { settle(answer); },
+          () => { settle(undefined); }
+        );
+      } else {
+        settle(undefined);
+      }
+    } catch {
+      settle(undefined);
+    }
+  }
+
   function handleCheck(choose: boolean = false) {
     // 1. If there is no kept text, return.
     if (keptText === null) return;
 
-    // 2. If a prompt exists and is open, close it.
+    // 2. If a prompt exists and is open, close it. Also close the picker.
     if (prompt !== null && prompt.isOpen()) {
       prompt.close();
+    }
+    if (picker !== null && picker.isOpen()) {
+      picker.close();
     }
 
     // 3. Capture the kept range and text, and compute the source link.
@@ -269,23 +376,13 @@ export function initContentScript(
     checkStatus.hide();
     hideResult();
 
-    // 7. If a link was found and the reader did not ask to choose, or there is no prompt, send at once.
+    // 7. Three branches.
     if ((sourceUrl !== null && !choose) || prompt === null) {
       sendCheck(root, text, sourceUrl, thisPressId);
+    } else if (sourceUrl === null && !choose && picker !== null) {
+      searchSources(root, text, thisPressId);
     } else {
-      // Open the prompt; capture root, text and pressId for the callbacks.
-      try {
-        prompt.open({
-          onSubmit: (url: string) => {
-            sendCheck(root, text, url, thisPressId);
-          },
-          onCancel: () => {
-            // nothing
-          },
-        }, choose ? { text: CHOOSE_TEXT, value: sourceUrl ?? "" } : undefined);
-      } catch {
-        // If prompt.open throws, nothing is sent and no exception leaves handleCheck.
-      }
+      openPrompt(root, text, thisPressId, choose ? { text: CHOOSE_TEXT, value: sourceUrl ?? "" } : undefined);
     }
   }
 
@@ -308,7 +405,7 @@ export function initContentScript(
       keptRange = range.cloneRange();
       keptText = text;
       const rect = range.getBoundingClientRect();
-      checkButton.show({ left: rect.left, bottom: rect.bottom });
+      checkButton.show({ left: rect.left, bottom: rect.bottom }, themeOf(range));
     } else {
       keptRange = null;
       keptText = null;
@@ -358,6 +455,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.id) {
     document,
     (m) => chrome.runtime.sendMessage(m),
     browserHighlightDeps(document, globalThis as unknown as HighlightScope),
+    true,
     true
   );
   initHover(document, () => controller.painted(), createCardController(document));

@@ -367,7 +367,7 @@ def test_no_claims():
 # ---------------------------------------------------------------------------
 
 def test_post_and_trace_defaults():
-    """PostRef(platform='web') with no prompt_version → platform=web, trace=compare-v4."""
+    """PostRef(platform='web') with no prompt_version → platform=web, trace=compare-v5."""
     ann = assemble(
         check_id="chk_mock",
         post=PostRef(platform="web"),
@@ -381,7 +381,7 @@ def test_post_and_trace_defaults():
     assert ann.post.created_at is None
     dumped_post = ann.model_dump(by_alias=True, exclude_none=True)["post"]
     assert dumped_post == {"platform": "web"}
-    assert ann.trace.prompt_version == "compare-v4"
+    assert ann.trace.prompt_version == "compare-v5"
 
 
 def test_trace_custom_prompt_version():

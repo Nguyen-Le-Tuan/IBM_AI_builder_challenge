@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
+
+DOI_LINK_PREFIX = "https://doi.org/"
 
 
 class Span(BaseModel):
@@ -91,6 +93,7 @@ class CheckRequest(BaseModel):
 
     post_text: str = Field(min_length=1)
     source_url: Optional[str] = None
+    source_origin: Optional[Literal["search_pick"]] = None
 
 
 class CheckAccepted(BaseModel):
@@ -98,3 +101,37 @@ class CheckAccepted(BaseModel):
 
     check_id: str
     status: str
+
+
+class SourceSearchRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    post_text: str = Field(min_length=1)
+
+
+class SourceCandidate(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    title: str
+    venue: Optional[str] = None
+    year: Optional[int] = None
+    type: str
+    doi: str
+    source_url: str
+    text: Literal["abstract", "open_access", "none"]
+    found_by: str
+
+
+class ApiStatus(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    name: str
+    status: Literal["ok", "timeout", "rate_limited", "error"]
+
+
+class SourceSearchResponse(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    query: str
+    candidates: list[SourceCandidate] = Field(max_length=5)
+    apis: list[ApiStatus]

@@ -1,19 +1,38 @@
 import type { Annotation } from "../shared/annotation.js";
 import { sourceNames } from "../card/verdict-line.js";
+import { pickedFromSearch } from "../card/provenance-strip.js";
 import { placeCheckButton } from "./button-position.js";
 
 /** Shown when a check did not finish: the backend or the model provider failed, or it took too long. */
 export const FAILED_MESSAGE = "Check failed \u2014 try again";
+
+/** Shown when every source is an abstract and no claim has a finding. */
+export const ABSTRACT_ONLY_MESSAGE = "No differences found in the study's abstract \u2014 the full paper was not read";
+
+/**
+ * Shown when the reader picked a study from search results and no statement was found in the selection
+ * that a study could support or contradict, so the study was not compared (D-043).
+ * The link path keeps "No checkable claim found in the selection".
+ */
+export const PICK_NO_CLAIM_MESSAGE = "No statement found that a study could support or contradict \u2014 not judged";
 
 export function resultMessage(annotation: Annotation): string | null {
   if (annotation.sources.length === 0) {
     return "Source unavailable \u2014 not judged";
   }
   if (annotation.claims.length === 0) {
+    const chain = { sources: annotation.sources, provenance: annotation.provenance };
+    if (annotation.sources.some((s) => pickedFromSearch(s.doc_id, chain))) {
+      return PICK_NO_CLAIM_MESSAGE;
+    }
     return "No checkable claim found in the selection";
   }
   const allEmpty = annotation.claims.every((c) => c.findings.length === 0);
   if (allEmpty) {
+    const allAbstracts = annotation.sources.every((s) => s.kind === "paper_abstract");
+    if (allAbstracts) {
+      return ABSTRACT_ONLY_MESSAGE;
+    }
     const ids = annotation.sources.map((s) => s.doc_id);
     const chain = { sources: annotation.sources, provenance: annotation.provenance };
     const names = sourceNames(ids, chain).filter((n) => typeof n === "string" && n !== "");

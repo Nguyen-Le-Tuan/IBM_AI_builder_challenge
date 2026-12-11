@@ -1,12 +1,13 @@
-"""Render the README hero banner and logo PNGs with Pillow (flat colours, no gradients).
+"""Render the SourceMark logo, the README hero banner and the video frames with Pillow (flat colours).
 
 Usage:  python3 tools/assets/render_assets.py
-Outputs: assets/hero-banner.png (2560x820), assets/discord-icon-512.png, assets/logo-1024.png
+Outputs: assets/logo.svg, assets/logo-1024.png, assets/discord-icon-512.png,
+         assets/hero-banner.png (2560x820), assets/video-title.png and assets/video-end.png (1920x1080)
 
-The vector logo is assets/logo.svg; keep draw_logo() in sync with its shapes.
-The example post in the banner is fictional (MOCK).
+The logo is the extension's icon (extension/icons/icon.svg, a 128 px master, Ink & Marker, D-043),
+scaled exactly so that its 96-unit tile fills the image. draw_logo() and logo_svg() copy its shapes;
+keep them in sync with that file. The example post in the banner is fictional (MOCK).
 """
-import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -16,7 +17,10 @@ OUT = ROOT / "assets"
 FONT_DIR = Path("/usr/share/fonts/truetype/noto")
 REGULAR, BOLD = FONT_DIR / "NotoSans-Regular.ttf", FONT_DIR / "NotoSans-Bold.ttf"
 
-INK, MUTED, BG, LINE, NAVY, TAG, LINK = "#1F2937", "#6B7280", "#F4F6F8", "#E5E7EB", "#1F2A44", "#4B5563", "#3B5BDB"
+INK, MUTED, BG, LINE, TAG, LINK = "#1F2937", "#6B7280", "#F4F6F8", "#E5E7EB", "#4B5563", "#3B5BDB"
+# Ink & Marker tokens (prompts/agent_workflow/claude_overnight_v1.md, Part 3)
+NAVY, MARKER, WHITE = "#1B2559", "#F2B93B", "#FFFFFF"   # ink (light), marker, on-ink
+DARK_TEXT, DARK_MUTED, DARK_INK = "#E6E8EB", "#A3ABB8", "#AFC0FF"
 # (fill, border, text) per label colour
 MINT = ("#D5F2E1", "#8FD1A9", "#1F6B45")
 AMBER = ("#FCEBC0", "#E8C468", "#8A5A00")
@@ -24,34 +28,56 @@ CORAL = ("#FAD7CF", "#EE9A8C", "#9B3B2E")
 LAV = ("#E6E0F8", "#B9AEE9", "#5B4A9E")
 SLATE = ("#E5E9EE", "#B7C0CB", "#475569")
 
+NAME = "SourceMark"
+SUBTITLE = "See exactly where a post drifts from its source, with the evidence one hover away."
+VIDEO_TAGLINE = "See what the source really says, before you share."
+TEAM = ("Tuan Nguyen", "Truyen Anh Thach", "Lok Sang Cheung", "Brian Chin")
+EVENT = "IBM AI Builders Challenge \u00b7 North America 2026"
 
-def draw_logo(size):
-    """Logo on a full-bleed navy square, drawn on the 512-unit grid of assets/logo.svg."""
-    k = size / 512
-    img = Image.new("RGB", (size, size), NAVY)
+# The icon's shapes in its own 128-unit view box, in paint order: (x, y, w, h, radius, fill).
+# The tile is x 16..112; the hairline border is drawn separately.
+TILE = (16, 16, 96, 96, 22)
+ICON_SHAPES = (
+    (34, 40, 60, 10, 5, WHITE),    # bar 1
+    (60, 54, 36, 20, 4, MARKER),   # the marker, behind the right part of bar 2
+    (34, 59, 31, 10, 5, WHITE),    # bar 2, left part
+    (60, 59, 34, 10, 5, NAVY),     # bar 2 over the marker, drawn in ink
+    (60, 59, 10, 10, 0, NAVY),     # squares the left end of that part
+    (34, 78, 40, 10, 5, WHITE),    # bar 3
+)
+
+
+def draw_logo(size, ss=4):
+    """The icon's tile, scaled so that it fills a size x size RGBA image (transparent corners)."""
+    big = size * ss
+    k = big / TILE[2]
+
+    def box(x, y, w, h):
+        return [(x - 16) * k, (y - 16) * k, (x - 16 + w) * k, (y - 16 + h) * k]
+
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    d.rounded_rectangle(box(*TILE[:4]), TILE[4] * k, fill=NAVY)
+    hair = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(hair).rounded_rectangle(box(*TILE[:4]), TILE[4] * k, outline=(255, 255, 255, 31),
+                                           width=max(1, round(1 * k)))
+    img = Image.alpha_composite(img, hair)
+    d = ImageDraw.Draw(img)
+    for x, y, w, h, r, fill in ICON_SHAPES:
+        d.rounded_rectangle(box(x, y, w, h), r * k, fill=fill)
+    return img.resize((size, size), Image.LANCZOS)
 
-    def rr(x, y, w, h, r, fill):
-        d.rounded_rectangle([x * k, y * k, (x + w) * k, (y + h) * k], r * k, fill=fill)
 
-    rr(96, 120, 320, 244, 40, "#FFFFFF")
-    rr(140, 170, 232, 24, 12, "#D9DEE6")
-    rr(132, 214, 160, 40, 10, "#F4C95D")
-    rr(148, 226, 128, 16, 8, "#C4A04A")  # #8A5A00 at 55% over #F4C95D
-    rr(306, 222, 66, 24, 12, "#D9DEE6")
-    rr(140, 274, 150, 24, 12, "#D9DEE6")
-    d.ellipse([(370 - 78) * k, (356 - 78) * k, (370 + 78) * k, (356 + 78) * k], fill=NAVY)
-    d.ellipse([(370 - 64) * k, (356 - 64) * k, (370 + 64) * k, (356 + 64) * k], fill="#8E7CDB")
-    rr(336, 334, 68, 13, 6.5, "#FFFFFF")
-    rr(336, 365, 68, 13, 6.5, "#FFFFFF")
-    # slash: a 14x84 bar rotated 28 degrees about (370, 356), with round caps
-    t = math.radians(28)
-    dx, dy = 35 * math.sin(t), 35 * math.cos(t)
-    p1, p2 = (370 + dx, 356 - dy), (370 - dx, 356 + dy)
-    d.line([p1[0] * k, p1[1] * k, p2[0] * k, p2[1] * k], fill="#FFFFFF", width=round(14 * k))
-    for px, py in (p1, p2):
-        d.ellipse([(px - 7) * k, (py - 7) * k, (px + 7) * k, (py + 7) * k], fill="#FFFFFF")
-    return img
+def logo_svg():
+    """assets/logo.svg: the icon's tile alone, in a view box that crops the 16 units around it."""
+    rows = [f'  <rect x="{TILE[0]}" y="{TILE[1]}" width="{TILE[2]}" height="{TILE[3]}" rx="{TILE[4]}" fill="{NAVY}"/>',
+            '  <rect x="16.5" y="16.5" width="95" height="95" rx="21.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>']
+    for x, y, w, h, r, fill in ICON_SHAPES:
+        rx = f' rx="{r}"' if r else ""
+        rows.append(f'  <rect x="{x}" y="{y}" width="{w}" height="{h}"{rx} fill="{fill}"/>')
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="16 16 96 96">\n'
+            '  <!-- SourceMark logo: the extension icon\'s tile (extension/icons/icon.svg), Ink & Marker. -->\n'
+            + "\n".join(rows) + "\n</svg>\n")
 
 
 class Canvas:
@@ -109,24 +135,29 @@ class Canvas:
         return lines + [cur]
 
 
+TITLE_SIZE = 84
+
+
 def hero():
     W, H, R = 1280, 410, 4
     c = Canvas(W, H, R)
 
     # Left: brand, title, tagline, legend chips, credits
     icon = draw_logo(40 * R)
-    mask = Image.new("L", icon.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, icon.size[0] - 1, icon.size[1] - 1], 10 * R, fill=255)
-    c.img.paste(icon, (64 * R, 52 * R), mask)
-    c.text(116, 77, "BROWSER EXTENSION  ·  AI FOR GOOD", 15, MUTED, bold=True)
-    c.text(64, 156, "Inline Evidence", 48, INK, bold=True)
-    c.text(64, 210, "Highlights", 48, INK, bold=True)
-    for i, line in enumerate(c.wrap("See exactly where a post differs from its source, with the evidence one hover away.", 21, 540)):
+    c.img.paste(icon, (64 * R, 52 * R), icon)
+    c.text(116, 77, "SOURCEMARK  ·  BROWSER EXTENSION  ·  AI FOR GOOD", 15, MUTED, bold=True)
+    # One line now, so it is set larger and centred in the old two-line block (cap tops 122 to 222).
+    c.text(64, 201, NAME, TITLE_SIZE, INK, bold=True)
+    for i, line in enumerate(c.wrap(SUBTITLE, 21, 540)):
         c.text(64, 252 + i * 30, line, 21, TAG)
     x = 64
     for label, pal in (("Matches", MINT), ("Changed", AMBER), ("Contradicts", CORAL), ("Outdated", LAV), ("Not found", SLATE)):
         x += c.chip(x, 314, label, pal) + 8
-    c.text(64, 384, "Le Tuan · Lok Sang · Truyen Anh — AI Builders Challenge, North America 2026", 14, MUTED)
+    credits = " · ".join(TEAM) + " — " + EVENT.replace(" \u00b7 ", ", ")
+    size = 14
+    while c.width(credits, size) > W - 128:
+        size -= 0.5
+    c.text(64, 384, credits, size, MUTED)
 
     # Right: example post (MOCK)
     px, py, pw = 672, 44, 548
@@ -199,15 +230,37 @@ def hero():
     out.save(OUT / "hero-banner.png", optimize=True)
 
 
+def video_frame(name, lines):
+    """A 1920x1080 frame on the Ink ground: the logo, then centred lines of (text, size, colour, bold)."""
+    W, H, R = 1920, 1080, 2
+    c = Canvas(W, H, R)
+    c.d.rectangle([0, 0, W * R, H * R], fill=NAVY)
+    logo = 168
+    gap_logo = 56
+    heights = [size * 1.25 for _, size, _, _ in lines]
+    total = logo + gap_logo + sum(heights) + 24 * (len(lines) - 1)
+    y = (H - total) / 2
+    icon = draw_logo(logo * R)
+    c.img.paste(icon, (round((W - logo) / 2 * R), round(y * R)), icon)
+    y += logo + gap_logo
+    for (text, size, colour, bold), h in zip(lines, heights):
+        c.text(W / 2, y + size * 0.95, text, size, colour, bold=bold, anchor="ms")
+        y += h + 24
+    c.img.resize((W, H), Image.LANCZOS).save(OUT / name, optimize=True)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
-    big = draw_logo(2048)
-    big.resize((512, 512), Image.LANCZOS).save(OUT / "discord-icon-512.png", optimize=True)
-    big.resize((1024, 1024), Image.LANCZOS).save(OUT / "logo-1024.png", optimize=True)
+    (OUT / "logo.svg").write_text(logo_svg())
+    draw_logo(512, ss=8).save(OUT / "discord-icon-512.png", optimize=True)
+    draw_logo(1024, ss=4).save(OUT / "logo-1024.png", optimize=True)
     hero()
-    for name in ("hero-banner.png", "discord-icon-512.png", "logo-1024.png"):
+    video_frame("video-title.png", [(NAME, 132, WHITE, True), (VIDEO_TAGLINE, 46, DARK_MUTED, False)])
+    video_frame("video-end.png", [(NAME, 96, WHITE, True), (" · ".join(TEAM), 44, DARK_TEXT, False),
+                                  (EVENT, 34, DARK_MUTED, False)])
+    for name in ("hero-banner.png", "discord-icon-512.png", "logo-1024.png", "video-title.png", "video-end.png"):
         with Image.open(OUT / name) as im:
-            print(name, im.size, f"{(OUT / name).stat().st_size // 1024} KB")
+            print(name, im.size, im.mode, f"{(OUT / name).stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,56 @@
 `CLAUDE.md` asks that product code written by Claude be recorded here. IBM Bob's own runs are recorded one
 file per run under `bob_log/` (129 records on `main` at `f49503a`).
 
+## 2026-12-11 — branch `submission/2026-12-11` — written by Claude Code (Anthropic), under D-044 and D-045
+
+**Who asked.** Le Tuan decided the submission morning (D-044) and the new name SourceMark (D-045) on 2026-12-11.
+Truyen Anh's Claude Code session ran task T2b of `prompts/agent_workflow/claude_submission_v1.md` (v1.3) at about
+02:15 ET.
+
+**What Claude changed in product code.** Display strings only, from "Inline Evidence Highlights" to "SourceMark":
+the manifest `name` and `action.default_title`, `MENU_TITLE` in `extension/src/background/service-worker.ts`,
+`NOTE_FOOTER` in `extension/src/card/evidence-note.ts`, the FastAPI title in `backend/app/main.py`, the comment in
+`extension/icons/icon.svg`, and the two tests that pin these strings (`context-menu.test.ts`, `skeleton.test.ts`).
+Outside product code, the footer string that `tools/demo/e2e_check.py` compares with the copied note.
+
+**Tests.** Extension 843 of 843 pass; backend 934 passed, 2 warnings (both run in this session after the change).
+`extension/dist` was rebuilt by the test command.
+
+## 2026-12-11 — branch `night/claude-2026-12-11` — written by Claude Code (Anthropic), under D-043
+
+**Who asked.** Le Tuan decided the night's plan in D-043 (2026-12-11, on the journal pull request #200) and his Claude
+session wrote the prompt `prompts/agent_workflow/claude_overnight_v1.md`. Truyen Anh confirmed D-043 and started the
+Claude Code session on his laptop at about 00:35 ET. Under D-043, tonight's product code was written by Claude Code,
+not by IBM Bob.
+
+**Where it is.** Branch `night/claude-2026-12-11`, cut from `dev` at `4a2e055` (plus the prompt commits), pushed to
+`origin`. Draft pull request into `dev`: https://github.com/Nguyen-Le-Tuan/IBM_AI_builder_challenge/pull/211. It is not
+merged; Le Tuan merges after his test (D-036 (e)). The night report is `docs/handoff/night_2026-12-11.md`.
+
+**Size** (`git diff --numstat origin/dev...HEAD` at hand-over, without the prompt file, which Le Tuan's session wrote):
+- product code: 12 files, +1110 / −227 (backend 2 files; extension 10 files, including `manifest.json` and `scripts/build.mjs`);
+- tests: 10 files, +1086 / −58;
+- assets: 8 icon files (4 SVG, +43 lines; 4 PNG);
+- tooling: `tools/icons/rasterize_icons.py`, +39;
+- documents: the night report, its MOCK screenshots and this section.
+
+**What Claude changed in product code.**
+
+| Area | Change |
+|---|---|
+| `backend/app/claims.py`, `pipeline.py` | F1: when the reader picked the source from search results, claim extraction uses a second prompt, `extract-claims-pick-v1`, that also lists plain statements of fact a study could support or contradict. A keyword-only argument `reader_picked_source`, set by `run_check`. The link path keeps `extract-claims-v2` byte for byte. |
+| `extension/src/content/result-line.ts` | After a pick with 0 claims: "No statement found that a study could support or contradict — not judged". |
+| `extension/src/shared/theme.ts` (new) | "Ink & Marker" tokens (light, dark), the type, focus ring and motion for every shadow root, the page-theme detector (a page with no background follows its declared colour scheme, `e71258b`), inline SVG icons. |
+| `extension/src/content/check-button.ts`, `check-status.ts`, `content-script.ts` | U2: the selection toolbar as one pill; "Checking…" in the same pill with a spinner; the theme of the page. |
+| `extension/src/content/source-picker.ts`, `source-prompt.ts` | U3: the source panel docked top right, with header, skeleton rows, card rows, chips, unpickable no-text studies sorted last, a sticky footer with the abstract-only footnote; the paste prompt in the same family. |
+| `extension/src/content/highlights.ts` | U4: deeper translucent tints on dark pages; light pages unchanged. |
+| `extension/icons/`, `manifest.json`, `scripts/build.mjs` | U1: the icon (a highlighted line of text) at 16, 32, 48 and 128 px; manifest `icons` and `action`; the build copies the icons. |
+
+**Tests.** Backend 934 passed (919 before), extension 843 pass (774 before), fixture 313 passed, at `e71258b`.
+Tests that pinned the old layout were changed on purpose, each change named in its commit message.
+
+Not written or reviewed by IBM Bob. Reviewed by a second Claude agent. No human review yet.
+
 ## 2026-12-01 — branch `night/claude-2026-12-01` — written by Claude (Anthropic)
 
 **Who asked.** Truyen Anh, in a Claude Code session, at about 01:30 ET on 2026-12-01: full access on a

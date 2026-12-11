@@ -19,13 +19,13 @@ import type { CheckFromMenuMessage } from "../shared/messages.js";
 // ----- Acceptance criterion: The item -----
 test("MENU_ID and MENU_TITLE have the correct values", () => {
   assert.equal(MENU_ID, "ieh-check-selection");
-  assert.equal(MENU_TITLE, "Check with Inline Evidence Highlights");
+  assert.equal(MENU_TITLE, "Check with SourceMark");
 });
 
 test("menuItem() deep-equals the expected object", () => {
   assert.deepEqual(menuItem(), {
     id: "ieh-check-selection",
-    title: "Check with Inline Evidence Highlights",
+    title: "Check with SourceMark",
     contexts: ["selection"],
   });
 });
